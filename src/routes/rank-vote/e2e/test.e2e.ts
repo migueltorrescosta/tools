@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { HELP } from '../lib/help.js';
 
 /** Wait until the page has mounted, so clicks are not lost to hydration. */
 async function hydrated(page: Page) {
@@ -205,7 +206,6 @@ test('the copy icon copies the vote link and shows a tick', async ({ page, conte
 	const { voteURL } = await createBallot(page);
 	await expect(page.getByRole('button', { name: 'Vote yourself' })).toHaveCount(0);
 	const copy = page.getByRole('button', { name: 'Copy vote link' });
-	await expect(copy).toHaveAttribute('title', 'Copy vote link');
 	await copy.click();
 	await expect(page.getByRole('status').filter({ hasText: /^Copied$/ })).toBeAttached();
 	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(voteURL);
@@ -253,4 +253,49 @@ test('page heading and the QR dialog: Esc closes it and focus returns to the tri
 	await dialog.getByRole('button', { name: 'Close' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(trigger).toBeFocused();
+});
+
+/** Open the ⓘ with this button name and check its popover's title, then close it. */
+async function checkInfo(page: Page, name: string, title: string) {
+	const button = page.getByRole('button', { name });
+	await button.click();
+	const pop = page.getByRole('dialog', { name: title });
+	await expect(pop).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(pop).toBeHidden();
+	await expect(button).toBeFocused();
+}
+
+test('each ⓘ opens its help', async ({ page }) => {
+	await page.goto('/rank-vote');
+	await hydrated(page);
+	await checkInfo(page, 'About Ranked vote', HELP.ballot.title);
+	const { voteURL } = await createBallot(page);
+	await checkInfo(page, 'About Vote link', HELP.link.title);
+	await checkInfo(page, 'About Vote lines', HELP.votes.title);
+	const code = await castVote(page, voteURL, 1);
+	await page.getByRole('link', { name: '← Tally' }).click();
+	await pasteVotes(page, `Ann ${code}`);
+	await checkInfo(page, 'About Counting methods', HELP.methods.title);
+	// Its More link opens How it works
+	await page.getByRole('button', { name: 'About Counting methods' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details#how')).toHaveAttribute('open', '');
+});
+
+test('icon buttons name themselves in a tooltip', async ({ page }) => {
+	const { voteURL } = await createBallot(page);
+	await page.getByRole('button', { name: 'Copy vote link' }).hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Copy vote link');
+	await page.goto(voteURL);
+	await page.reload();
+	await hydrated(page);
+	await page.getByRole('button', { name: 'Move down: Pizza' }).hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Move down: Pizza');
+	await page.goto('/rank-vote#create');
+	await page.reload();
+	await hydrated(page);
+	await page.getByRole('button', { name: '+ Add choice' }).click();
+	await page.getByRole('button', { name: 'Remove choice 3' }).hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Remove choice 3');
 });

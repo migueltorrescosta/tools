@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { copyToClipboard } from '#lib/clipboard.js';
-	import { Button } from '#lib/ui/index.js';
+	import IconButton from './IconButton.svelte';
 
 	let {
 		text,
@@ -32,7 +32,7 @@
 </script>
 
 <!-- The classic two-squares copy icon; a tick for two seconds after copying -->
-<Button class="rv-icon-btn" aria-label={label} title={label} onclick={copy}>
+<IconButton {label} onclick={copy}>
 	{#if copied}
 		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
 			<path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -43,14 +43,10 @@
 			<path d="M5 15V6a2 2 0 0 1 2-2h8" />
 		</svg>
 	{/if}
-</Button>
+</IconButton>
 <span class="sr-only" role="status">{copied ? 'Copied' : ''}</span>
 
 <style>
-	:global(.ui-btn.rv-icon-btn) {
-		min-width: var(--control-h);
-		padding: 0;
-	}
 	svg {
 		fill: none;
 		stroke: currentColor;
