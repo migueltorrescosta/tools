@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { MAX_SYMBOLS, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Model } from '#lib/information-pricing/types.js';
-	import { Button, Field } from '#lib/ui/index.js';
+	import { fromAction } from 'svelte/attachments';
+	import { Button, Field, Info, tooltip } from '#lib/ui/index.js';
 	import {
 		declaredSymbols,
 		errorAt,
@@ -11,6 +12,7 @@
 		type RowIds
 	} from './editor';
 	import FormulaInput from './FormulaInput.svelte';
+	import { HELP } from './help';
 	import SymbolInput from './SymbolInput.svelte';
 
 	let {
@@ -46,6 +48,7 @@
 <section class="stack section" aria-labelledby="intermediates-heading">
 	<div class="section-head">
 		<h3 id="intermediates-heading">Intermediates</h3>
+		<Info topic={HELP.intermediates} />
 	</div>
 	{#if model.intermediates.length}
 		<div class="cols intermediate-cols" aria-hidden="true">
@@ -88,7 +91,12 @@
 					error={errorAt(errors, { kind: 'intermediate', index: i, field: 'formula' })}
 				/>
 			</div>
-			<Button variant="ghost" size="sm" class="remove" onclick={() => remove(i)}
+			<Button
+				variant="ghost"
+				size="sm"
+				class="remove"
+				onclick={() => remove(i)}
+				{@attach fromAction(tooltip, () => `Remove intermediate ${who(i)}`)}
 				><span aria-hidden="true">✕</span><span class="sr-only">Remove intermediate {who(i)}</span
 				></Button
 			>

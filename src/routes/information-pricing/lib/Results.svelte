@@ -5,8 +5,9 @@
 		PartialAnalysis,
 		ValueOfInformation
 	} from '#lib/information-pricing/analysis/index.js';
-	import { Alert, Button, Fold, Maximizable, Panel } from '#lib/ui/index.js';
+	import { Alert, Button, Fold, Info, Maximizable, Panel } from '#lib/ui/index.js';
 	import { dash, dataColour, inputColour, linear, linePath, money as makeMoney } from './format';
+	import { HELP } from './help';
 	import InputRow from './InputRow.svelte';
 	import LossPlots from './LossPlots.svelte';
 	import NumberInput from './NumberInput.svelte';
@@ -179,7 +180,7 @@
 					</dd>
 				</div>
 				<div>
-					<dt>Expected value of perfect information</dt>
+					<dt>Expected value of perfect information <Info topic={HELP.evpi} /></dt>
 					<dd data-testid="price">{money.format(summary.expectedLoss[summary.best])}</dd>
 				</div>
 				<div class="small">
@@ -195,14 +196,18 @@
 			<div data-testid="inputs-box">
 				<Maximizable title="Inputs by value of information" plot={inputsPlot}>
 					{#snippet frame(button)}
-						<Panel title="Inputs by value of information" actions={button}>
+						<Panel
+							title="Inputs by value of information"
+							info={HELP.inputsByValue}
+							actions={button}
+						>
 							{@render inputsPlot(false)}
 						</Panel>
 					{/snippet}
 				</Maximizable>
 			</div>
 			<div data-testid="losses-box">
-				<Panel title="Loss distributions">
+				<Panel title="Loss distributions" info={HELP.losses}>
 					<div class="stack" style="--gap: var(--sp-3)">
 						{#each LOSS_PARTS as [part, title] (part)}
 							<Maximizable {title}>
@@ -225,7 +230,7 @@
 			<div data-testid="tree-box">
 				<Maximizable title="Policy tree" plot={treePlot} disabled={!analysis.tree}>
 					{#snippet frame(button)}
-						<Panel title="Policy tree" actions={button}>
+						<Panel title="Policy tree" info={HELP.policyTree} actions={button}>
 							<div class="stack" style="--gap: var(--sp-2)">
 								<Fold label="Tree settings" summary={treeSummary} data-testid="tree-settings">
 									<form
@@ -249,6 +254,7 @@
 										/>
 										<NumberInput
 											label="Min impurity decrease"
+											info={HELP.minImpurityDecrease}
 											value={tree.minImpurityDecrease}
 											onchange={(v) => (tree.minImpurityDecrease = v)}
 											error={errors.minImpurityDecrease}
@@ -265,7 +271,7 @@
 				</Maximizable>
 			</div>
 			<div data-testid="voi-box">
-				<Panel title="Value of information">
+				<Panel title="Value of information" info={HELP.valueOfInformation}>
 					{#if voi}
 						<div class="stack" style="--gap: var(--sp-3)" bind:clientHeight={voiH}>
 							<Maximizable title="Savings by number of bins">
@@ -344,13 +350,12 @@
 				aria-labelledby="intermediates-voi-heading{maximized ? '-max' : ''}"
 				data-testid="intermediates-box"
 			>
-				<h3 id="intermediates-voi-heading{maximized ? '-max' : ''}">
-					Intermediates by value of information
-				</h3>
-				<p class="note">
-					Worked out from the inputs, so their value overlaps with the inputs' and doesn't add up
-					with them.
-				</p>
+				<div class="intermediates-head">
+					<h3 id="intermediates-voi-heading{maximized ? '-max' : ''}">
+						Intermediates by value of information
+					</h3>
+					<Info topic={HELP.intermediatesByValue} />
+				</div>
 				{#if intermediates.length > 0}
 					<div class="inputs">
 						<div class="input-row head" aria-hidden="true">
@@ -559,10 +564,10 @@
 		font-size: var(--text-sm);
 		font-weight: 600;
 	}
-	.intermediates .note {
-		margin: 0;
-		font-size: var(--text-xs);
-		color: var(--text-muted);
+	.intermediates-head {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-0);
 	}
 	.input-row.intermediate .spark path {
 		stroke: var(--text-muted);
