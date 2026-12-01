@@ -4,9 +4,10 @@
 	import { goto } from '$app/navigation';
 	import { PAPERS } from '#lib/scientific-derivations/index.js';
 	import { renderProse } from '#lib/scientific-derivations/prose.js';
-	import { PageHeader, Panel, Select } from '#lib/ui/index.js';
+	import { Info, PageHeader, Panel, Select } from '#lib/ui/index.js';
 	import DerivationGraph, { type Selection } from './lib/DerivationGraph.svelte';
 	import DetailPanel from './lib/DetailPanel.svelte';
+	import { HELP } from './lib/help.js';
 
 	let paperId = $state(PAPERS[0].id);
 	let derivationId = $state(PAPERS[0].derivations[0].id);
@@ -101,26 +102,30 @@
 	</Panel>
 
 	<Panel>
-		<ul class="sd-key" aria-label="Key">
-			<li><span class="sd-swatch assumption" aria-hidden="true"></span>Assumption</li>
-			<li><span class="sd-swatch result" aria-hidden="true"></span>Result</li>
-		</ul>
+		<div class="sd-legend">
+			<ul class="sd-key" aria-label="Key">
+				<li><span class="sd-swatch assumption" aria-hidden="true"></span>Assumption</li>
+				<li><span class="sd-swatch result" aria-hidden="true"></span>Result</li>
+			</ul>
+			<Info topic={HELP.graph} />
+			<p class="hint">Select an equation or a fact for its details</p>
+		</div>
 		{#key derivation.id}
 			<DerivationGraph {derivation} bind:selected />
 		{/key}
 
 		<div class="sd-end">
-			<details class="how">
+			<details class="how" id="how">
 				<summary>How it works</summary>
 				<p>
 					Key derivations of scientific papers as graphs: equations are nodes, and the facts that
 					connect them are edges.
 				</p>
 				<p>
-					Select an equation or a fact for its details. Dashed boxes are assumptions and bold boxes
-					are results. The words "corrected" and "added" mark steps that were corrected or that are
-					not in the paper.
+					Each derivation follows the paper. A step the paper gets wrong is corrected, with a note
+					saying why, and a step it skips is added.
 				</p>
+				<p>Equation numbers refer to the version of the paper named below.</p>
 			</details>
 			<p class="sd-paper">
 				{paper.authors}, <a href={paper.url} target="_blank" rel="noopener">{paper.title}</a>,
@@ -191,12 +196,25 @@
 		gap: var(--sp-3);
 	}
 
+	/* The key, its ⓘ and the hint share one line above the graph. */
+	.sd-legend {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--sp-1) var(--sp-3);
+		margin: 0 0 var(--sp-2);
+	}
+
+	.sd-legend .hint {
+		margin-left: auto;
+	}
+
 	/* A key to the two box styles, drawn like the graph's own boxes. */
 	.sd-key {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--sp-1) var(--sp-4);
-		margin: 0 0 var(--sp-2);
+		margin: 0;
 		padding: 0;
 		list-style: none;
 		font-size: var(--text-sm);

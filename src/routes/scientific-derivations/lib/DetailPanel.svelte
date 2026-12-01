@@ -2,7 +2,8 @@
 	import { edgeId, type Derivation, type Paper } from '#lib/scientific-derivations/index.js';
 	import { renderProse, stackTex } from '#lib/scientific-derivations/prose.js';
 	import { renderTex } from '#lib/tex.js';
-	import { Alert, Button, Panel } from '#lib/ui/index.js';
+	import { fromAction } from 'svelte/attachments';
+	import { Alert, Button, Panel, tooltip } from '#lib/ui/index.js';
 	import Tex from '#lib/ui/Tex.svelte';
 	import type { Selection } from './DerivationGraph.svelte';
 
@@ -45,8 +46,12 @@
 
 <Panel title={node?.title ?? 'Fact'} level={3}>
 	{#snippet actions()}
-		<Button size="sm" variant="ghost" aria-label="Close details" onclick={() => (selected = null)}
-			>✕</Button
+		<Button
+			size="sm"
+			variant="ghost"
+			aria-label="Close details"
+			{@attach fromAction(tooltip, () => 'Close details')}
+			onclick={() => (selected = null)}>✕</Button
 		>
 	{/snippet}
 	<div class="dp" data-testid="detail">
