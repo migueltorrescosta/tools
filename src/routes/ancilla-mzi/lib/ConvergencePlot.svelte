@@ -11,7 +11,8 @@
 <script lang="ts">
 	import type { SeedTrace } from '#lib/ancilla-mzi/types.js';
 	import { niceTicks, formatTick } from '#lib/plot.js';
-	import { SegmentedControl } from '#lib/ui/index.js';
+	import { Info, SegmentedControl } from '#lib/ui/index.js';
+	import { HELP } from './help';
 
 	let {
 		traces,
@@ -147,7 +148,7 @@
 <figure class="plot" data-testid={testId}>
 	<figcaption>
 		<span class="title"
-			><span>QFI/t² against optimiser evaluations</span>
+			><span>QFI/t² against optimiser evaluations&nbsp;<Info topic={HELP.convergence} /></span>
 			<SegmentedControl
 				legend="Y axis"
 				hideLegend
