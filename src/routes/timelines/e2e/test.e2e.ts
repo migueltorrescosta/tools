@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import euElections from '../data/events/eu-elections.json' with { type: 'json' };
 import publicHolidays from '../data/events/public-holidays.json' with { type: 'json' };
 import llmBreakthroughs from '../data/events/llm-breakthroughs.json' with { type: 'json' };
+import { HELP } from '../lib/help';
 
 const topics = (page: Page) => page.getByRole('radiogroup', { name: 'Timeline' });
 const topic = (page: Page, name: string) => topics(page).getByRole('radio', { name });
@@ -153,4 +154,27 @@ test('Timelines - switching to LLM breakthroughs shows rich rows', async ({ page
 	// Should now show rich rows (with impact lines) instead of plain rows
 	await expect(events(page).first().getByText(/^✦ /)).toBeVisible({ timeout: 15000 });
 	await expect(events(page).getByRole('button')).toHaveCount(0);
+});
+
+test('Timelines - each topic ⓘ opens its help', async ({ page }) => {
+	for (const [id, topic] of Object.entries(HELP)) {
+		await page.goto(`/timelines?t=${id}`);
+		await expect(events(page).first()).toBeVisible({ timeout: 15000 });
+		await page.getByRole('button', { name: `About ${topic.title}` }).click();
+		const dialog = page.getByRole('dialog', { name: topic.title });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toContainText(topic.text[0]);
+	}
+	// Topics without help have no ⓘ.
+	await page.goto('/timelines?t=eu-elections');
+	await expect(events(page).first()).toBeVisible({ timeout: 15000 });
+	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(0);
+});
+
+test('Timelines - the holidays ⓘ links to How it works', async ({ page }) => {
+	await page.goto('/timelines?t=public-holidays');
+	await expect(events(page).first()).toBeVisible({ timeout: 15000 });
+	await page.getByRole('button', { name: 'About Public holidays' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details#how')).toHaveAttribute('open', '');
 });
