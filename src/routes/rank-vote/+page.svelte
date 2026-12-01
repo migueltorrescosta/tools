@@ -3,6 +3,8 @@
 	import QRCode from 'qrcode';
 	import { copyToClipboard } from '#lib/clipboard.js';
 	import CopyIconButton from './lib/CopyIconButton.svelte';
+	import IconButton from './lib/IconButton.svelte';
+	import { HELP } from './lib/help.js';
 	import {
 		Alert,
 		Answer,
@@ -10,6 +12,7 @@
 		DataTable,
 		Field,
 		Fold,
+		Info,
 		PageHeader,
 		Panel,
 		type Column
@@ -374,7 +377,7 @@
 
 	{#if mode === 'create'}
 		<div class="rv-create">
-			<Panel title="New ballot">
+			<Panel title="New ballot" info={HELP.ballot}>
 				<div class="stack">
 					<Field label="Title">
 						{#snippet children(props)}
@@ -403,10 +406,10 @@
 									{/snippet}
 								</Field>
 								{#if choices.length > MIN_CHOICES}
-									<Button
+									<IconButton
 										variant="ghost"
-										aria-label="Remove choice {i + 1}"
-										onclick={() => removeChoice(i)}>×</Button
+										label="Remove choice {i + 1}"
+										onclick={() => removeChoice(i)}>×</IconButton
 									>
 								{/if}
 							</div>
@@ -436,7 +439,7 @@
 				<Button href={'#tally=' + encodedBallot} variant="ghost" size="sm">← Tally</Button>
 				<h2>{election.title}</h2>
 			</div>
-			<p class="hint">Rank the choices in your preferred order.</p>
+			<p class="hint">Rank the choices with the arrows, your favourite first</p>
 
 			<ol class="rv-ranking" aria-label="Your ranking">
 				{#each ranking as choiceIdx, r (choiceIdx)}
@@ -446,21 +449,19 @@
 							<span class="rv-choice-text" data-testid="ranked-choice"
 								>{election.choices[choiceIdx]}</span
 							>
-							<Button
+							<IconButton
 								size="sm"
 								variant="ghost"
-								class="rv-arrow"
 								disabled={r === 0}
-								aria-label="Move up: {election.choices[choiceIdx]}"
-								onclick={() => moveUp(r)}>↑</Button
+								label="Move up: {election.choices[choiceIdx]}"
+								onclick={() => moveUp(r)}>↑</IconButton
 							>
-							<Button
+							<IconButton
 								size="sm"
 								variant="ghost"
-								class="rv-arrow"
 								disabled={r === election.choices.length - 1}
-								aria-label="Move down: {election.choices[choiceIdx]}"
-								onclick={() => moveDown(r)}>↓</Button
+								label="Move down: {election.choices[choiceIdx]}"
+								onclick={() => moveDown(r)}>↓</IconButton
 							>
 						</div>
 					</li>
@@ -495,7 +496,8 @@
 						<span role="status" data-testid="answer"
 							>{answer?.detail ??
 								'Send voters the link, then paste the codes they send back.'}</span
-						>
+						>{#if answer}
+							<Info topic={HELP.methods} />{/if}
 					</Answer>
 					{#if answer}
 						<Fold label="Compare counting methods">
@@ -567,13 +569,10 @@
 			</Panel>
 
 			<div class="split-view rv-tally-top">
-				<Panel title="Share" level={3}>
-					<div class="stack">
-						<p class="hint">Send voters this link. Each one sends you back a short vote code.</p>
-						<div class="cluster">
-							<CopyIconButton text={getVoteURL()} label="Copy vote link" onerror={copyFailed} />
-							<Button onclick={() => openQRDialog(getVoteURL())}>QR code</Button>
-						</div>
+				<Panel title="Share" level={3} info={HELP.link}>
+					<div class="cluster">
+						<CopyIconButton text={getVoteURL()} label="Copy vote link" onerror={copyFailed} />
+						<Button onclick={() => openQRDialog(getVoteURL())}>QR code</Button>
 					</div>
 				</Panel>
 
@@ -587,7 +586,8 @@
 							<div class="stack">
 								<Field
 									label="Votes, one per line"
-									hint="Paste what voters send you. Edit or delete a line to change a vote."
+									hint="Paste what voters send you"
+									info={HELP.votes}
 								>
 									{#snippet children(props)}
 										<textarea
@@ -649,26 +649,22 @@
 		</div>
 	{/if}
 
-	<details class="how">
+	<details class="how" id="how">
 		<summary>How it works</summary>
 		<p>
-			Ranked-choice voting. Create a ballot and share the vote link. Each voter ranks the choices
-			and sends you back a short vote code. Paste the codes into Votes, one per line, and the page
-			counts them four ways. The answer at the top is the choice that beats every other head to
-			head, or the instant-runoff winner when no choice does.
+			Ranked-choice voting with no server. The ballot lives in the link, and each vote is a short
+			code the voter sends you. A check symbol in the code catches typos and codes from another
+			ballot.
 		</p>
 		<p>
-			A line can be a name and a code ("Ana 0Z"), a code alone, or a whole message a voter sent: the
-			page finds the code in it and checks it against this ballot. Lines without a name are called
-			Voter 1, Voter 2 and so on, and a later line for the same name replaces the earlier vote. The
-			ballot lives in the link, and the votes stay in this browser.
-		</p>
-		<p>
-			How each count works is in the
+			The page counts the votes four ways. The answer is the choice that beats every other head to
+			head, else the instant-runoff winner. Each count is in the
 			<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/rank-vote.md">docs</a>.
-			This tool is forked from
+		</p>
+		<p>
+			Forked from Jonathan Demirgian's
 			<a href="https://tools.jonathandemirgian.com/rank-vote.html" target="_blank" rel="noopener"
-				>tools.jonathandemirgian.com/rank-vote.html</a
+				>Rank Vote</a
 			>.
 		</p>
 	</details>
@@ -779,11 +775,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-
-	.rv-choice-row :global(.rv-arrow) {
-		min-width: var(--control-h-sm);
-		font-size: var(--text-lg);
 	}
 
 	.rv-tally-top {
