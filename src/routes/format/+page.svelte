@@ -7,6 +7,7 @@
 		validateFormat,
 		type ValidationResult
 	} from '#lib/format/validate.js';
+	import { HELP } from './lib/help.js';
 
 	const EXAMPLE = '{\n  "name": "example",\n  "value": 123\n}';
 
@@ -55,7 +56,7 @@
 <div class="container stack" data-hydrated={hydrated || undefined}>
 	<PageHeader path="/format" />
 
-	<Panel title="Content">
+	<Panel title="Content" info={HELP.content}>
 		{#snippet actions()}
 			<Button
 				size="sm"
@@ -97,14 +98,15 @@
 				{/if}
 			</div>
 		</div>
-		<details class="how tail">
+		<details class="how tail" id="how">
 			<summary>How it works</summary>
 			<p>
-				Pick a format and paste your text. The checker shows the first problem it finds, with its
-				line and column.
+				The checker parses your text with the chosen format's rules and stops at the first problem.
+				It gives the line, and the column too where the parser reports one.
 			</p>
 			<p>
-				The rules for each format are in the
+				Markdown accepts any text, so it gets lint checks for links and tags that won't render as
+				meant. The rules for each format are in the
 				<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/format.md">docs</a>.
 			</p>
 		</details>

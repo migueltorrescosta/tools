@@ -128,3 +128,12 @@ test('the picker, the result and How it works sit in the one Content box', async
 	await how.click();
 	await expect(box.getByRole('link', { name: 'docs' })).toBeVisible();
 });
+
+test('the Content ⓘ opens its help and links to How it works', async ({ page }) => {
+	await page.getByRole('button', { name: 'About What gets checked' }).click();
+	const pop = page.getByRole('dialog', { name: 'What gets checked' });
+	await expect(pop).toBeVisible();
+	await pop.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(pop).toHaveCount(0);
+	await expect(page.locator('details#how')).toHaveAttribute('open', '');
+});
