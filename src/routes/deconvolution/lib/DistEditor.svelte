@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Button, Field } from '#lib/ui/index.js';
+	import { Button, Field, type InfoTopic } from '#lib/ui/index.js';
 	import { FAMILIES, defaultParams, family, validateParams } from '#lib/deconvolution/families.js';
 	import type { DistSpec, FamilyId, Role, SimpleSpec } from '#lib/deconvolution/types.js';
 
@@ -10,7 +10,8 @@
 		testId,
 		label,
 		allowMixture = true,
-		continuousOnly = false
+		continuousOnly = false,
+		info
 	}: {
 		spec: DistSpec;
 		role: Role;
@@ -21,6 +22,8 @@
 		allowMixture?: boolean;
 		/** Only continuous families (a 2D noise's marginals). */
 		continuousOnly?: boolean;
+		/** An ⓘ beside the family's label. */
+		info?: InfoTopic;
 	} = $props();
 
 	type Choice = FamilyId | 'mixture';
@@ -90,7 +93,7 @@
 {/snippet}
 
 <div class="editor" data-testid={testId}>
-	<Field label={label ?? (role === 'signal' ? 'Signal X' : 'Noise Y')}>
+	<Field label={label ?? (role === 'signal' ? 'Signal X' : 'Noise Y')} {info}>
 		{#snippet children(props)}
 			<select
 				class="control"

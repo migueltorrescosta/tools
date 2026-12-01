@@ -9,6 +9,7 @@
 	} from '#lib/deconvolution/dist2.js';
 	import type { DistSpec, ParamSpec, Role, SimpleSpec } from '#lib/deconvolution/types.js';
 	import DistEditor from './DistEditor.svelte';
+	import { HELP } from './help';
 
 	/** A 2D signal (Gaussian, mixture, product or fringe) or noise (Gaussian or product). */
 	let {
@@ -82,7 +83,10 @@
 {/snippet}
 
 <div class="editor" data-testid={testId}>
-	<Field label={role === 'signal' ? 'Signal X (2D)' : 'Noise Y (2D)'}>
+	<Field
+		label={role === 'signal' ? 'Signal X (2D)' : 'Noise Y (2D)'}
+		info={role === 'noise' ? HELP.noiseY2 : undefined}
+	>
 		{#snippet children(props)}
 			<select
 				class="control"

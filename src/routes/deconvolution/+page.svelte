@@ -9,6 +9,7 @@
 		DataTable,
 		Field,
 		Fold,
+		Info,
 		PageHeader,
 		Panel,
 		References,
@@ -78,6 +79,7 @@
 	import DistEditor from './lib/DistEditor.svelte';
 	import DataSource from './lib/DataSource.svelte';
 	import TwoD from './lib/TwoD.svelte';
+	import { HELP, METHOD_HELP } from './lib/help';
 	import RunLine from './lib/RunLine.svelte';
 	import DensityChart, { type Curve, type Stems, type Band } from './lib/DensityChart.svelte';
 	import { REFERENCES } from './lib/references';
@@ -91,15 +93,6 @@
 		gmm: 'Gaussian mixture',
 		phase: 'Phase (symmetric noise)',
 		kotlarski: 'Kotlarski (repeated readings)'
-	};
-	const METHOD_HINTS: Record<MethodId, string> = {
-		mle: 'Fits the chosen families by maximum likelihood.',
-		npmle: 'Any X on a grid, no tuning. Gives point masses.',
-		gmodel: 'A smooth X from a penalised spline family.',
-		kernel: 'The classic Fourier estimator. Slow to converge under normal noise.',
-		gmm: 'X as a mix of 1–6 normals, picked by BIC. Normal noise only.',
-		phase: 'Reads X from the data’s phase; the noise only needs to be symmetric.',
-		kotlarski: 'Uses two or more readings of each X to recover both X and the noise.'
 	};
 	const NOISE_SUMMARY: Record<NoiseRegime, string> = {
 		known: 'known family, as in the model above',
@@ -887,12 +880,16 @@
 	{/snippet}
 
 	{#snippet tail()}
-		<details class="how" data-testid="how">
+		<details class="how" id="how" data-testid="how">
 			<summary>How it works</summary>
 			<p>
-				Pick a signal and a noise, and see what you would observe. Then press Run to estimate them
-				back from the sample. The parametric fit needs you to name both families. The other methods
-				take any shape of signal but use the noise as given.
+				Pick a signal and a noise to see what you would observe, or upload your own data. Then press
+				Run to estimate the signal back from the sample.
+			</p>
+			<p>
+				The parametric fit needs you to name both families, and can fit the noise too. The other
+				methods take a signal of any shape. Most use the noise as given; Phase and Kotlarski need
+				less about it.
 			</p>
 			<p>
 				One sample can't tell every signal from its noise: two normals only show their summed
@@ -908,7 +905,7 @@
 		{#if settings.dim === 2}
 			<TwoD bind:settings {uploaded} {getPool} {dataPanel} {download} {tail} />
 		{:else}
-			<Panel title="Model">
+			<Panel title="Model" info={HELP.model}>
 				{#snippet actions()}<Button
 						variant="link"
 						onclick={() => (settings.dim = 2)}
@@ -934,7 +931,12 @@
 							{/snippet}
 						</Field>
 						<DistEditor bind:spec={settings.x} role="signal" testId="x" />
-						<DistEditor bind:spec={settings.y as DistSpec} role="noise" testId="y" />
+						<DistEditor
+							bind:spec={settings.y as DistSpec}
+							role="noise"
+							testId="y"
+							info={HELP.noiseY}
+						/>
 						<div class="row">
 							<Field
 								label="Sample size n"
@@ -1073,7 +1075,7 @@
 							summary={NOISE_SUMMARY[settings.noise]}
 							data-testid="noise-fold"
 						>
-							<Field label="Noise">
+							<Field label="Noise" info={HELP.noise}>
 								{#snippet children(props)}
 									<select
 										class="control noise-select"
@@ -1127,25 +1129,28 @@
 						<fieldset class="methods">
 							<legend class="sr-only">Estimators</legend>
 							{#each METHODS.filter((m) => !reasons[m]) as m (m)}
-								<label class="method">
-									<input
-										type="checkbox"
-										checked={settings.methods.includes(m)}
-										onchange={(e) => toggle(m, e.currentTarget.checked)}
-										data-testid="method-{m}"
-									/>
-									<span>
+								<div class="method">
+									<label>
+										<input
+											type="checkbox"
+											checked={settings.methods.includes(m)}
+											onchange={(e) => toggle(m, e.currentTarget.checked)}
+											data-testid="method-{m}"
+										/>
 										<strong>{METHOD_NAMES[m]}</strong>
-										<span class="hint">{METHOD_HINTS[m]}</span>
-									</span>
-								</label>
+									</label>
+									<Info topic={METHOD_HELP[m]} />
+								</div>
 							{/each}
 						</fieldset>
 						{#if settings.noise === 'known'}
-							<label class="check">
-								<input type="checkbox" bind:checked={settings.fitNoise} data-testid="fit-noise" />
-								The parametric fit also fits the noise
-							</label>
+							<div class="check">
+								<label>
+									<input type="checkbox" bind:checked={settings.fitNoise} data-testid="fit-noise" />
+									The parametric fit also fits the noise
+								</label>
+								<Info topic={HELP.fitNoise} />
+							</div>
 							<SegmentedControl
 								legend="Noise used by the other methods"
 								options={[
@@ -1333,7 +1338,6 @@
 									})
 								: null}
 							{npmleBand}
-							priorText="1/300 per point"
 							suffix=""
 							bind:bayes
 							onband={(b) => (npost = b)}
@@ -1343,10 +1347,10 @@
 
 						{#if run.regime === 'known'}
 							<div class="subsection">
-								<h3>Compare signal families</h3>
-								<p class="hint">
-									Fits every family for X with this noise and ranks them by BIC (lower is better).
-								</p>
+								<div class="head">
+									<h3>Compare signal families</h3>
+									<Info topic={HELP.compare} />
+								</div>
 								<div>
 									<Button
 										onclick={compare}
@@ -1390,10 +1394,10 @@
 
 						{#if runGrids.some((g) => g.method !== 'npmle') && run?.regime === 'known'}
 							<div class="subsection">
-								<h3>Bootstrap bands</h3>
-								<p class="hint">
-									Refits on resampled data and shades where 90% of the refits fall.
-								</p>
+								<div class="head">
+									<h3>Bootstrap bands</h3>
+									<Info topic={HELP.bootstrap} />
+								</div>
 								<div class="row">
 									<Field label="Method">
 										{#snippet children(props)}
@@ -1523,22 +1527,17 @@
 		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
 		gap: var(--sp-2);
 	}
-	.method {
-		display: flex;
-		gap: var(--sp-1);
-		align-items: flex-start;
-	}
-	.method > span {
-		display: flex;
-		flex-direction: column;
-	}
-	.noise-select {
-		max-width: 22rem;
-	}
-	.check {
+	.method,
+	.method label,
+	.check,
+	.check label,
+	.head {
 		display: flex;
 		gap: var(--sp-1);
 		align-items: center;
+	}
+	.noise-select {
+		max-width: 22rem;
 	}
 	.paste {
 		font-family: var(--font-mono);
