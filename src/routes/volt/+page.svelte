@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Button, PageHeader, Panel, ScrollEdges } from '#lib/ui/index.js';
+	import { Button, Info, PageHeader, Panel, ScrollEdges } from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import electedOfficials from '#lib/data/elected_officials.json';
 	import {
 		barGeometry,
@@ -71,7 +72,10 @@
 		<div class="volt-filter">
 			<Panel title="Filter">
 				<div class="volt-select">
-					<label for="volt-country">Country</label>
+					<span class="volt-label">
+						<label for="volt-country">Country</label>
+						<Info topic={HELP.country} />
+					</span>
 					<select id="volt-country" class="control" bind:value={filterCountry}>
 						{#each options as option (option.filter)}
 							<option value={option.filter}>{option.label} ({option.count})</option>
@@ -88,16 +92,16 @@
 						<li><span class="volt-sample former" aria-hidden="true"></span>Former</li>
 					{/if}
 					{#if hasGroups}
-						<li title="Not counted in the totals">
+						<li>
 							<span class="volt-sample group-entry" aria-hidden="true"></span>
-							Council group, size unknown<span class="sr-only">, not counted in the totals</span>
+							Council group, size unknown
 						</li>
 					{/if}
 				</ul>
 			</Panel>
 		</div>
 
-		<Panel title="Mandates">
+		<Panel title="Mandates" info={HELP.mandates}>
 			<div class="volt-views" class:show-timeline={phoneView === 'timeline'}>
 				<div class="volt-view-bar">
 					<span>{showFormer ? 'In office now and before' : 'In office now'}</span>
@@ -216,21 +220,16 @@
 				</div>
 			</div>
 
-			<details class="how">
+			<details class="how" id="how">
 				<summary>How it works</summary>
 				<p>
-					This page lists the current and former elected politicians of the pan-European party Volt
-					Europa. The data was last checked against official sources on {DATA_AS_OF}.
+					The page lists the elected politicians of the pan-European party Volt Europa, now and
+					before. Each mandate links to its source: an official record, a party page or the news.
+					The data was last checked on {DATA_AS_OF}.
 				</p>
 				<p>
-					Each bar is one mandate, from its start date to its end date, and links to an official
-					source. A mandate is former once its end date has passed; an end date given as a bare year
-					means 1 January of that year. Former mandates are hidden until you tick Show former
-					mandates.
-				</p>
-				<p>
-					Counts are named individuals. Hatched rows stand for a council group of unknown size and
-					are not counted. The European Parliament option shows the MEPs of every country.
+					A mandate turns former once its end date passes; an end date given as a bare year means 1
+					January of that year.
 				</p>
 			</details>
 		</Panel>
@@ -270,6 +269,12 @@
 		flex-direction: column;
 		gap: var(--sp-1);
 		min-width: 0;
+	}
+
+	.volt-label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-0);
 	}
 
 	.volt-select label {
