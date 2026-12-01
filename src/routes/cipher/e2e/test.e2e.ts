@@ -8,8 +8,8 @@ function ui(page: Page) {
 		encryptMode: page.getByRole('radio', { name: 'Encrypt' }),
 		decryptMode: page.getByRole('radio', { name: 'Decrypt' }),
 		advanced: page.locator('details.advanced > summary'),
-		algorithm: page.getByLabel('Algorithm'),
-		password: page.getByLabel('Password'),
+		algorithm: page.getByLabel('Algorithm', { exact: true }),
+		password: page.getByLabel('Password', { exact: true }),
 		publicKey: page.getByLabel('Public key'),
 		privateKey: page.getByLabel('Private key'),
 		message: page.getByLabel('Message', { exact: true }),
@@ -289,4 +289,34 @@ test('everything sits in one box, with How it works as its last line', async ({ 
 	const resultBox = await u.resultPanel.boundingBox();
 	const howBox = await how.boundingBox();
 	expect(howBox!.y).toBeGreaterThan(resultBox!.y + resultBox!.height - 1);
+});
+
+test('each ⓘ opens its help, titled after what it explains', async ({ page }) => {
+	const u = ui(page);
+	await pickAlgorithm(page, 'AES-GCM');
+	const cases: [string, string][] = [
+		['About Password', 'Password'],
+		['About Algorithm', 'Algorithm']
+	];
+	for (const [button, title] of cases) {
+		await page.getByRole('button', { name: button }).click();
+		const pop = page.getByRole('dialog', { name: title });
+		await expect(pop).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(pop).toHaveCount(0);
+	}
+	await pickAlgorithm(page, 'RSA-OAEP');
+	for (const mode of [u.encryptMode, u.decryptMode]) {
+		await mode.check();
+		await page.getByRole('button', { name: 'About Key pair' }).click();
+		await expect(page.getByRole('dialog', { name: 'Key pair' })).toBeVisible();
+		await page.keyboard.press('Escape');
+	}
+});
+
+test('the Algorithm ⓘ links to How it works and opens it', async ({ page }) => {
+	await ui(page).advanced.click();
+	await page.getByRole('button', { name: 'About Algorithm' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details#how')).toHaveAttribute('open', '');
 });

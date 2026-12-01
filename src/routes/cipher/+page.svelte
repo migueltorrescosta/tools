@@ -8,9 +8,9 @@
 		Fold,
 		PageHeader,
 		Panel,
-		SegmentedControl,
-		Select
+		SegmentedControl
 	} from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import {
 		ALGORITHMS,
 		decrypt as decryptWith,
@@ -63,7 +63,6 @@
 
 	const kind = $derived(keyKind(selectedAlgorithm));
 	const verb = $derived(mode === 'encrypt' ? 'Encrypt' : 'Decrypt');
-	const algorithms = ALGORITHMS.map((alg) => ({ value: alg, label: alg }));
 
 	/** The keys this mode needs, or a field error saying what is missing. */
 	async function readKeys(): Promise<CipherKeys | undefined> {
@@ -172,7 +171,7 @@
 			/>
 
 			{#if kind === 'passphrase'}
-				<Field label="Password" error={keyError}>
+				<Field label="Password" error={keyError} info={HELP.password}>
 					{#snippet children(props)}
 						<div class="with-button">
 							<input
@@ -194,7 +193,8 @@
 					<Field
 						label="Public key"
 						error={keyError}
-						hint="Keep the private key of the pair (under Decrypt): without it the message is lost."
+						info={HELP.keyPair}
+						hint="Save the private key (under Decrypt) first: without it the message is lost"
 					>
 						{#snippet children(props)}
 							<textarea
@@ -208,7 +208,7 @@
 						{/snippet}
 					</Field>
 				{:else}
-					<Field label="Private key" error={keyError}>
+					<Field label="Private key" error={keyError} info={HELP.keyPair}>
 						{#snippet children(props)}
 							<textarea
 								class="control pem"
@@ -228,7 +228,7 @@
 					<Alert tone="danger">{rsaKeyError}</Alert>
 				{/if}
 			{:else}
-				<p class="hint">{selectedAlgorithm} is an encoding, not encryption: it needs no key.</p>
+				<p class="hint">{selectedAlgorithm} needs no key</p>
 			{/if}
 
 			<Field label="Message" error={messageError}>
@@ -252,12 +252,20 @@
 
 			<Fold label="Advanced" summary="algorithm {selectedAlgorithm}" class="advanced">
 				<div class="algorithm">
-					<Select
-						label="Algorithm"
-						options={algorithms}
-						bind:value={selectedAlgorithm}
-						onchange={clearOutputs}
-					/>
+					<Field label="Algorithm" info={HELP.algorithm}>
+						{#snippet children(props)}
+							<select
+								class="control"
+								{...props}
+								bind:value={selectedAlgorithm}
+								onchange={clearOutputs}
+							>
+								{#each ALGORITHMS as alg (alg)}
+									<option value={alg}>{alg}</option>
+								{/each}
+							</select>
+						{/snippet}
+					</Field>
 				</div>
 			</Fold>
 		</form>
@@ -282,22 +290,19 @@
 			</section>
 		{/if}
 
-		<details class="how last">
+		<details class="how last" id="how">
 			<summary>How it works</summary>
 			<p>
-				Everything runs in your browser; nothing you type is sent anywhere. AES-GCM (the default)
-				and AES-CBC turn the password into a 256-bit key with PBKDF2-SHA-256 over a random salt
-				(600,000 rounds), then encrypt with a random IV. The result is <code>v1:</code> followed by the
-				salt, IV and ciphertext in Base64, so the same password decrypts it anywhere.
+				Everything runs in your browser; nothing you type is sent anywhere. AES-GCM and AES-CBC turn
+				the password into a 256-bit key with PBKDF2-SHA-256 (600,000 rounds, random salt), then
+				encrypt with a random IV. The result is <code>v1:</code> plus the salt, IV and ciphertext in Base64,
+				so the same password decrypts it anywhere.
 			</p>
 			<p>
-				RSA-OAEP uses a key pair: the public key encrypts and only the matching private key
-				decrypts. Generate key pair makes a 2048-bit pair (SHA-256), which encrypts at most 190
-				bytes of UTF-8 text.
+				Generate key pair makes a 2048-bit RSA-OAEP pair (SHA-256), which encrypts at most 190 bytes
+				of UTF-8 text.
 			</p>
-			<p>
-				Base64, Hex and ROT13 are encodings, not encryption: anyone can reverse them without a key.
-			</p>
+			<p>Base64, Hex and ROT13 are encodings, not encryption: they need no key.</p>
 		</details>
 	</Panel>
 </div>
