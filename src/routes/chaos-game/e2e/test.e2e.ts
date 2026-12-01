@@ -64,7 +64,7 @@ test.describe('chaos game', () => {
 		await expect(page.getByTestId('points-table')).toBeHidden();
 		await expect(page.getByRole('radio', { name: 'Density' })).toBeHidden();
 		await openEditing(page);
-		await expect(page.getByLabel('Contrast')).toBeVisible();
+		await expect(page.getByLabel('Contrast', { exact: true })).toBeVisible();
 		await expect(page.getByRole('radio', { name: 'Density' })).toBeVisible();
 		await expect(page.getByRole('radio', { name: 'Custom' })).toHaveCount(0);
 	});
@@ -209,6 +209,41 @@ test.describe('chaos game', () => {
 		await expect(page.getByTestId('step-text')).toContainText('Jump 3');
 		await page.getByTestId('step-end').click();
 		await expect(page.getByTestId('walk')).toBeHidden();
+	});
+
+	test('each ⓘ opens its help', async ({ page }) => {
+		await open(page);
+		await openEditing(page);
+		await page.getByTestId('per-point').check();
+		for (const title of [
+			'Chaos game',
+			'Jump ratio',
+			'Next point',
+			'Shapes',
+			'Per-point options',
+			'Colour and contrast'
+		]) {
+			const button = page.getByRole('button', { name: `About ${title}`, exact: true });
+			await button.click();
+			const dialog = page.getByRole('dialog', { name: title, exact: true });
+			await expect(dialog).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(dialog).toHaveCount(0);
+		}
+	});
+
+	test('the Chaos game ⓘ links to How it works', async ({ page }) => {
+		await open(page);
+		await page.getByRole('button', { name: 'About Chaos game' }).click();
+		await page.getByRole('link', { name: 'More in How it works' }).click();
+		await expect(page.getByTestId('how')).toHaveAttribute('open', '');
+	});
+
+	test('remove buttons name themselves in a tooltip', async ({ page }) => {
+		await open(page);
+		await openEditing(page);
+		await page.getByRole('button', { name: 'Remove point 2' }).hover();
+		await expect(page.getByRole('tooltip')).toHaveText('Remove point 2');
 	});
 
 	test('per-point options show inputs', async ({ page }) => {

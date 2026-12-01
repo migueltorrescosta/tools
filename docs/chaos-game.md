@@ -6,11 +6,11 @@ The definitions behind `/chaos-game`. The page's "How it works" gives the short 
 
 Each point $p_k$ defines a map $f_k(x) = p_k + M_k (x - p_k)$ that keeps $p_k$ fixed. A jump picks a point and moves the current position $x$ to $f_k(x)$. With a jump ratio $r$ the linear part is $M_k = (1 - r) R(\theta_k)$, where $R(\theta_k)$ turns by the point's rotation (0 by default), so a plain jump goes the fraction $r$ of the way to the point. Setting a matrix replaces $M_k$ directly, which covers every affine map: $A x + t$ is the point $p = (I - A)^{-1} t$ with $M = A$ (`fixedPoint`). The Barnsley fern preset is built that way.
 
-When every map shrinks distances, the positions settle onto the maps' attractor whatever the start (Barnsley 1988), so the first `BURN_IN` (32) jumps are not plotted. A setup that runs off to infinity is reported instead of drawn (`bounds`).
+When every map shrinks distances, the positions settle onto the maps' attractor whatever the start (Barnsley 1993), so the first `BURN_IN` (32) jumps are not plotted. A setup that runs off to infinity is reported instead of drawn (`bounds`).
 
 ## Picking the next point
 
-Each point is picked in proportion to its weight (default 1). A rule forbids offsets from the last point's index, modulo the number of points $n$: "Never twice" forbids 0, "No neighbour" forbids 1 and $n - 1$, and a custom rule (in "Edit points and polygon", which a link with one opens) takes any list. Offsets follow the points' order in the table, so the polygon builder lists vertices anticlockwise, each edge midpoint after its first vertex, and the centre last. `compile` turns the weights and the rule into one table per last point; `validate` rejects a rule that leaves some point with nothing to pick.
+Each point is picked in proportion to its weight (default 1). A rule forbids offsets from the last point's index, modulo the number of points $n$: "Never twice" forbids 0, "No neighbour" forbids 1 and $n - 1$, and a custom rule (in the Advanced line, which a link with one opens) takes any list. Offsets follow the points' order in the table, so the polygon builder lists vertices anticlockwise, each edge midpoint after its first vertex, and the centre last. `compile` turns the weights and the rule into one table per last point; `validate` rejects a rule that leaves some point with nothing to pick.
 
 ## The "copies touch" ratio
 
@@ -30,7 +30,7 @@ While a point is dragged the view stays fixed and each move runs a 300,000-jump 
 
 The Shapes row under the plot holds every preset. A click loads its setup. With Challenge mode on, a click starts a scored try instead: the shape shows faintly behind the game and the match score appears above the row, with Hint and Show answer. Turning Challenge mode off ends the try; a share link with a challenge turns it on.
 
-`presets.ts` holds the blog post's ten patterns, rebuilt from its images: the points are the images' black dots, normalised to $[-1, 1]$ across, and each ratio was fitted by rendering ratios from 0.30 to 0.95 and keeping the one whose dilated hits best overlap the image's pixels (overlap 0.81 to 0.95). The post's Plotly axes weren't to scale, so its "Octagon" is a stretched one and the triangle's best ratio is 0.53, not 0.5. Ten more patterns follow: the carpet, the Vicsek fractal, the pentagon and hexagon at their touching ratios, three rule-based ones, a turned triangle and the fern.
+`presets.ts` holds the blog post's ten patterns, rebuilt from its images: the points are the images' black dots, normalised to $[-1, 1]$ across, and each ratio was fitted by rendering ratios from 0.30 to 0.95 and keeping the one whose dilated hits best overlap the image's pixels (overlap 0.81 to 0.95). The post's Plotly axes weren't to scale, so its "Octagon" is a stretched one and the triangle's best ratio is 0.53, not 0.5. Nine more patterns follow: the carpet, the Vicsek fractal, the pentagon and hexagon at their touching ratios, three rule-based ones, a turned triangle and the fern.
 
 The match compares shapes, not positions: each image's hit pixels are boxed, the box is scaled to a 48 × 48 grid with its aspect kept (`shapeGrid`), and the score is the grids' intersection over union (`similarity`). A match of 90% counts as solved; every preset's answer reaches it from another seed (`presets.spec.ts`). The faint target in the plot is drawn into the same box, so what you see is what is scored.
 

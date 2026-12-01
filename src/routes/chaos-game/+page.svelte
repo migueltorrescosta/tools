@@ -23,6 +23,7 @@
 		Button,
 		Field,
 		Fold,
+		Info,
 		PageHeader,
 		Panel,
 		References,
@@ -33,6 +34,7 @@
 	import PointsPanel from './lib/PointsPanel.svelte';
 	import Shapes from './lib/Shapes.svelte';
 	import { REFERENCES } from './lib/references';
+	import { HELP } from './lib/help';
 
 	/** Jumps a run makes before it stops. */
 	const CAP = 10_000_000;
@@ -437,7 +439,7 @@
 	<span class="sr-only" bind:this={probe} aria-hidden="true"></span>
 
 	<div class="layout">
-		<Panel title="Game">
+		<Panel title="Game" info={HELP.game}>
 			<div class="game">
 				<Plot
 					{points}
@@ -514,7 +516,11 @@
 
 		<Panel title="Settings">
 			<div class="stack">
-				<Field label="Jump ratio" error={ratioValid ? undefined : 'Use a ratio between 0 and 1.'}>
+				<Field
+					label="Jump ratio"
+					info={HELP.ratio}
+					error={ratioValid ? undefined : 'Use a ratio between 0 and 1.'}
+				>
 					{#snippet children(props)}
 						<div class="ratio">
 							<input
@@ -550,7 +556,13 @@
 						>
 					{/if}
 				</div>
-				<SegmentedControl legend="Next point" options={RULES} bind:value={ruleMode} />
+				<div class="rule">
+					<!-- The legend stays for screen readers; this visible copy carries the ⓘ. -->
+					<p class="rule-label">
+						<span aria-hidden="true">Next point</span><Info topic={HELP.rule} />
+					</p>
+					<SegmentedControl legend="Next point" hideLegend options={RULES} bind:value={ruleMode} />
+				</div>
 
 				<Fold
 					label="Advanced"
@@ -590,7 +602,7 @@
 					</PointsPanel>
 
 					<div class="section">
-						<h3>Colour and contrast</h3>
+						<h3 class="with-info">Colour and contrast<Info topic={HELP.colour} /></h3>
 						<SegmentedControl
 							legend="Colour"
 							options={[
@@ -614,23 +626,20 @@
 					</div>
 				</Fold>
 
-				<details class="how" data-testid="how">
+				<details class="how" id="how" data-testid="how">
 					<summary>How it works</summary>
 					<p>
-						Pick some points and jump part of the way to a random one, over and over. Fractals
-						appear. Start anywhere. Pick one of the points at random and jump a fraction of the way
-						towards it, the jump ratio. Repeat millions of times and mark where you land. With three
-						points and a ratio of one half you get the Sierpinski triangle.
+						Start anywhere. Pick one of the points at random and jump the jump ratio of the way
+						towards it. Repeat millions of times and mark where you land. Three points at one half
+						give the Sierpinski triangle.
 					</p>
 					<p>
-						Rules about which point can come next, weights and per-point turns or matrices make many
-						more shapes. Contrast brings out faint regions. Step through shows the first jumps one
-						at a time.
+						Rules on the next point, weights, and per-point turns or matrices make many more shapes.
+						The shading follows the log of the hits, as in fractal flames.
 					</p>
 					<p>
-						A click on a shape loads it. With Challenge mode on, a click starts a try instead: the
-						shape shows faintly behind your game and the match ignores position and size. The first
-						ten shapes are from the original blog post.
+						Challenge mode scores your game against a shape by outline alone. The first ten shapes
+						come from the original blog post.
 					</p>
 					<p>
 						From the blog post
@@ -724,6 +733,27 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--sp-1) var(--sp-3);
+	}
+
+	.rule {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* Looks like the control's legend, which only screen readers get */
+	.rule-label {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
+		margin: 0 0 var(--sp-1);
+		font-size: var(--text-sm);
+		font-weight: 500;
+	}
+
+	h3.with-info {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
 	}
 
 	.custom {
