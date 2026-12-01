@@ -198,3 +198,22 @@ test('Verb conjugator - three boxes: card with its language, History with its st
 		page.locator(':is(.ui-panel, .ui-fold.boxed) :is(.ui-panel, .ui-fold.boxed)')
 	).toHaveCount(0);
 });
+
+test('Verb conjugator - each ⓘ opens its help in the practised language', async ({ page }) => {
+	await seedSingleCardSet(page);
+	const answerInfo = page.getByRole('button', { name: 'Informazioni: Come rispondere' });
+	await answerInfo.click();
+	await expect(page.getByRole('dialog', { name: 'Come rispondere' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+
+	// The stats ⓘ comes with the stats line, after the first answer
+	await answerCurrentCardCorrectly(page);
+	await page.getByRole('button', { name: 'Informazioni: Copertura e precisione' }).click();
+	await expect(page.getByRole('dialog', { name: 'Copertura e precisione' })).toBeVisible();
+	await page.keyboard.press('Escape');
+
+	await page.getByRole('radio', { name: 'Português' }).check();
+	await page.getByRole('button', { name: 'Informação: Como responder' }).click();
+	await expect(page.getByRole('dialog', { name: 'Como responder' })).toContainText('eu sou');
+});

@@ -1,0 +1,12 @@
+# Verb Conjugator
+
+Practise Italian, Spanish and Portuguese verbs: the card shows one verb in one tense with one person blank, and you type that line. The whole page, its ⓘs included, follows the practised language (tools#54); the ⓘ texts are in `src/routes/verb-conjugator/lib/help.ts`.
+
+## The rules (`src/lib/verbs.ts`)
+
+- **Answer:** the pronoun, then the form ("io sono"). For a combined person ("lui/lei", "ele/ela/você") any one pronoun, or the whole label, will do; the pronoun's accents are optional ("tu" for "tú"). The form must match the table or one of its listed alternatives, accents included; case and extra spaces are ignored.
+- **Deck:** every playable slot of the chosen verbs and tenses (empty slots such as the Italian imperative's "io" are left out). A slot leaves the deck after 2 correct answers; once none are left, the card offers to start over.
+- **Next card:** drawn at random with weight (2 + wrong answers for its verb) × (2 + for its tense) × (2 + for its person), so what you get wrong comes back more often.
+- **Coverage:** chosen slots answered correctly at least once, over all chosen slots.
+- **Accuracy:** correct answers over all answers in the history, which keeps the latest 200.
+- Each language keeps its own choices and session in localStorage; starting over clears only that language's session.
