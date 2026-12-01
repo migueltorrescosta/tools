@@ -21,6 +21,7 @@ A collection of small browser tools built with SvelteKit 2, Svelte 5 and TypeScr
 | `/ancilla-mzi`         | Ancilla vs MZI      | Noisy ancilla-assisted interferometry against a fairly counted MZI.               |
 | `/information-pricing` | Information Pricing | Expected opportunity loss and the value of information for a simulated decision.  |
 | `/chaos-game`          | Chaos Game          | The chaos game with rules, weights, affine maps and challenges to copy.           |
+| `/atlast-sensitivity`  | AtLAST Sensitivity  | On-source time or sensitivity for the AtLAST telescope, across the band.          |
 
 The index page is generated from `src/lib/routes.ts`. Add new tools there.
 

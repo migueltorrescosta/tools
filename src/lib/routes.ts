@@ -128,6 +128,12 @@ export const routes: ToolRoute[] = [
 		group: 'Science and simulation'
 	},
 	{
+		path: '/atlast-sensitivity',
+		name: 'AtLAST Sensitivity',
+		description: 'Work out how long a telescope must stare to see a source.',
+		group: 'Science and simulation'
+	},
+	{
 		path: '/chaos-game',
 		name: 'Chaos Game',
 		description: 'Jump towards random points and watch fractals appear.',
