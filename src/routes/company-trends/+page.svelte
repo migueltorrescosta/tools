@@ -3,7 +3,17 @@
 	import datasetJson from './data/companies.json';
 	import TrendsChart from './TrendsChart.svelte';
 	import { tick } from 'svelte';
-	import { Alert, Button, Fold, PageHeader, Panel, ScrollEdges, Select } from '#lib/ui/index.js';
+	import {
+		Alert,
+		Button,
+		Fold,
+		PageHeader,
+		Panel,
+		ScrollEdges,
+		Select,
+		tooltip
+	} from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import { loadDataset } from '#lib/company-trends/schema.js';
 	import {
 		companyTypes,
@@ -134,15 +144,18 @@
 	<PageHeader path="/company-trends" />
 
 	{#snippet how()}
-		<details class="how" data-testid="how">
+		<details class="how" id="how" data-testid="how">
 			<summary>How it works</summary>
 			<p>
-				The chart plots revenue (log scale) against operating margin for each company, from 2000 to
-				the last reported quarter, in {currency}. Add or remove companies below the chart, then
-				press Play or drag the quarter slider. Figures are fiscal-year totals; quarters in between
-				are estimated. USD and GBP use the
-				<a href={dataset.meta.fxSource} target="_blank" rel="noreferrer">ECB</a> average rate of each
-				fiscal year.
+				Each figure is a fiscal-year total, placed at the quarter the year ends. Quarters in between
+				are interpolated log-linearly. Operating margin is operating income over revenue; the axis
+				runs from −200% to +100%, and margins beyond it are pinned to the edge.
+			</p>
+			<p>
+				USD and GBP figures use the
+				<a href={dataset.meta.fxSource} target="_blank" rel="noreferrer">ECB</a> average rate of
+				each fiscal year. Up to {PALETTE_SIZE} companies each get their own colour; with more, each industry
+				gets one.
 			</p>
 			<p>
 				The exact method is in the
@@ -150,27 +163,6 @@
 					>docs</a
 				>.
 			</p>
-			<p>
-				Up to {PALETTE_SIZE} companies each get their own colour; with more, each industry gets one colour.
-				The tooltip gives each point's quality. Other marks on the chart:
-			</p>
-			<ul class="ct-marks ct-marks-how">
-				<li>
-					<svg width="14" height="14" aria-hidden="true"
-						><circle cx="7" cy="7" r="2" class="ct-mark-interp" /></svg
-					>a small dot is an interpolated quarter (log-linear between annual figures)
-				</li>
-				<li>
-					<svg width="24" height="14" aria-hidden="true"
-						><line x1="1" y1="7" x2="23" y2="7" class="ct-mark-gap" /></svg
-					>a dashed line is a data gap (missing years)
-				</li>
-				<li>
-					<svg width="14" height="14" aria-hidden="true"
-						><path d="M3,4L11,4L7,12Z" class="ct-mark-offscale" /></svg
-					>a triangle is an off-scale margin (below −200%), pinned to the edge
-				</li>
-			</ul>
 		</details>
 	{/snippet}
 
@@ -195,7 +187,7 @@
 				{@render how()}
 			</Panel>
 		{:else}
-			<Panel title="Chart">
+			<Panel title="Chart" info={HELP.chart}>
 				<div class="cluster ct-time">
 					<Button onclick={togglePlay} data-testid="play"
 						><span aria-hidden="true">{playing ? '❚❚' : '▶'}</span>{playing
@@ -234,12 +226,12 @@
 					<li>
 						<svg width="14" height="14" aria-hidden="true"
 							><circle cx="7" cy="7" r="4" class="ct-mark-estimated" /></svg
-						>estimated (private company, press reports)
+						>estimated
 					</li>
 				</ul>
 			</Panel>
 
-			<Panel title="Companies and currency">
+			<Panel title="Companies and currency" info={HELP.currency}>
 				<div class="ct-chips-row">
 					<div class="ct-chips" role="group" aria-label="Companies">
 						<ul class="ct-chip-list">
@@ -254,6 +246,7 @@
 										type="button"
 										class="ct-chip-remove"
 										aria-label="Remove {company.name}"
+										use:tooltip={`Remove ${company.name}`}
 										onclick={() => (selectedIds = selectedIds.filter((id) => id !== company.id))}
 										><span aria-hidden="true">×</span></button
 									>
@@ -359,7 +352,11 @@
 											{#each pointSources(row.trail, row.point) as s, i (s.quarter)}
 												{#if i > 0}and{/if}
 												{#if s.sourceUrl}
-													<a href={s.sourceUrl} target="_blank" rel="noreferrer" title={s.source}
+													<a
+														href={s.sourceUrl}
+														target="_blank"
+														rel="noreferrer"
+														title={row.point.quality === 'interpolated' ? s.source : undefined}
 														>{row.point.quality === 'interpolated' ? s.quarter : s.source}</a
 													>
 												{:else}
@@ -467,20 +464,13 @@
 		color: var(--text-muted);
 	}
 
-	.ct-marks-how {
-		flex-direction: column;
-		margin-bottom: var(--sp-2);
-		font-size: var(--text-sm);
-	}
-
 	.ct-marks li {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--sp-1);
 	}
 
-	.ct-mark-reported,
-	.ct-mark-offscale {
+	.ct-mark-reported {
 		fill: var(--text-muted);
 	}
 
@@ -488,17 +478,6 @@
 		fill: none;
 		stroke: var(--text-muted);
 		stroke-width: 1.5;
-	}
-
-	.ct-mark-interp {
-		fill: var(--text-muted);
-		opacity: 0.6;
-	}
-
-	.ct-mark-gap {
-		stroke: var(--text-muted);
-		stroke-width: 2;
-		stroke-dasharray: 3 4;
 	}
 
 	/* The chips wrap on the left; the currency stays at the right of the first line. */
