@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Alert, Button, Field } from '#lib/ui/index.js';
+	import { Alert, Button, Field, tooltip } from '#lib/ui/index.js';
 	import { categoryErrors, contentId, MAX_ITEMS } from '#lib/implicit-association/storage.js';
 	import type { Category, Comparison, Stimulus } from '#lib/implicit-association/types.js';
 	import { toDataUrl } from './resize.js';
@@ -64,10 +64,7 @@
 		create();
 	}}
 >
-	<p class="lead">
-		Name two groups and two attributes, each with 4 to 8 words or images. The first attribute shares
-		a key with each group in turn.
-	</p>
+	<p class="lead">Name two groups and two attributes, each with 4 to 8 words or images</p>
 	<div class="grid">
 		{#each drafts as d (d.role)}
 			<fieldset>
@@ -92,6 +89,7 @@
 										type="button"
 										class="remove"
 										aria-label="Remove image {i + 1}"
+										use:tooltip={`Remove image ${i + 1}`}
 										onclick={() => d.images.splice(i, 1)}>✕</button
 									>
 								</li>
