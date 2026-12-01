@@ -3,7 +3,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import timelinesData from './data/timelines.json';
-	import { Alert, Button, PageHeader, Panel } from '#lib/ui/index.js';
+	import { Alert, Button, Info, PageHeader, Panel } from '#lib/ui/index.js';
+	import { HELP } from './lib/help';
 	import TimelineView from './TimelineView.svelte';
 	import {
 		createTimelineLoader,
@@ -25,6 +26,7 @@
 	let loadError = $state(false);
 	const isRichContent = $derived(hasRichContent(filteredEvents));
 	const description = $derived(timelines.find((t) => t.id === selectedTimelineId)?.description);
+	const topicHelp = $derived(HELP[selectedTimelineId as keyof typeof HELP]);
 
 	const timelineLoader = createTimelineLoader(
 		async (id) => (await import(`./data/events/${id}.json`)).default as TimelineEvent[]
@@ -106,20 +108,23 @@
 						</label>
 					{/each}
 				</div>
-				<p class="tl-topic-desc" id="tl-topic-desc">{description}</p>
+				<!-- A div, not a p: the ⓘ's popover is a div. -->
+				<div class="tl-topic-desc">
+					<span id="tl-topic-desc">{description}</span>
+					{#if topicHelp}<Info topic={topicHelp} />{/if}
+				</div>
 
-				<details class="how">
+				<details class="how" id="how">
 					<summary>How it works</summary>
 					<p>
 						Each topic is a list of dated events, sorted by date and grouped by year. A Today line
-						marks where the past ends; the events before it fold into one button, so the list opens
-						on what comes next. Linked titles (↗) open their source in a new tab.
+						marks where the past ends, and the events before it fold into one button. Linked titles
+						(↗) open their source in a new tab.
 					</p>
 					<p>
-						Public holidays are the nationwide ones of each EU member state, computed per year from
-						the rules in law. Regional holidays are left out. A holiday marked “⁠(de facto)⁠” is a
-						customary day off, kept by custom or collective agreements, not a statutory public
-						holiday. The longest lists open only the current year; the other years open on request.
+						Public holidays are worked out per year from each country's rules, movable feasts
+						included. Topics with over 200 events open only the year of the next event; the other
+						years open on request.
 					</p>
 				</details>
 			</Panel>

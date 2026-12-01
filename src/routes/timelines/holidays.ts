@@ -759,7 +759,7 @@ export function holidayLabel([name, , options]: HolidayEntry): string {
 
 /**
  * The notes of a holiday event, or undefined when it has none: the title already names the
- * country and the holiday, and "(de facto)" is explained in How it works.
+ * country and the holiday, and "(de facto)" is explained in the Holidays ⓘ (lib/help.ts).
  */
 function describe(entries: HolidayEntry[]): string | undefined {
 	const notes = entries.flatMap(([, , o]) => (o?.note ? [o.note] : []));
