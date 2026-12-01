@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { browser } from '$app/env';
-	import { Button, Fold, PageHeader, Panel, SegmentedControl } from '#lib/ui/index.js';
+	import { Button, Fold, Info, PageHeader, Panel, SegmentedControl } from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import {
 		LANGUAGE_REGISTRY,
 		getLanguage,
@@ -43,6 +44,9 @@
 		if (!m) throw new Error(`Unknown language: ${selectedLanguageId}`);
 		return m;
 	});
+
+	/** The ⓘ texts, in the practised language like the rest of the page. */
+	let help = $derived(HELP[lang.id]);
 
 	const ALL_VERBS = $derived([...lang.VERB_LIST].sort());
 	const ALL_TENSES = $derived([...lang.TENSE_LIST].sort());
@@ -300,7 +304,13 @@
 				bind:value={() => selectedLanguageId, switchLanguage}
 			/>
 			<div class="vc-head">
-				<h2 class="vc-title">{cardTitle}</h2>
+				<div class="vc-title-row">
+					<h2 class="vc-title">{cardTitle}</h2>
+					{#if hydrated && currentCard}<Info
+							topic={help.answer}
+							label="{help.about} {help.answer.title}"
+						/>{/if}
+				</div>
 				{#if hydrated && currentCard}<span class="vc-hint">{lang.ui.typeMissing}</span>{/if}
 			</div>
 			{#if !hydrated}
@@ -391,6 +401,7 @@
 					{lang.ui.coverage}: {coverage.numerator} / {coverage.denominator}
 					<span aria-hidden="true">·</span>
 					{lang.ui.accuracy}: {accuracy}%
+					<Info topic={help.stats} label="{help.about} {help.stats.title}" />
 				</p>
 			{/if}
 			{#if session.history.length === 0}
@@ -475,6 +486,12 @@
 		justify-content: space-between;
 		gap: var(--sp-1) var(--sp-3);
 		margin: var(--sp-4) 0 var(--sp-3);
+	}
+
+	.vc-title-row {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--sp-2);
 	}
 
 	.vc-title {
