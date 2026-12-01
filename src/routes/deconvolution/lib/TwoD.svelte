@@ -7,6 +7,7 @@
 		DataTable,
 		Field,
 		Fold,
+		Info,
 		Panel,
 		type Column
 	} from '#lib/ui/index.js';
@@ -50,6 +51,7 @@
 	import DensityChart, { type Band, type Curve, type Stems } from './DensityChart.svelte';
 	import Dist2Editor from './Dist2Editor.svelte';
 	import Heatmap from './Heatmap.svelte';
+	import { HELP, METHOD2_HELP } from './help';
 	import { fitSentence, fmtValue, massMoments, methodList, type Part } from './answer';
 	import { family } from '#lib/deconvolution/families.js';
 
@@ -76,11 +78,6 @@
 		mle: 'Parametric MLE',
 		npmle: 'NPMLE (64 × 64 grid)',
 		gmm: 'Gaussian mixture'
-	};
-	const HINTS: Record<Method2, string> = {
-		mle: 'Fits the chosen 2D families by maximum likelihood.',
-		npmle: 'Any X on a 64 × 64 grid, no tuning.',
-		gmm: 'X as a mix of 1–6 correlated Gaussians, picked by BIC. Gaussian noise only.'
 	};
 	const colourOf = (m: Method2) => dataColour(['mle', 'npmle', 'gmm'].indexOf(m) + 1);
 
@@ -583,7 +580,7 @@
 	}
 </script>
 
-<Panel title="Model">
+<Panel title="Model" info={HELP.model}>
 	{#snippet actions()}<Button
 			variant="link"
 			onclick={() => (settings.dim = 1)}
@@ -733,7 +730,7 @@
 					: 'known family, as in the model above'}
 				data-testid="noise-fold"
 			>
-				<Field label="Noise">
+				<Field label="Noise" info={HELP.noise}>
 					{#snippet children(props)}
 						<select
 							class="control noise-select"
@@ -808,26 +805,29 @@
 			<fieldset class="methods">
 				<legend class="sr-only">Estimators</legend>
 				{#each METHODS2.filter((m) => !reasons[m]) as m (m)}
-					<label class="method">
-						<input
-							type="checkbox"
-							checked={settings.methods2.includes(m)}
-							onchange={(e) => toggle(m, e.currentTarget.checked)}
-							data-testid="method2-{m}"
-						/>
-						<span>
+					<div class="method">
+						<label>
+							<input
+								type="checkbox"
+								checked={settings.methods2.includes(m)}
+								onchange={(e) => toggle(m, e.currentTarget.checked)}
+								data-testid="method2-{m}"
+							/>
 							<strong>{NAMES[m]}</strong>
-							<span class="hint">{HINTS[m]}</span>
-						</span>
-					</label>
+						</label>
+						<Info topic={METHOD2_HELP[m]} />
+					</div>
 				{/each}
 			</fieldset>
 			<p class="hint">g-modeling and kernel deconvolution are 1D only.</p>
 			{#if settings.noise2 === 'known'}
-				<label class="check">
-					<input type="checkbox" bind:checked={settings.fitNoise2} data-testid="fit-noise2" />
-					The parametric fit also fits the noise
-				</label>
+				<div class="check">
+					<label>
+						<input type="checkbox" bind:checked={settings.fitNoise2} data-testid="fit-noise2" />
+						The parametric fit also fits the noise
+					</label>
+					<Info topic={HELP.fitNoise} />
+				</div>
 				<p class="hint">The NPMLE and the mixture use the noise as entered.</p>
 			{/if}
 		</Fold>
@@ -981,7 +981,6 @@
 						})
 					: null}
 				{npmleBand}
-				priorText="1/4,096 per point of the 64 × 64 grid"
 				suffix="2"
 				bind:bayes
 				onband={(b) => (npost = b)}
@@ -990,11 +989,10 @@
 			/>
 			{#if !run.cov && run.grids.some((g) => g.method === 'gmm')}
 				<div class="subsection">
-					<h3>Bootstrap bands</h3>
-					<p class="hint">
-						Refits the Gaussian mixture on resampled data and shades where 90% of its marginals
-						fall.
-					</p>
+					<div class="head">
+						<h3>Bootstrap bands</h3>
+						<Info topic={HELP.bootstrap2} />
+					</div>
 					<div class="row">
 						<Field label="Resamples B">
 							{#snippet children(props)}
@@ -1098,21 +1096,16 @@
 		grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
 		gap: var(--sp-2);
 	}
-	.method {
-		display: flex;
-		gap: var(--sp-1);
-		align-items: flex-start;
-	}
-	.method > span {
-		display: flex;
-		flex-direction: column;
-	}
-	.noise-select {
-		max-width: 22rem;
-	}
-	.check {
+	.method,
+	.method label,
+	.check,
+	.check label,
+	.head {
 		display: flex;
 		gap: var(--sp-1);
 		align-items: center;
+	}
+	.noise-select {
+		max-width: 22rem;
 	}
 </style>

@@ -31,7 +31,7 @@ Some pairs are unidentifiable even with both families named. Two normals only sh
 
 The parametric fit checks this numerically. It computes the observed information (the Hessian of the negative log-likelihood on the fit's transformed scale), scaled to a unit diagonal so the parameters' units don't matter. When its condition number exceeds $10^6$ (`IDENTIFIABILITY_LIMIT` in `mle.ts`), the page names the parameters along the flattest direction. A flat direction often runs into the edge of a parameter's range (a visibility of 1, a noise scale of 0), where the curvature no longer shows it. So the page also flags fitted parameters that end within $10^{-3}$ of 0 or 1, or below $10^{-3}$ of the data's standard deviation.
 
-Only the parametric fit estimates the noise. Without a family for $X$, the likelihood grows without bound as $\sigma_Y \to 0$: a signal with a point mass on every data point explains the sample perfectly. So the nonparametric methods use the noise either as you entered it or as the parametric fit found it ("Noise used by the other methods").
+With a known noise family, only the parametric fit estimates the noise (repeated measurements recover it too: see below). Without a family for $X$, the likelihood grows without bound as $\sigma_Y \to 0$: a signal with a point mass on every data point explains the sample perfectly. So the nonparametric methods use the noise either as you entered it or as the parametric fit found it ("Noise used by the other methods").
 
 ## Estimators
 
