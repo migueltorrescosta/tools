@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Info } from '#lib/ui/index.js';
+	import { HELP } from './help';
 	import type { ControlEntry } from './controls';
 
 	let {
@@ -30,7 +32,7 @@
 
 <figure class="plot" data-testid={testId}>
 	<figcaption>
-		<span>Best controls against their bounds</span>
+		<span>Best controls against their bounds&nbsp;<Info topic={HELP.controls} /></span>
 		<span class="note">{satCount} of {entries.length} at a bound (marked ⚑)</span>
 		<span class="legend" aria-hidden="true">
 			<span><span class="swatch coupling"></span>Coupling α</span>
