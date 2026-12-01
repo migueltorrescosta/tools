@@ -3,12 +3,11 @@ import type { Reference } from '#lib/ui/index.js';
 /** The work behind the Chaos Game: a short reference, its link, and what it changed here. */
 export const REFERENCES: readonly Reference[] = [
 	{
-		cite: 'Barnsley, M. F. (1988).',
-		title: 'Fractals Everywhere.',
+		cite: 'Barnsley, M. F. (1993).',
+		title: 'Fractals Everywhere (2nd ed.).',
 		venue: 'Academic Press.',
 		href: 'https://doi.org/10.1016/C2013-0-10335-2',
-		impact:
-			'Named the chaos game and showed it draws the attractor of any contracting set of affine maps, the fern included.'
+		impact: 'The chaos game, and why it draws any contracting maps’ attractor.'
 	},
 	{
 		cite: 'Numberphile (2017).',
@@ -22,6 +21,6 @@ export const REFERENCES: readonly Reference[] = [
 		title: 'The Fractal Flame Algorithm.',
 		venue: 'flam3.com.',
 		href: 'https://flam3.com/flame_draves.pdf',
-		impact: 'Log-density shading with a gamma, which keeps faint and dense regions both visible.'
+		impact: 'Log-density shading with a gamma, so faint and dense regions both show.'
 	}
 ];

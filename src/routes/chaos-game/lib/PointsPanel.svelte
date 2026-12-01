@@ -8,7 +8,9 @@
 	import { MAX_POINTS, polygon } from '#lib/chaos-game/engine.js';
 	import type { Snippet } from 'svelte';
 	import type { GamePoint, Matrix } from '#lib/chaos-game/types.js';
-	import { Button, Field, ScrollEdges } from '#lib/ui/index.js';
+	import { fromAction } from 'svelte/attachments';
+	import { Button, Field, Info, ScrollEdges, tooltip } from '#lib/ui/index.js';
+	import { HELP } from './help';
 
 	let {
 		points = $bindable(),
@@ -117,9 +119,11 @@
 		>
 	</div>
 
-	<label class="check"
-		><input type="checkbox" bind:checked={showOptions} data-testid="per-point" /> Per-point options</label
-	>
+	<p class="options-head">
+		<label class="check"
+			><input type="checkbox" bind:checked={showOptions} data-testid="per-point" /> Per-point options</label
+		><Info topic={HELP.perPoint} />
+	</p>
 	<ScrollEdges>
 		<table class="points" data-testid="points-table">
 			<thead>
@@ -220,7 +224,8 @@
 								size="sm"
 								variant="ghost"
 								onclick={() => remove(i)}
-								aria-label="Remove point {i + 1}">✕</Button
+								aria-label="Remove point {i + 1}"
+								{@attach fromAction(tooltip, () => `Remove point ${i + 1}`)}>✕</Button
 							></td
 						>
 					</tr>
@@ -229,10 +234,7 @@
 		</table>
 	</ScrollEdges>
 	{#if showOptions}
-		<p class="hint">
-			Weight sets how often a point is picked. Ratio and turn override the jump for that point. The
-			matrix M makes each jump land at p + M(x − p), for any affine map; blank a cell to drop it.
-		</p>
+		<p class="hint">Blank a cell to use the default</p>
 	{/if}
 	<div class="cluster">
 		<Button onclick={add} disabled={points.length >= MAX_POINTS} data-testid="add-point"
@@ -265,6 +267,13 @@
 
 	.builder :global(.ui-field) {
 		width: 5rem;
+	}
+
+	.options-head {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
+		margin: 0;
 	}
 
 	.check {
