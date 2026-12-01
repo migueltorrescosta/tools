@@ -43,7 +43,7 @@
 		size="sm"
 		class="ui-max-open"
 		aria-label="Maximize {title}"
-		title="Maximize"
+		tooltip="Maximize"
 		{disabled}
 		onclick={show}
 		><svg class="ui-max-icon" viewBox="0 0 24 24" aria-hidden="true"

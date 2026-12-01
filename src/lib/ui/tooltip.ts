@@ -26,7 +26,8 @@ export function tooltip(
 	let focused = false;
 
 	function show(): void {
-		if (tip) return;
+		// An empty label shows nothing, so a component can apply the action unconditionally.
+		if (tip || !label) return;
 		tip = document.createElement('div');
 		tip.setAttribute('role', 'tooltip');
 		tip.className = 'ui-tooltip';
