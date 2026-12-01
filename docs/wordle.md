@@ -1,6 +1,6 @@
 # Wordle Solver: how it works
 
-The details behind `/wordle`. The page's "How it works" gives the short version.
+The details behind `/wordle`. The page itself carries no help: only the line naming the next word, the tiles and a link to play on nytimes.com.
 
 ## Entering a guess
 
