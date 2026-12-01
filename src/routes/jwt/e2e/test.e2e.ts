@@ -190,3 +190,13 @@ test('the secret is masked until revealed and copy buttons are named', async ({ 
 	await u.token.fill('part1.part2');
 	await expect(page.getByRole('button', { name: 'Copy header JSON' })).toBeDisabled();
 });
+
+test('each ⓘ opens its help', async ({ page }) => {
+	for (const title of ['Decoding', 'Signature check']) {
+		await page.getByRole('button', { name: `About ${title}` }).click();
+		const pop = page.getByRole('dialog', { name: title });
+		await expect(pop).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(pop).toHaveCount(0);
+	}
+});
