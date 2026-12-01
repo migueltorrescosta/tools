@@ -1,6 +1,6 @@
 /**
  * The short help an ⓘ opens (`Info`): a title, a sentence or three, an optional list, and
- * an optional link to the longer story (How it works, the blog). Each tool keeps its
+ * an optional link to the page's How it works. Each tool keeps its
  * topics in its own `help.ts`, so the texts sit in one place to review; `help.spec.ts`
  * holds every topic to the limits below.
  */
@@ -11,8 +11,8 @@ export interface InfoTopic {
 	text: string[];
 	/** A short list after the text, which introduces it. */
 	points?: string[];
-	/** Where the longer story is: `#how` (the page's How it works) or a full URL. */
-	more?: { href: string; label: string };
+	/** Ends with "More in How it works", a link to the page's `details#how`. */
+	more?: boolean;
 }
 
 /** The limits (docs/design.md, "Help"); a text over them belongs in How it works. */

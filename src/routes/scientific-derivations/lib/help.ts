@@ -8,6 +8,6 @@ export const HELP = {
 			'"corrected" marks a step that differs from the paper, and "added" one the paper skips.',
 			'A fact with a grey outline is corrected.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

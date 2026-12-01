@@ -8,7 +8,7 @@ export const HELP = {
 			'You see the nationwide holidays of each EU country; regional ones are left out.',
 			'“(de facto)” marks a customary day off, not a statutory holiday.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	'llm-breakthroughs': {
 		title: 'LLM rows',

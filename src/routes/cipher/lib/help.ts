@@ -15,7 +15,7 @@ export const HELP = {
 			'The public key encrypts and only its private key decrypts.',
 			'Share the public key freely and keep the private one secret.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	algorithm: {
 		title: 'Algorithm',
@@ -25,6 +25,6 @@ export const HELP = {
 			'RSA-OAEP: a key pair, for short messages',
 			'Base64, Hex, ROT13: encodings anyone can reverse'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

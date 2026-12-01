@@ -1,8 +1,6 @@
 import type { InfoTopic } from '#lib/ui/index.js';
 import type { MethodId } from '#lib/deconvolution/types.js';
 
-const HOW = { href: '#how', label: 'More in How it works' };
-
 /** The deconvolution tool's ⓘ texts, 1D and 2D. */
 export const HELP = {
 	model: {
@@ -36,7 +34,7 @@ export const HELP = {
 			'Only the parametric fit can estimate the noise, since it knows the signal’s family.',
 			'Some pairs, like two normals, still can’t be told apart: the results say so.'
 		],
-		more: HOW
+		more: true
 	},
 	compare: {
 		title: 'Compare signal families',

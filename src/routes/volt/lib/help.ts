@@ -16,6 +16,6 @@ export const HELP = {
 			'Each bar is one mandate, from its start date to its end date.',
 			'Click a bar to open its source.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

@@ -8,6 +8,6 @@ export const HELP = {
 			'Each format is checked against its own rules, and you see the first problem only.',
 			'Markdown accepts any text, so it gets lint checks for links and tags instead.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

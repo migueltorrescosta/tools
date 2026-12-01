@@ -86,11 +86,10 @@
 		close(false);
 	}
 
-	/** A same-page link (#how) opens the fold it names and scrolls to it. */
-	function follow(event: MouseEvent, href: string): void {
+	/** "More in How it works" opens that fold and scrolls to it. */
+	function more(event: MouseEvent): void {
 		close(false);
-		if (!href.startsWith('#')) return;
-		const target = document.getElementById(href.slice(1));
+		const target = document.getElementById('how');
 		if (!target) return;
 		event.preventDefault();
 		if (target instanceof HTMLDetailsElement) target.open = true;
@@ -127,21 +126,13 @@
 		{onfocusout}
 	>
 		<p class="ui-info-title" id="{uid}-title">{topic.title}</p>
-		{#each topic.text as line (line)}<p>{line}</p>{/each}
+		<p>{topic.text.join(' ')}</p>
 		{#if topic.points}
 			<ul>
 				{#each topic.points as point (point)}<li>{point}</li>{/each}
 			</ul>
 		{/if}
-		{#if topic.more}
-			<a
-				class="ui-info-more"
-				href={topic.more.href}
-				target={topic.more.href.startsWith('#') ? undefined : '_blank'}
-				rel={topic.more.href.startsWith('#') ? undefined : 'noreferrer'}
-				onclick={(e) => topic.more && follow(e, topic.more.href)}>{topic.more.label}</a
-			>
-		{/if}
+		{#if topic.more}<a class="ui-info-more" href="#how" onclick={more}>More in How it works</a>{/if}
 	</div>
 {/if}
 

@@ -8,7 +8,7 @@ export const HELP = {
 			'Each voter ranks all the choices instead of picking one.',
 			'You share one link and count the short codes voters send back.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	link: {
 		title: 'Vote link',
@@ -36,6 +36,6 @@ export const HELP = {
 			'Borda Count: high places on every ballot',
 			'Copeland: best head-to-head record'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

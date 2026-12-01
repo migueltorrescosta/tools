@@ -13,7 +13,7 @@ export const HELP = {
 			'Dashed line: missing years',
 			'Triangle: a margin off the scale'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	currency: {
 		title: 'Display currency',
@@ -21,6 +21,6 @@ export const HELP = {
 			'Figures convert at the ECB average rate of each fiscal year.',
 			'So a company shown in its own currency matches its filings.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

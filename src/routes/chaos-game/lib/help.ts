@@ -8,7 +8,7 @@ export const HELP = {
 			'Start anywhere and jump part of the way towards a random point.',
 			'Repeat millions of times, mark each landing, and a fractal appears.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	ratio: {
 		title: 'Jump ratio',

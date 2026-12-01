@@ -36,7 +36,7 @@ export const HELP = {
 			'What knowing the future before you decide is worth.',
 			"It's the best decision's average loss against the best pick in each scenario."
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	inputsByValue: {
 		title: 'Inputs by value',
@@ -63,7 +63,7 @@ export const HELP = {
 			'A rule of thumb: a few splits on the inputs, each ending in the decision to pick.',
 			"It's scored on scenarios it didn't learn from."
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	minImpurityDecrease: {
 		title: 'Min impurity decrease',

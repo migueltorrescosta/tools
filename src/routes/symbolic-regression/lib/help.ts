@@ -45,7 +45,7 @@ export const HELP = {
 			'The best fit to the training rows at each size, simplest first.',
 			'The one marked best balances accuracy against size.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	pareto: {
 		title: 'Complexity against R²',

@@ -24,6 +24,6 @@ export const HELP = {
 			"You're done when everyone picks a different group: then nobody would rather swap."
 		],
 		points: ['Over-demanded: two or more people picked it', 'Unclaimed: nobody picked it'],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

@@ -21,7 +21,6 @@ export { default as Select } from './Select.svelte';
 export { default as Stepper } from './Stepper.svelte';
 export { default as ThemeSwitch } from './ThemeSwitch.svelte';
 export { tooltip } from './tooltip.js';
-export { infoProblems, INFO_LIMITS } from './info.js';
 export type { InfoTopic } from './info.js';
 export type { Column } from './DataTable.svelte';
 export type { Reference } from './References.svelte';

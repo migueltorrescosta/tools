@@ -8,7 +8,7 @@ export const HELP = {
 			'You sort words or faces while two categories share a key.',
 			'Pairs you sort faster may hint at associations you would not say out loud.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	result: {
 		title: 'D-score',
@@ -16,7 +16,7 @@ export const HELP = {
 			'D compares your speed with each group on the same key as the first attribute.',
 			'Positive means the first group goes with it more easily; zero means no difference.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	chart: {
 		title: 'Reading the chart',

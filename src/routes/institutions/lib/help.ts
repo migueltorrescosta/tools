@@ -17,6 +17,6 @@ export const HELP = {
 			"An arrow's colour and dashes give its kind of relation.",
 			'Press a button to hide or show that kind.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	}
 } satisfies Record<string, InfoTopic>;

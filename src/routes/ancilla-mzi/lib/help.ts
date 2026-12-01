@@ -9,7 +9,7 @@ export const HELP = {
 			'Above 1, the ancilla helps.',
 			'Significant means the gain clears the numerical uncertainty δR.'
 		],
-		more: { href: '#how', label: 'More in How it works' }
+		more: true
 	},
 	noise: {
 		title: 'Noise',
