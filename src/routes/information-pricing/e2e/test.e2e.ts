@@ -315,24 +315,20 @@ test('the copied share link restores the model in a fresh browser', async ({
 	await fresh.close();
 });
 
-test('Setup explains itself in hints and How it works; References list fifteen links', async ({
+test('Setup keeps one visible hint, the rest in ⓘs and How it works; References list fourteen links', async ({
 	page
 }) => {
 	await open(page);
 	const setup = page.getByTestId('setup');
-	// No (i) tips: short visible hints, the rest in How it works
-	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(0);
-	await expect(setup).toContainText('Pick Fixed for a number you already know.');
 	await expect(setup).toContainText('Click a box to find its row.');
+	await expect(setup).not.toContainText('Pick Fixed for a number you already know.');
 	const how = page.getByTestId('how');
 	await expect(how).not.toHaveAttribute('open');
 	await how.locator('summary').click();
 	for (const text of [
 		'What is it worth to know before you decide?',
-		'Intermediates are named formulas',
-		'Decisions are the options you choose between',
-		'Scenarios (CSV) downloads every one',
-		'share of profit spread'
+		'what perfect information is worth',
+		"scored on scenarios they didn't learn from"
 	])
 		await expect(how).toContainText(text);
 	await expect(how.getByRole('link', { name: 'Pricing Information' })).toHaveAttribute(
@@ -340,7 +336,56 @@ test('Setup explains itself in hints and How it works; References list fifteen l
 		'https://blog.mptc.uk/posts/Pricing-Information'
 	);
 	const refs = page.getByRole('region', { name: 'References' });
-	await expect(refs.getByRole('link')).toHaveCount(15);
+	await expect(refs.getByRole('link')).toHaveCount(14);
+});
+
+/** Opens the ⓘ named "About `title`", checks its popover's title, closes it with Escape. */
+async function info(page: Page, title: string) {
+	const button = page.getByRole('button', { name: `About ${title}`, exact: true }).first();
+	await button.click();
+	const pop = page.getByRole('dialog', { name: title });
+	await expect(pop).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(pop).toHaveCount(0);
+	await expect(button).toBeFocused();
+}
+
+test('each ⓘ opens its short help', async ({ page }) => {
+	await open(page, link(small('airline-share-buyback')));
+	for (const title of ['Inputs', 'Intermediates', 'Decisions', 'Dataflow']) await info(page, title);
+	await page.getByRole('button', { name: 'About Inputs' }).click();
+	await expect(page.getByRole('dialog', { name: 'Inputs' })).toContainText(
+		'Pick Fixed for a number you already know.'
+	);
+	await page.keyboard.press('Escape');
+	await press(page, 'Run', 1);
+	await expect(page.getByTestId('policy-tree')).toBeVisible();
+	for (const title of [
+		'Perfect information',
+		'Inputs by value',
+		'Intermediates by value',
+		'Loss distributions',
+		'Policy tree',
+		'Value of information'
+	])
+		await info(page, title);
+	await page.getByTestId('tree-settings').locator('summary').click();
+	await info(page, 'Min impurity decrease');
+	// The tree's ⓘ links to How it works, which opens
+	await page.getByRole('button', { name: 'About Policy tree' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.getByTestId('how')).toHaveAttribute('open');
+});
+
+test('icon buttons name themselves in a tooltip', async ({ page }) => {
+	await open(page, link(small('distribution-centre')));
+	for (const name of ['Remove input N', 'Remove decision value 30']) {
+		const button = page.getByRole('button', { name, exact: true }).first();
+		await button.hover();
+		await expect(page.getByRole('tooltip')).toHaveText(name);
+		await page.mouse.move(0, 0);
+		await expect(page.getByRole('tooltip')).toHaveCount(0);
+	}
 });
 
 /** Results: the first column's cards, then the second's; on phones they stack in this order. */
@@ -836,7 +881,7 @@ test('intermediates get their own rows under the inputs; decision-dependent ones
 	await expect(
 		box.getByRole('heading', { name: 'Intermediates by value of information' })
 	).toBeVisible();
-	await expect(box).toContainText("doesn't add up with them");
+	await expect(box.getByRole('button', { name: 'About Intermediates by value' })).toBeVisible();
 	const rows = box.getByTestId('intermediate-voi-row');
 	await expect(rows).toHaveCount(3);
 	// Neutral rows: no input colour key

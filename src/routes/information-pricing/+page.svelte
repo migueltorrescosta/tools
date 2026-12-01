@@ -40,6 +40,7 @@
 		Alert,
 		Button,
 		Field,
+		Info,
 		Maximizable,
 		PageHeader,
 		Panel,
@@ -67,6 +68,7 @@
 	} from './lib/editor';
 	import HowItWorks from './lib/HowItWorks.svelte';
 	import InputsEditor from './lib/InputsEditor.svelte';
+	import { HELP } from './lib/help';
 	import IntermediatesEditor from './lib/IntermediatesEditor.svelte';
 	import NumberInput from './lib/NumberInput.svelte';
 	import { REFERENCES } from './lib/references';
@@ -568,6 +570,7 @@
 									<section class="dataflow" aria-labelledby="dataflow-heading">
 										<div class="section-head">
 											<h3 id="dataflow-heading">Dataflow</h3>
+											<Info topic={HELP.dataflow} />
 											{@render button()}
 										</div>
 										<p class="hint">Click a box to find its row.</p>
