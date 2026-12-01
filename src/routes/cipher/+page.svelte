@@ -8,7 +8,8 @@
 		Fold,
 		PageHeader,
 		Panel,
-		SegmentedControl
+		SegmentedControl,
+		Select
 	} from '#lib/ui/index.js';
 	import { HELP } from './lib/help.js';
 	import {
@@ -63,6 +64,8 @@
 
 	const kind = $derived(keyKind(selectedAlgorithm));
 	const verb = $derived(mode === 'encrypt' ? 'Encrypt' : 'Decrypt');
+
+	const algorithms = ALGORITHMS.map((alg) => ({ value: alg, label: alg }));
 
 	/** The keys this mode needs, or a field error saying what is missing. */
 	async function readKeys(): Promise<CipherKeys | undefined> {
@@ -252,20 +255,13 @@
 
 			<Fold label="Advanced" summary="algorithm {selectedAlgorithm}" class="advanced">
 				<div class="algorithm">
-					<Field label="Algorithm" info={HELP.algorithm}>
-						{#snippet children(props)}
-							<select
-								class="control"
-								{...props}
-								bind:value={selectedAlgorithm}
-								onchange={clearOutputs}
-							>
-								{#each ALGORITHMS as alg (alg)}
-									<option value={alg}>{alg}</option>
-								{/each}
-							</select>
-						{/snippet}
-					</Field>
+					<Select
+						label="Algorithm"
+						info={HELP.algorithm}
+						options={algorithms}
+						bind:value={selectedAlgorithm}
+						onchange={clearOutputs}
+					/>
 				</div>
 			</Fold>
 		</form>

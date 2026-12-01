@@ -2,7 +2,6 @@
 	import { DECISION_NODE, REWARD_NODE } from '#lib/information-pricing/dataflow.js';
 	import { decisionLabels, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Model } from '#lib/information-pricing/types.js';
-	import { fromAction } from 'svelte/attachments';
 	import { Button, Field, Info, tooltip } from '#lib/ui/index.js';
 	import { declaredSymbols, errorAt, freshIds, type RowIds } from './editor';
 	import FormulaInput from './FormulaInput.svelte';
@@ -124,11 +123,7 @@
 							onchange={(v) => (draft = v)}
 							error={draftProblem}
 						/>
-						<Button
-							size="sm"
-							type="submit"
-							disabled={!canAdd}
-							{@attach fromAction(tooltip, () => 'Add decision value')}
+						<Button size="sm" type="submit" disabled={!canAdd} tooltip="Add decision value"
 							><span aria-hidden="true">+</span><span class="sr-only">Add decision value</span
 							></Button
 						>

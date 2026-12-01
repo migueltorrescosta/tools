@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { fromAction } from 'svelte/attachments';
 	import { browserStorage, createPersistGate, readJson } from '#lib/persist-gate.js';
 	import {
 		Alert,
@@ -463,11 +462,7 @@
 								/>
 							{/snippet}
 						</Field>
-						<Button
-							type="submit"
-							class="add"
-							aria-label="Add person"
-							{@attach fromAction(tooltip, () => 'Add person')}>+</Button
+						<Button type="submit" class="add" aria-label="Add person" tooltip="Add person">+</Button
 						>
 					</form>
 					{#if personMsg}
@@ -525,12 +520,7 @@
 								{/snippet}
 							</Field>
 						</div>
-						<Button
-							type="submit"
-							class="add"
-							aria-label="Add item"
-							{@attach fromAction(tooltip, () => 'Add item')}>+</Button
-						>
+						<Button type="submit" class="add" aria-label="Add item" tooltip="Add item">+</Button>
 					</form>
 					{#if itemMsg}
 						<div id="item-error"><Alert tone="danger">{itemMsg}</Alert></div>

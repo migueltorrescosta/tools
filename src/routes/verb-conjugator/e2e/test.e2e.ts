@@ -53,7 +53,7 @@ test('Verb conjugator - correct answer is recorded and survives reload', async (
 	await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(
 		'essere · indicativo presente'
 	);
-	await expect(page.getByText('Scrivi la forma mancante')).toBeVisible();
+	await expect(page.getByText('Scrivi pronome e forma')).toBeVisible();
 	expect(await answerBox(page).getAttribute('placeholder')).toBeNull();
 
 	await answerCurrentCardCorrectly(page);

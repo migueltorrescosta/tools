@@ -78,3 +78,10 @@ textarea.control {
 	opacity: 0.6;
 	cursor: not-allowed;
 }
+
+/* A heading with its ⓘ right after it, outside the heading so its name stays the title */
+.titled {
+	display: flex;
+	align-items: center;
+	gap: var(--sp-1);
+}

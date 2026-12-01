@@ -1262,7 +1262,7 @@ export const portugueseModule: LanguageModule = {
 		tense: 'Tempos',
 		answer: 'Resposta',
 		toAnswer: 'por responder',
-		typeMissing: 'Escreva a forma em falta',
+		typeMissing: 'Escreva pronome e forma',
 		check: 'Verificar',
 		correct: 'Certo',
 		wrong: 'Errado',

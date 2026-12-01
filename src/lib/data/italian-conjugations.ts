@@ -2463,7 +2463,7 @@ export const italianModule: LanguageModule = {
 		tense: 'Tempi',
 		answer: 'Risposta',
 		toAnswer: 'da completare',
-		typeMissing: 'Scrivi la forma mancante',
+		typeMissing: 'Scrivi pronome e forma',
 		check: 'Controlla',
 		correct: 'Giusto',
 		wrong: 'Sbagliato',

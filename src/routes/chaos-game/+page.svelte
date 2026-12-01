@@ -556,13 +556,12 @@
 						>
 					{/if}
 				</div>
-				<div class="rule">
-					<!-- The legend stays for screen readers; this visible copy carries the ⓘ. -->
-					<p class="rule-label">
-						<span aria-hidden="true">Next point</span><Info topic={HELP.rule} />
-					</p>
-					<SegmentedControl legend="Next point" hideLegend options={RULES} bind:value={ruleMode} />
-				</div>
+				<SegmentedControl
+					legend="Next point"
+					info={HELP.rule}
+					options={RULES}
+					bind:value={ruleMode}
+				/>
 
 				<Fold
 					label="Advanced"
@@ -602,7 +601,10 @@
 					</PointsPanel>
 
 					<div class="section">
-						<h3 class="with-info">Colour and contrast<Info topic={HELP.colour} /></h3>
+						<div class="titled">
+							<h3>Colour and contrast</h3>
+							<Info topic={HELP.colour} />
+						</div>
 						<SegmentedControl
 							legend="Colour"
 							options={[
@@ -733,27 +735,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--sp-1) var(--sp-3);
-	}
-
-	.rule {
-		display: flex;
-		flex-direction: column;
-	}
-
-	/* Looks like the control's legend, which only screen readers get */
-	.rule-label {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-1);
-		margin: 0 0 var(--sp-1);
-		font-size: var(--text-sm);
-		font-weight: 500;
-	}
-
-	h3.with-info {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-1);
 	}
 
 	.custom {

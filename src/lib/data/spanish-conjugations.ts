@@ -1118,7 +1118,7 @@ export const spanishModule: LanguageModule = {
 		tense: 'Tiempos',
 		answer: 'Respuesta',
 		toAnswer: 'por responder',
-		typeMissing: 'Escribe la forma que falta',
+		typeMissing: 'Escribe pronombre y forma',
 		check: 'Comprobar',
 		correct: 'Correcto',
 		wrong: 'Incorrecto',

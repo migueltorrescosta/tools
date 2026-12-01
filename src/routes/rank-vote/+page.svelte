@@ -3,7 +3,6 @@
 	import QRCode from 'qrcode';
 	import { copyToClipboard } from '#lib/clipboard.js';
 	import CopyIconButton from './lib/CopyIconButton.svelte';
-	import IconButton from './lib/IconButton.svelte';
 	import { HELP } from './lib/help.js';
 	import {
 		Alert,
@@ -406,10 +405,11 @@
 									{/snippet}
 								</Field>
 								{#if choices.length > MIN_CHOICES}
-									<IconButton
+									<Button
 										variant="ghost"
-										label="Remove choice {i + 1}"
-										onclick={() => removeChoice(i)}>×</IconButton
+										aria-label="Remove choice {i + 1}"
+										tooltip="Remove choice {i + 1}"
+										onclick={() => removeChoice(i)}>×</Button
 									>
 								{/if}
 							</div>
@@ -449,19 +449,23 @@
 							<span class="rv-choice-text" data-testid="ranked-choice"
 								>{election.choices[choiceIdx]}</span
 							>
-							<IconButton
+							<Button
 								size="sm"
 								variant="ghost"
+								class="rv-arrow"
 								disabled={r === 0}
-								label="Move up: {election.choices[choiceIdx]}"
-								onclick={() => moveUp(r)}>↑</IconButton
+								aria-label="Move up: {election.choices[choiceIdx]}"
+								tooltip="Move up: {election.choices[choiceIdx]}"
+								onclick={() => moveUp(r)}>↑</Button
 							>
-							<IconButton
+							<Button
 								size="sm"
 								variant="ghost"
+								class="rv-arrow"
 								disabled={r === election.choices.length - 1}
-								label="Move down: {election.choices[choiceIdx]}"
-								onclick={() => moveDown(r)}>↓</IconButton
+								aria-label="Move down: {election.choices[choiceIdx]}"
+								tooltip="Move down: {election.choices[choiceIdx]}"
+								onclick={() => moveDown(r)}>↓</Button
 							>
 						</div>
 					</li>
@@ -775,6 +779,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.rv-choice-row :global(.rv-arrow) {
+		min-width: var(--control-h-sm);
+		font-size: var(--text-lg);
 	}
 
 	.rv-tally-top {

@@ -8,8 +8,7 @@
 	import { MAX_POINTS, polygon } from '#lib/chaos-game/engine.js';
 	import type { Snippet } from 'svelte';
 	import type { GamePoint, Matrix } from '#lib/chaos-game/types.js';
-	import { fromAction } from 'svelte/attachments';
-	import { Button, Field, Info, ScrollEdges, tooltip } from '#lib/ui/index.js';
+	import { Button, Field, Info, ScrollEdges } from '#lib/ui/index.js';
 	import { HELP } from './help';
 
 	let {
@@ -225,7 +224,7 @@
 								variant="ghost"
 								onclick={() => remove(i)}
 								aria-label="Remove point {i + 1}"
-								{@attach fromAction(tooltip, () => `Remove point ${i + 1}`)}>✕</Button
+								tooltip={`Remove point ${i + 1}`}>✕</Button
 							></td
 						>
 					</tr>

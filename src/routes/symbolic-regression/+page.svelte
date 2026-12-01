@@ -905,7 +905,10 @@
 							{/if}
 						{/if}
 
-						<h3 class="front-head">Equations by complexity <Info topic={HELP.equations} /></h3>
+						<div class="titled">
+							<h3 class="front-head">Equations by complexity</h3>
+							<Info topic={HELP.equations} />
+						</div>
 						<ol class="chips" data-testid="front">
 							{#each shownEquations as { f, i } (f.complexity)}
 								<li>

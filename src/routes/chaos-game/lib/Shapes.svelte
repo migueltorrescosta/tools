@@ -87,7 +87,10 @@
 
 <section class="shapes" aria-labelledby="shapes-heading">
 	<div class="head">
-		<h3 id="shapes-heading">Shapes<Info topic={HELP.shapes} /></h3>
+		<div class="titled">
+			<h3 id="shapes-heading">Shapes</h3>
+			<Info topic={HELP.shapes} />
+		</div>
 		<label class="check"
 			><input type="checkbox" checked={mode} onchange={setMode} data-testid="challenge-mode" /> Challenge
 			mode</label

@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { MAX_SYMBOLS, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Model } from '#lib/information-pricing/types.js';
-	import { fromAction } from 'svelte/attachments';
-	import { Button, Field, Info, tooltip } from '#lib/ui/index.js';
+	import { Button, Field, Info } from '#lib/ui/index.js';
 	import {
 		declaredSymbols,
 		errorAt,
@@ -96,7 +95,7 @@
 				size="sm"
 				class="remove"
 				onclick={() => remove(i)}
-				{@attach fromAction(tooltip, () => `Remove intermediate ${who(i)}`)}
+				tooltip={`Remove intermediate ${who(i)}`}
 				><span aria-hidden="true">✕</span><span class="sr-only">Remove intermediate {who(i)}</span
 				></Button
 			>

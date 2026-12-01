@@ -479,7 +479,10 @@
 			>
 				{#snippet fields()}
 					<section class="adv" data-testid="noise">
-						<h3>Noise <Info topic={HELP.noise} /></h3>
+						<div class="titled">
+							<h3>Noise</h3>
+							<Info topic={HELP.noise} />
+						</div>
 						<p class="muted">Rates in units of 1/t</p>
 						<label class="toggle wide">
 							<input
@@ -522,7 +525,10 @@
 						{/if}
 					</section>
 					<section class="adv" data-testid="accounting">
-						<h3>Accounting overrides <Info topic={HELP.accounting} /></h3>
+						<div class="titled">
+							<h3>Accounting overrides</h3>
+							<Info topic={HELP.accounting} />
+						</div>
 						<div class="grid-2">
 							<Field label="MZI particles" hint="Default N = {N}." error={errorFor('mziParticles')}>
 								{#snippet children(props)}
@@ -556,7 +562,10 @@
 						</div>
 					</section>
 					<section class="adv" data-testid="budget">
-						<h3>Precision and speed <Info topic={HELP.budget} /></h3>
+						<div class="titled">
+							<h3>Precision and speed</h3>
+							<Info topic={HELP.budget} />
+						</div>
 						<div class="grid-2">
 							<Field label="Strang steps M" error={errorFor('budget.steps')}>
 								{#snippet children(props)}

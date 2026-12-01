@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { alsoIn, relationId, type Context, type Relation } from '#lib/institutions/index.js';
 	import { KIND_STYLE } from '#lib/institutions/style.js';
-	import { Panel, tooltip } from '#lib/ui/index.js';
+	import { Button, Panel } from '#lib/ui/index.js';
 	import type { Selection } from './InstitutionGraph.svelte';
 
 	let {
@@ -64,12 +64,12 @@
 
 <Panel title={node ? node.name : (edge?.label ?? 'Relation')} level={3}>
 	{#snippet actions()}
-		<button
-			type="button"
-			class="dp-close"
+		<Button
+			size="sm"
+			variant="ghost"
 			aria-label="Close details"
-			use:tooltip={'Close details'}
-			onclick={() => (selected = null)}>✕</button
+			tooltip="Close details"
+			onclick={() => (selected = null)}>✕</Button
 		>
 	{/snippet}
 	<div class="dp" data-testid="detail">
@@ -195,24 +195,6 @@
 
 	.dp-sources {
 		font-size: var(--text-sm);
-	}
-
-	.dp-close {
-		min-width: var(--control-h-sm);
-		min-height: var(--control-h-sm);
-		padding: 0 var(--sp-2);
-		font: inherit;
-		font-size: var(--text-sm);
-		color: var(--text-muted);
-		background: none;
-		border: 1px solid transparent;
-		border-radius: var(--radius);
-		cursor: pointer;
-	}
-
-	.dp-close:hover {
-		background: var(--surface-2);
-		color: var(--text);
 	}
 
 	.dp-link {

@@ -385,13 +385,6 @@
 		margin-bottom: var(--sp-1);
 	}
 
-	/* A heading with its ⓘ right after it */
-	.titled {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-1);
-	}
-
 	.secret-row {
 		flex-wrap: nowrap;
 	}

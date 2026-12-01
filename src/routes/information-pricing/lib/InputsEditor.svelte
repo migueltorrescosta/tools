@@ -2,8 +2,7 @@
 	import { defaultParams, familyInfo } from '#lib/information-pricing/distributions.js';
 	import { MAX_SYMBOLS, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Family, Model } from '#lib/information-pricing/types.js';
-	import { fromAction } from 'svelte/attachments';
-	import { Button, Field, Info, tooltip } from '#lib/ui/index.js';
+	import { Button, Field, Info } from '#lib/ui/index.js';
 	import AddInputMenu from './AddInputMenu.svelte';
 	import { declaredSymbols, errorAt, freeSymbol, freshIds, inputNode, type RowIds } from './editor';
 	import { HELP } from './help';
@@ -107,7 +106,7 @@
 				size="sm"
 				class="remove"
 				onclick={() => remove(i)}
-				{@attach fromAction(tooltip, () => `Remove input ${who(i)}`)}
+				tooltip={`Remove input ${who(i)}`}
 				><span aria-hidden="true">✕</span><span class="sr-only">Remove input {who(i)}</span></Button
 			>
 			{#if familyError}<p class="row-error">{familyError.message}</p>{/if}
