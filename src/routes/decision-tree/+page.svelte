@@ -85,16 +85,18 @@
 		<Panel>
 			<DecisionTree {graph} bind:path={traversalPath}>
 				{#snippet end()}
-					<details class="how">
+					<details class="how" id="how" data-testid="how">
 						<summary>How it works</summary>
 						<p>
-							Pick a guide, then answer one question at a time. Each answer opens the next question,
-							until you reach a recommendation. Change an earlier answer to take another branch: the
-							questions after it are cleared.
+							Pick a guide and answer one question at a time until you reach a recommendation.
+							Change an earlier answer to take another branch.
 						</p>
 						<p>
-							Your answers are saved in this browser and in the page address, so you can come back
-							later or share the link.
+							Your answers stay in this browser and the page address, so you can share the link. The
+							unit guide's sources are in the
+							<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/decision-tree.md"
+								>docs</a
+							>.
 						</p>
 					</details>
 				{/snippet}

@@ -228,6 +228,17 @@ test.describe('Decision Tree units', () => {
 		await expect(questions(page).nth(1)).toHaveText('What are you measuring?');
 	});
 
+	test('How it works links the sources, and the tree has no ⓘ', async ({ page }) => {
+		await answer(page, 0, 'Which unit to measure in');
+		await expect(page.getByRole('button', { name: /^About / })).toHaveCount(0);
+		const how = page.getByTestId('how');
+		await how.getByText('How it works').click();
+		await expect(how.getByRole('link', { name: 'docs' })).toHaveAttribute(
+			'href',
+			'https://github.com/migueltorrescosta/tools/blob/main/docs/decision-tree.md'
+		);
+	});
+
 	// One path per quantity: [answers after "Which unit to measure in", expected result]
 	const paths: [string[], string][] = [
 		[['Temperature', 'A physics formula, light colour or space'], 'Kelvin (K)'],
