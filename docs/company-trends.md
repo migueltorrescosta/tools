@@ -9,7 +9,7 @@ Figures are EUR millions: fiscal-year (trailing twelve months) totals placed at 
 ## Axes
 
 - Revenue runs across on a log scale.
-- Operating margin = operating income / revenue, on a fixed −200% to +100% axis. Margins below −200% are pinned to the edge.
+- Operating margin = operating income / revenue, on a fixed −200% to +100% axis. Margins outside it are pinned to the nearer edge and drawn as a triangle.
 - Operating expenses = revenue − operating income.
 
 ## Currencies
