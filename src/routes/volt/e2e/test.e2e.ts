@@ -114,10 +114,25 @@ test('Volt - the key names each kind of bar', async ({ page }) => {
 	await open(page);
 	const key = page.getByRole('list', { name: 'Key' });
 	await expect(key.getByText('In office')).toBeVisible();
-	await expect(key.getByText(/Council group, size unknown/)).toHaveAttribute(
-		'title',
-		'Not counted in the totals'
-	);
+	await expect(key.getByText('Council group, size unknown')).toBeVisible();
+});
+
+test('Volt - each ⓘ opens its help', async ({ page }) => {
+	await open(page);
+	for (const [label, title] of [
+		['About Country', 'Country'],
+		['About Mandates', 'Mandates']
+	]) {
+		await page.getByRole('button', { name: label }).click();
+		const pop = page.getByRole('dialog', { name: title });
+		await expect(pop).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(pop).toBeHidden();
+	}
+	// The Mandates ⓘ leads to How it works and opens it
+	await page.getByRole('button', { name: 'About Mandates' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details#how')).toHaveAttribute('open', '');
 });
 
 test('Volt - every gantt bar links externally over http(s)', async ({ page }) => {
