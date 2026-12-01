@@ -23,7 +23,7 @@ The design follows Nosek et al. (2014), the reference for BIAT scoring. `plan` i
 
 A positive D means the first group goes with the focal attribute more easily than the second group. Bands on $|D|$: under 0.15, no clear association; at least 0.15, slight; at least 0.35, moderate; at least 0.65, strong.
 
-**Quality rule.** A run with more than 10% of test-block responses under 300 ms is kept and shown as a hollow dot. It's left out of means and the heat map.
+**Quality rule.** A run with more than 10% of test-block responses under 300 ms is kept and listed in "All runs" as not counted. It's left out of means and the chart.
 
 ## Charts
 
@@ -40,7 +40,7 @@ The history has one chart, built from `associations` and `sections` in `src/lib/
 ## Stimuli and licences
 
 - The word lists are our own; `PRESETS` in `src/lib/implicit-association/presets.ts` holds them. Project Implicit's lists and images are licensed for non-commercial research, so they are not reused.
-- The faces in the race comparisons come from the Face Research Lab London Set (DeBruine & Jones, 2017, [CC BY 4.0](https://doi.org/10.6084/m9.figshare.5047666.v5)). Its participants consented to use "in lab-based and web-based studies in their original or altered forms". The tool uses 6 neutral front faces per group (3 women, 3 men), picked at random with seed 7 from the self-reported White, Black and East Asian faces. Each face is cropped to a square around its template landmarks and resized to 240 px WebP (`static/implicit-association/faces/`). The set has no West Asian preset: its self-reported West Asian faces don't read as one recognisable group. It has no age preset either: only 8 of the 100 faces are over 40.
+- The faces in the race comparisons come from the Face Research Lab London Set (DeBruine & Jones, first released 2017; version 5, 2021, [CC BY 4.0](https://doi.org/10.6084/m9.figshare.5047666.v5)). Its participants consented to use "in lab-based and web-based studies in their original or altered forms". The tool uses 6 neutral front faces per group (3 women, 3 men), picked at random with seed 7 from the self-reported White, Black and East Asian faces. Each face is cropped to a square around its template landmarks and resized to 240 px WebP (`static/implicit-association/faces/`). The set has no West Asian preset: its self-reported West Asian faces don't read as one recognisable group. It has no age preset either: only 8 of the 100 faces are over 40.
 - MR2 (Strohminger et al., 2016) was considered and rejected. It is CC BY-NC-SA, but its authors hand it out through a request form, so it isn't re-hosted here.
 
 ## Storage and sharing
