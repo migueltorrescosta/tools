@@ -2,6 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import { niceTicks } from '#lib/plot.js';
 	import type { FrontEntry } from '#lib/symbolic-regression/types.js';
+	import { Info } from '#lib/ui/index.js';
+	import { HELP } from './help';
 
 	interface Props {
 		front: FrontEntry[];
@@ -117,7 +119,7 @@
 
 <figure class="plot" data-testid="pareto-plot">
 	<figcaption>
-		<span>Complexity against validation R²</span>
+		<span>Complexity against validation R² <Info topic={HELP.pareto} /></span>
 		<span class="plot-legend" aria-hidden="true">
 			<span
 				><svg viewBox="0 0 12 12"><path class="recommended" d={diamond(6, 6, 5)} /></svg>best</span
