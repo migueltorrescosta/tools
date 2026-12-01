@@ -336,7 +336,7 @@ test('Setup keeps one visible hint, the rest in ⓘs and How it works; Reference
 		'https://blog.mptc.uk/posts/Pricing-Information'
 	);
 	const refs = page.getByRole('region', { name: 'References' });
-	await expect(refs.getByRole('link')).toHaveCount(14);
+	await expect(refs.getByRole('link')).toHaveCount(15);
 });
 
 /** Opens the ⓘ named "About `title`", checks its popover's title, closes it with Escape. */

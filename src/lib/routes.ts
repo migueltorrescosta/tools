@@ -28,7 +28,7 @@ export const routes: ToolRoute[] = [
 	{
 		path: '/format',
 		name: 'Format Checker',
-		description: 'Check JSON, YAML, XML or Markdown for errors.',
+		description: 'Check JSON, YAML, XML, Markdown or text for errors.',
 		group: 'Developer'
 	},
 	{
@@ -70,13 +70,13 @@ export const routes: ToolRoute[] = [
 	{
 		path: '/decision-tree',
 		name: 'Decision Tree',
-		description: 'Answer a few questions to pick a car or a faith.',
+		description: 'Answer a few questions to pick a car, a faith or a unit.',
 		group: 'Everyday'
 	},
 	{
 		path: '/timelines',
 		name: 'Timelines',
-		description: 'Browse past and upcoming EU events.',
+		description: 'Browse dated events: elections, holidays and more.',
 		group: 'Data and politics'
 	},
 	{

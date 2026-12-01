@@ -5,9 +5,9 @@ export const HELP = {
 	answer: {
 		title: 'The answer',
 		text: [
-			"R is the ancilla scheme's quantum Fisher information over the best MZI's.",
+			'R compares the ancilla scheme with the best MZI.',
 			'Above 1, the ancilla helps.',
-			'Significant means the gain clears the numerical uncertainty δR.'
+			'Significant means the gain is bigger than the numerical noise.'
 		],
 		more: true
 	},

@@ -1,6 +1,6 @@
 # Wordle Solver: how it works
 
-The details behind `/wordle`. The page itself carries no help: only the line naming the next word, the tiles and a link to play on nytimes.com.
+The details behind `/wordle`. The page carries one ⓘ, on the line naming the next word: play each suggestion exactly as shown, in Normal mode (Hard Mode may reject some words). Then the tiles and a link to play on nytimes.com.
 
 ## Entering a guess
 

@@ -439,7 +439,7 @@ export function validatePlainText(text: string): ValidationResult {
 			};
 		}
 	}
-	return { valid: true, message: 'Valid Plain Text' };
+	return { valid: true, message: 'Valid Text' };
 }
 
 /** Validate `content` as `format`; null for blank content, which the page shows as a prompt. */

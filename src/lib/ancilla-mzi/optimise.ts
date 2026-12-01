@@ -231,8 +231,8 @@ function uniformState(dim: number): CVec {
 }
 
 /**
- * One seed of the block-coordinate ascent: see-saw from the product state
- * and two random inputs, then `rounds` × [L-BFGS over the controls at fixed
+ * One seed of the block-coordinate ascent: see-saw from the uniform superposition
+ * over the isometry's columns (`uniformState`) and two random inputs, then `rounds` × [L-BFGS over the controls at fixed
  * ψ, see-saw], stopping once a see-saw no longer improves the QFI.
  */
 export function optimiseSeed(

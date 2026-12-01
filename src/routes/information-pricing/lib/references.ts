@@ -101,5 +101,12 @@ export const REFERENCES: readonly Reference[] = [
 		venue: 'Journal of Statistical Computation and Simulation 46(1–2).',
 		href: 'https://doi.org/10.1080/00949659308811496',
 		impact: 'Exact, fast binomial draws, even for many trials.'
+	},
+	{
+		cite: 'Hörmann, W. (1993).',
+		title: 'The transformed rejection method for generating Poisson random variables.',
+		venue: 'Insurance: Mathematics and Economics 12(1).',
+		href: 'https://doi.org/10.1016/0167-6687(93)90997-4',
+		impact: 'Exact, fast Poisson draws, even for large means.'
 	}
 ];
