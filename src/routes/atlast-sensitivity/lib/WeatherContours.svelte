@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Axis } from '#lib/ui/index.js';
 	import { linear } from '#lib/plot.js';
-	import { pwvAt } from '#lib/atlast-sensitivity/atmosphere.js';
+	import { formatPwv } from '#lib/atlast-sensitivity/atmosphere.js';
 	import { GRID_ELEVATIONS, GRID_PERCENTILES } from '#lib/atlast-sensitivity/plots.js';
 	import Tip from './Tip.svelte';
 	import { contourSegments, durationLevels, niceLevels } from './contour.js';
@@ -151,7 +151,7 @@
 				at={M.left}
 				from={H - M.bottom}
 				to={M.top}
-				format={(p) => `${p}% · ${pwvAt(p).toFixed(2)} mm`}
+				format={(p) => `${p}% · ${formatPwv(p)}`}
 				grid={[M.left, W - M.right]}
 			/>
 			<Axis
@@ -202,7 +202,7 @@
 			<Tip x={hover.x} y={hover.y} width={W}>
 				<strong>{Math.round(hover.p)}% weather, {Math.round(hover.e)}°</strong>
 				<div>{formatValue(valueAt(hover.e, hover.p))}</div>
-				<div class="muted">{pwvAt(hover.p).toFixed(2)} mm of water vapour</div>
+				<div class="muted">{formatPwv(hover.p)} of water vapour</div>
 			</Tip>
 		{/if}
 	</div>

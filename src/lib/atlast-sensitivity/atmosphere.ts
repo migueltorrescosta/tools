@@ -111,3 +111,9 @@ export function pwvAt(percentile: number): number {
 	const v = (p - ps[j]) / (ps[j + 1] - ps[j]);
 	return Math.exp((1 - v) * Math.log(PWV_MM[ps[j]]) + v * Math.log(PWV_MM[ps[j + 1]]));
 }
+
+/** Water vapour at a percentile, e.g. "0.38 mm"; "≈" marks values between the five profiles. */
+export function formatPwv(percentile: number): string {
+	const mm = `${pwvAt(percentile).toFixed(2)} mm`;
+	return percentile in PWV_MM ? mm : `≈${mm}`;
+}

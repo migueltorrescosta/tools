@@ -5,13 +5,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { InstrumentId } from './instruments.js';
+import { INSTRUMENTS, type InstrumentId } from './instruments.js';
 import {
 	DEFAULT_TELESCOPE,
 	channel,
 	effectiveSefd,
 	etaA,
 	integrationTime,
+	kelvinPerJy,
 	sensitivityJy,
 	type Setup
 } from './sensitivity.js';
@@ -29,6 +30,7 @@ interface Case {
 	eta_a: number;
 	sefd_jy: number;
 	sensitivity_jy_100s: number;
+	sensitivity_k_100s: number;
 	t_int_s_1mjy: number;
 }
 
@@ -44,8 +46,13 @@ const TAU_ERROR = 1.1e-4;
 const rel = (a: number, b: number) => Math.abs(a / b - 1);
 
 describe('parity with upstream', () => {
-	it('covers every instrument', () => {
-		expect(new Set(cases.map((c) => c.instrument)).size).toBe(10);
+	it('covers every frequency range of every instrument', () => {
+		for (const inst of INSTRUMENTS)
+			for (const [lo, hi] of inst.ranges)
+				expect(
+					cases.some((c) => c.instrument === inst.id && c.obs_freq_ghz > lo && c.obs_freq_ghz < hi),
+					`${inst.id} ${lo}–${hi} GHz`
+				).toBe(true);
 	});
 
 	for (const c of cases) {
@@ -66,7 +73,9 @@ describe('parity with upstream', () => {
 			expect(rel(etaA(s.fGHz, s.telescope), c.eta_a)).toBeLessThan(1e-9);
 			const sefd = effectiveSefd(atm, s, { centreEtaA: true });
 			expect(rel(sefd, c.sefd_jy)).toBeLessThan(tol);
-			expect(rel(sensitivityJy(sefd, s, 100), c.sensitivity_jy_100s)).toBeLessThan(tol);
+			const sigma = sensitivityJy(sefd, s, 100);
+			expect(rel(sigma, c.sensitivity_jy_100s)).toBeLessThan(tol);
+			expect(rel(sigma * kelvinPerJy(s.fGHz, 25), c.sensitivity_k_100s)).toBeLessThan(tol);
 			expect(rel(integrationTime(sefd, s, 1e-3), c.t_int_s_1mjy)).toBeLessThan(2 * tol);
 		});
 	}

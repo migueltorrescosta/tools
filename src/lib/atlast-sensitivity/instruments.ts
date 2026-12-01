@@ -189,7 +189,8 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Default',
 		name: 'Generic receiver',
-		about: 'A quantum-limited heterodyne receiver, T_rx = 5hν/k, at any frequency and bandwidth.',
+		about:
+			'A generic heterodyne receiver near the quantum limit, T_rx = 5hν/k, at any frequency and bandwidth.',
 		ranges: [[30, 950]],
 		bandwidth: [1, Infinity],
 		...coherent(defaultRx)
@@ -197,7 +198,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Alma',
 		name: 'ALMA',
-		about: 'ALMA receiver bands 1 to 10 as built; bands 9 and 10 are double sideband.',
+		about: 'ALMA’s ten receiver bands, 35 to 950 GHz; bands 9 and 10 are double sideband.',
 		ranges: ALMA_RANGES,
 		bandwidth: [15.25e3, 7.5e9],
 		...coherent(stepped(ALMA_RANGES, [28, 40, 40, 42, 50, 50, 72, 135, 105, 230]), almaG)
@@ -205,7 +206,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Alma_wsu',
 		name: 'ALMA WSU',
-		about: 'ALMA after the Wideband Sensitivity Upgrade.',
+		about: 'ALMA after its planned Wideband Sensitivity Upgrade.',
 		ranges: ALMA_WSU_RANGES,
 		bandwidth: [13.5e3, 32e9],
 		...coherent(stepped(ALMA_WSU_RANGES, [28, 30, 40, 41, 53, 72, 120, 242, 365]))
@@ -213,7 +214,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Chai',
 		name: 'CHAI',
-		about: 'CCAT heterodyne array, double sideband.',
+		about: 'CCAT Heterodyne Array Instrument, double sideband.',
 		ranges: CHAI_RANGES,
 		bandwidth: [6.1e4, 4e9],
 		...coherent(stepped(CHAI_RANGES, [100, 200]), () => 1)
@@ -269,7 +270,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Tifuun',
 		name: 'TIFUUN',
-		about: 'Integrated superconducting spectrometer for 90 to 360 GHz.',
+		about: 'Kinetic inductance detector integral field unit for 90 to 360 GHz.',
 		ranges: [[90, 360]],
 		bandwidth: [0.18e9, 10e9],
 		...kid({ etaChip: 0.2592, etaCo: 0.65, tCo: 4, bandGapEv: 188e-6, etaPb: 0.4 })

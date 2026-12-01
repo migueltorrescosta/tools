@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { atmosphereAt, gunzip, pwvAt } from './atmosphere.js';
+import { atmosphereAt, formatPwv, gunzip, pwvAt } from './atmosphere.js';
 import { testAtmosphere } from './test-atmosphere.js';
 
 // Rows of upstream's am_ACT_tau_annual.txt and am_ACT_T_annual.txt (percentiles 5, 25, 50, 75, 95).
@@ -69,5 +69,10 @@ describe('pwvAt', () => {
 		expect(pwvAt(95)).toBeCloseTo(5.21, 10);
 		expect(pwvAt(15)).toBeCloseTo(Math.sqrt(0.16 * 0.38), 10);
 		expect(pwvAt(0)).toBeCloseTo(0.16, 10);
+	});
+
+	it('formats tabulated values exactly and interpolated ones as approximate', () => {
+		expect(formatPwv(25)).toBe('0.38 mm');
+		expect(formatPwv(15)).toBe('≈0.25 mm');
 	});
 });

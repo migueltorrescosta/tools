@@ -14,7 +14,7 @@
 		Select,
 		ShareActions
 	} from '#lib/ui/index.js';
-	import { pwvAt, type Atmosphere } from '#lib/atlast-sensitivity/atmosphere.js';
+	import { formatPwv, type Atmosphere } from '#lib/atlast-sensitivity/atmosphere.js';
 	import { INSTRUMENTS, coverage, fits, instrument } from '#lib/atlast-sensitivity/instruments.js';
 	import { loadAtmosphere } from '#lib/atlast-sensitivity/load.js';
 	import atmosphereUrl from '#lib/data/atlast-atmosphere.bin?url';
@@ -312,7 +312,7 @@
 								data-testid="weather"
 								{...props}
 							/>
-							<output>{s.percentile}% · {pwvAt(s.percentile).toFixed(2)} mm water</output>
+							<output>{s.percentile}% · {formatPwv(s.percentile)} water</output>
 						</div>
 					{/snippet}
 				</Field>
@@ -512,8 +512,9 @@
 			<Maximizable title="Across frequencies" plot={sweepPlot} disabled={!valid}>
 				{#snippet frame(button)}
 					<Panel title="Across frequencies">
-						{#snippet actions()}{@render button()}{/snippet}
-						<div class="plot" class:stale>
+						{#snippet actions()}{#if stale && valid}<span class="updating">Updating…</span
+								>{/if}{@render button()}{/snippet}
+						<div class="plot" aria-busy={stale && valid}>
 							{#if valid}
 								{@render sweepPlot(false)}
 								<p class="small-label">
@@ -530,7 +531,9 @@
 			</Maximizable>
 
 			<Panel title="Weather and elevation">
-				<div class="plot" class:stale>
+				{#snippet actions()}{#if stale && valid}<span class="updating">Updating…</span
+						>{/if}{/snippet}
+				<div class="plot" aria-busy={stale && valid}>
 					{#if gridValues.length}
 						<WeatherContours
 							values={gridValues}
@@ -570,10 +573,16 @@
 			</p>
 			<p>Where it differs from the original:</p>
 			<ul>
-				<li>It always adds up the noise across the whole band, which matters for wide bands.</li>
-				<li>Each part of the band uses its own dish efficiency.</li>
+				<li>
+					It always adds up the noise across the whole band; the original website uses the centre
+					frequency only (its Python package can do either).
+				</li>
+				<li>Each part of the band uses its own dish efficiency, not the centre's.</li>
 				<li>Parts of the band the sky blocks completely add nothing, instead of an error.</li>
-				<li>An instrument is offered only when the whole band fits it, not just its centre.</li>
+				<li>An instrument must take the whole band, not just its centre.</li>
+				<li>
+					You can change the telescope's size, surface and efficiencies; the original fixes them.
+				</li>
 			</ul>
 			<References references={REFERENCES} />
 			<p class="small-label">
@@ -741,10 +750,12 @@
 		flex-direction: column;
 		gap: var(--sp-2);
 		min-width: 0;
-		transition: opacity 0.2s;
 	}
-	.plot.stale {
-		opacity: 0.6;
+	/* Plots still show the last result while the worker recomputes: say so without dimming them. */
+	.updating {
+		align-self: center;
+		font-size: var(--text-sm);
+		color: var(--text-muted);
 	}
 	.about p,
 	.about ul {

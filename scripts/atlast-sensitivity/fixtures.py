@@ -111,6 +111,7 @@ def run(case: dict) -> dict:
     calc.chosen_instrument = case["instrument"]
     d = calc.derived_parameters
     sens = calc.calculate_sensitivity(update_calculator=False)
+    sens_k = calc.calculate_sensitivity(update_calculator=False, brightness_temperature=True)
     t_int = calc.calculate_t_integration(update_calculator=False)
     return {
         **case,
@@ -119,6 +120,7 @@ def run(case: dict) -> dict:
         "eta_a": float(d.eta_a),
         "sefd_jy": float(d.sefd.to(u.Jy).value),
         "sensitivity_jy_100s": float(sens.to(u.Jy).value),
+        "sensitivity_k_100s": float(sens_k.to(u.K).value),
         "t_int_s_1mjy": float(t_int.to(u.s).value),
     }
 
@@ -140,6 +142,23 @@ def main() -> None:
                 # to 0 divides by zero upstream; the port gives such
                 # channels no weight instead.
                 skipped += 1
+    # One fixed case at the middle of every frequency range of every instrument, so each
+    # receiver band is checked whatever the random draw hits.
+    for name, (ranges, (bw_lo, bw_hi)) in INSTRUMENTS.items():
+        for lo, hi in ranges:
+            bw = min(max(100e6, bw_lo), bw_hi, (hi - lo) * 1e9 / 2)
+            rows.append(
+                run(
+                    {
+                        "instrument": name,
+                        "obs_freq_ghz": (lo + hi) / 2,
+                        "bandwidth_hz": float(bw),
+                        "n_pol": 2,
+                        "weather": 25,
+                        "elevation_deg": 45,
+                    }
+                )
+            )
     out.write_text(json.dumps({"source": "atlast_sc 2.0.0, finetune=True", "cases": rows}))
     print(f"wrote {len(rows)} cases to {out}; skipped {skipped} opaque bands")
 
