@@ -4,7 +4,8 @@
 	import { goto } from '$app/navigation';
 	import { CONTEXTS, holds, partOf, relationId } from '#lib/institutions/index.js';
 	import { FAMILY_STYLE, KIND_STYLE, shapePath } from '#lib/institutions/style.js';
-	import { PageHeader, Panel, Select } from '#lib/ui/index.js';
+	import { Info, PageHeader, Panel, Select } from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import InstitutionGraph, { type Selection } from './lib/InstitutionGraph.svelte';
 	import DetailPanel from './lib/DetailPanel.svelte';
 
@@ -156,7 +157,10 @@
 			/>
 		</div>
 		<section class="in-intro" aria-labelledby="in-title">
-			<h2 id="in-title">{route?.title ?? context.title}</h2>
+			<div class="in-heading">
+				<h2 id="in-title">{route?.title ?? context.title}</h2>
+				<Info topic={HELP.map} />
+			</div>
 			{#if route}
 				<ol class="in-steps" data-testid="steps">
 					{#each route.steps as step (step.id)}
@@ -179,6 +183,10 @@
 
 	<Panel>
 		<div class="in-key">
+			<p class="hint">
+				Select a box or an arrow's label for its details
+				<Info topic={HELP.key} />
+			</p>
 			<ul aria-label="Institutions to show">
 				{#each kinds as [kind, style] (kind)}
 					<li>
@@ -241,17 +249,13 @@
 			<details class="how">
 				<summary>How it works</summary>
 				<p>
-					Each map shows institutions as boxes and how they relate as arrows. The shape and colour
-					of a box give its kind; the colour and dashes of an arrow give the kind of relation.
+					Each map is a list of institutions and the relations between them, each with its sources.
+					Boxes stand for institutions, arrows for relations.
 				</p>
 				<p>
-					Each context comes in themed parts. Pick a part to see its bodies; links in the details
-					move to the part that holds a body.
-				</p>
-				<p>
-					Select a box or a label for its details. Pick a situation to light up the bodies involved,
-					numbered in order. Turn kinds of institution or relation on or off with the buttons above
-					the map.
+					ELK's layered layout draws each part top to bottom, with an overseeing or funding body
+					usually above what it acts on. Member, part, implements and appeal arrows point up, to the
+					larger or higher body. Ties without a direction have no arrowhead.
 				</p>
 			</details>
 			<p class="in-asof">Facts checked on {context.asOf}. Each detail lists its sources.</p>
@@ -275,6 +279,12 @@
 
 	.in-intro {
 		margin-top: var(--sp-2);
+	}
+
+	.in-heading {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
 	}
 
 	.in-intro h2 {

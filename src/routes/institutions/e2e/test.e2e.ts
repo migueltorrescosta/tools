@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CONTEXTS } from '../../../lib/institutions';
+import { HELP } from '../lib/help';
 
 async function open(page: Page, query = '') {
 	await page.goto(`/institutions${query}`);
@@ -118,4 +119,26 @@ test('a kind of institution hides in place, without a new layout', async ({ page
 	expect(await page.getByTestId('node-at').boundingBox()).toEqual(at);
 	await kind.click();
 	await expect(page.getByTestId('node-constitutional-court')).toBeVisible();
+});
+
+test('each ⓘ opens its help', async ({ page }) => {
+	await open(page);
+	for (const topic of Object.values(HELP)) {
+		await page.getByRole('button', { name: `About ${topic.title}` }).click();
+		const pop = page.getByRole('dialog', { name: topic.title });
+		await expect(pop).toBeVisible();
+		await expect(pop).toContainText(topic.text[0]);
+		await page.keyboard.press('Escape');
+		await expect(pop).toHaveCount(0);
+	}
+});
+
+test('the close button names itself on hover', async ({ page }) => {
+	await open(page, '?context=portugal&part=work');
+	await page.getByTestId('node-iefp').click();
+	const close = page.getByRole('button', { name: 'Close details' });
+	await close.hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Close details');
+	await close.click();
+	await expect(page.getByTestId('detail')).toHaveCount(0);
 });
