@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tooltip } from './tooltip.js';
 	import { copyToClipboard } from '#lib/clipboard.js';
 
 	let {
@@ -52,7 +53,7 @@
 		type="button"
 		class="ui-icon-btn"
 		aria-label="Copy share link ({description})"
-		title="Copy share link ({description})"
+		use:tooltip={`Copy share link (${description})`}
 		data-testid="copy-link"
 		data-url={url}
 		onclick={copy}
@@ -67,7 +68,7 @@
 		class="ui-icon-btn danger"
 		class:confirming
 		aria-label={confirming ? 'Confirm: clear saved data' : 'Clear saved data'}
-		title={confirming ? 'Click again to clear saved data' : 'Clear saved data'}
+		use:tooltip={confirming ? 'Click again to clear saved data' : 'Clear saved data'}
 		data-testid="clear-saved"
 		onclick={clear}
 		onblur={() => (confirming = false)}
