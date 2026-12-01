@@ -18,6 +18,7 @@ const ROUTES = [
 	'/scientific-derivations',
 	'/institutions',
 	'/chaos-game',
+	'/atlast-sensitivity',
 	'/rank-vote',
 	'/implicit-association',
 	'/verb-conjugator',
