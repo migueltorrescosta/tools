@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { InfoTopic } from '#lib/ui/info.js';
+import { HELP } from '../lib/help';
 
 const PREFIX = 'ancilla-mzi:';
 
@@ -36,6 +38,14 @@ async function savedKeys(page: Page): Promise<string[]> {
 
 function rule(page: Page, id: number) {
 	return page.getByTestId(`rule-${id}`);
+}
+
+/** Opens an ⓘ, checks its popover's title, and closes it with Escape. */
+async function openInfo(page: Page, topic: InfoTopic) {
+	await page.getByRole('button', { name: `About ${topic.title}` }).click();
+	await expect(page.getByRole('dialog', { name: topic.title })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
 const seeds = async (page: Page) =>
@@ -217,6 +227,8 @@ test('Run, Stop and Continue with live updates', async ({ page }) => {
 	for (const id of ['controls', 'mzi-details', 'best-details', 'how'])
 		await expect(detailsBox.getByTestId(id)).toBeVisible();
 	await expect(answerBox.getByTestId('how')).toHaveCount(0);
+	await openInfo(page, HELP.convergence);
+	await openInfo(page, HELP.controls);
 	await expect(page.getByTestId('stop')).toHaveCount(0);
 	const stopped = await seeds(page);
 
@@ -330,4 +342,15 @@ test('a fold opens by itself when a setting inside it is wrong', async ({ page }
 	await expect(page.getByTestId('system-lorentzian')).toHaveAccessibleDescription(
 		/needs pseudomodes/
 	);
+});
+
+test('each ⓘ opens its help, and the answer links to How it works', async ({ page }) => {
+	await open(page);
+	// The cutoff shows once a controlled setup has Lorentzian dephasing
+	await page.getByTestId('system-lorentzian').selectOption('dephasing');
+	for (const topic of [HELP.answer, HELP.noise, HELP.accounting, HELP.budget, HELP.cutoff])
+		await openInfo(page, topic);
+	await page.getByRole('button', { name: `About ${HELP.answer.title}` }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.getByTestId('how')).toHaveAttribute('open');
 });

@@ -5,6 +5,9 @@
 	One of many short chips (Volt's country filter) is a radio group styled as chips.
 -->
 <script lang="ts" generics="T extends string">
+	import Info from './Info.svelte';
+	import type { InfoTopic } from './info.js';
+
 	const uid = $props.id();
 
 	let {
@@ -12,6 +15,7 @@
 		options,
 		value = $bindable(),
 		hideLegend = false,
+		info,
 		name = `seg-${uid}`
 	}: {
 		legend: string;
@@ -25,12 +29,15 @@
 		}[];
 		value: T;
 		hideLegend?: boolean;
+		/** An ⓘ after the legend (outside it, so the group's name stays the legend). */
+		info?: InfoTopic;
 		name?: string;
 	} = $props();
 </script>
 
 <fieldset class="ui-segmented">
-	<legend class:sr-only={hideLegend}>{legend}</legend>
+	<legend class:sr-only={hideLegend} class:with-info={info && !hideLegend}>{legend}</legend>
+	{#if info && !hideLegend}<Info topic={info} />{/if}
 	<div class="ui-options">
 		{#each options as option (option.value)}
 			<label
@@ -60,6 +67,14 @@
 		min-width: 0;
 	}
 
+	/* A floated legend lets the ⓘ sit on its line; the options start below both. */
+	legend.with-info {
+		float: left;
+		margin-right: var(--sp-1);
+	}
+	legend.with-info ~ .ui-options {
+		clear: both;
+	}
 	legend {
 		padding: 0;
 		margin-bottom: var(--sp-1);

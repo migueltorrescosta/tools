@@ -451,25 +451,25 @@ describe('Format validation functions', () => {
 		it('validates simple text', () => {
 			const result = validatePlainText('Hello, World!');
 			expect(result.valid).toBe(true);
-			expect(result.message).toBe('Valid Plain Text');
+			expect(result.message).toBe('Valid Text');
 		});
 
 		it('validates multi-line text', () => {
 			const result = validatePlainText('Line 1\nLine 2\nLine 3');
 			expect(result.valid).toBe(true);
-			expect(result.message).toBe('Valid Plain Text');
+			expect(result.message).toBe('Valid Text');
 		});
 
 		it('validates text with special characters', () => {
 			const result = validatePlainText('Hello! @#$%^&*()_+-=[]{}|;:\'",./<>?');
 			expect(result.valid).toBe(true);
-			expect(result.message).toBe('Valid Plain Text');
+			expect(result.message).toBe('Valid Text');
 		});
 
 		it('validates unicode text', () => {
 			const result = validatePlainText('Hello 你好 مرحبا 🎉');
 			expect(result.valid).toBe(true);
-			expect(result.message).toBe('Valid Plain Text');
+			expect(result.message).toBe('Valid Text');
 		});
 
 		it.each([
@@ -481,7 +481,7 @@ describe('Format validation functions', () => {
 			['U+FFFD', 'a\uFFFDb'],
 			['whitespace only', ' \n\t ']
 		])('accepts %s', (_name, text) => {
-			expect(validatePlainText(text)).toEqual({ valid: true, message: 'Valid Plain Text' });
+			expect(validatePlainText(text)).toEqual({ valid: true, message: 'Valid Text' });
 		});
 
 		// Policy (format/F8): reject C0 except tab/LF/CR/FF, DEL, and all of C1
@@ -547,7 +547,7 @@ describe('Format validation functions', () => {
 			expect(validateFormat('json', '{}')).toEqual({ valid: true, message: 'Valid JSON' });
 			expect(validateFormat('yaml', 'a: 1')?.message).toBe('Valid YAML');
 			expect(validateFormat('markdown', '# Hi')?.message).toBe('Valid Markdown');
-			expect(validateFormat('plaintext', 'hi')?.message).toBe('Valid Plain Text');
+			expect(validateFormat('plaintext', 'hi')?.message).toBe('Valid Text');
 			expect(validateFormat('toml', 'a = 1')).toEqual({ valid: false, message: 'Unknown format' });
 		});
 	});

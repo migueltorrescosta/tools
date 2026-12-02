@@ -73,7 +73,7 @@ const LAMBDA = 10;
 /**
  * Sharpness of the Start evidence: for an item claimed by i and not by j, a
  * logit factor σ(λ_S (w_ik − w_jk)), the same at any price or item count.
- * Chosen by the claims simulation (see sim/simulation.spec.ts and PR #39).
+ * Chosen by the claims simulation (see sim/simulation.spec.ts and commit 93e4057, which closed #39).
  */
 const LAMBDA_START = 2;
 

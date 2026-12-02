@@ -2,9 +2,10 @@
 	import { DECISION_NODE, REWARD_NODE } from '#lib/information-pricing/dataflow.js';
 	import { decisionLabels, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Model } from '#lib/information-pricing/types.js';
-	import { Button, Field } from '#lib/ui/index.js';
+	import { Button, Field, Info, tooltip } from '#lib/ui/index.js';
 	import { declaredSymbols, errorAt, freshIds, type RowIds } from './editor';
 	import FormulaInput from './FormulaInput.svelte';
+	import { HELP } from './help';
 	import NumberInput from './NumberInput.svelte';
 	import SymbolInput from './SymbolInput.svelte';
 
@@ -55,6 +56,7 @@
 <section class="stack section" aria-labelledby="decisions-heading">
 	<div class="section-head">
 		<h3 id="decisions-heading">Decisions</h3>
+		<Info topic={HELP.decisions} />
 	</div>
 	<div
 		class="stack decision"
@@ -101,6 +103,7 @@
 							type="button"
 							class="chip-remove"
 							aria-label="Remove decision value {v}"
+							use:tooltip={`Remove decision value ${v}`}
 							onclick={() => removeValue(i)}><span aria-hidden="true">✕</span></button
 						>
 					</li>
@@ -120,7 +123,7 @@
 							onchange={(v) => (draft = v)}
 							error={draftProblem}
 						/>
-						<Button size="sm" type="submit" disabled={!canAdd}
+						<Button size="sm" type="submit" disabled={!canAdd} tooltip="Add decision value"
 							><span aria-hidden="true">+</span><span class="sr-only">Add decision value</span
 							></Button
 						>

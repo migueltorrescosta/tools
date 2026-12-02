@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Field } from '#lib/ui/index.js';
+	import { Field, type InfoTopic } from '#lib/ui/index.js';
 
 	let {
 		label,
@@ -9,7 +9,8 @@
 		onchange,
 		error,
 		hideLabel = false,
-		optional = false
+		optional = false,
+		info
 	}: {
 		/** Visible label. */
 		label: string;
@@ -23,6 +24,8 @@
 		hideLabel?: boolean;
 		/** An empty field is not an error (e.g. a "new value" box). */
 		optional?: boolean;
+		/** An ⓘ after the label. */
+		info?: InfoTopic;
 	} = $props();
 
 	const show = (v: number) => (Number.isFinite(v) ? String(v) : '');
@@ -43,7 +46,7 @@
 	);
 </script>
 
-<Field {label} {hideLabel} error={own ?? error}>
+<Field {label} {hideLabel} {info} error={own ?? error}>
 	{#snippet children(props)}
 		<input
 			class="control num"

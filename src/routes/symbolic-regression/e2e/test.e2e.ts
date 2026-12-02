@@ -40,9 +40,14 @@ function frontRows(page: Page) {
 	return page.getByTestId('front').getByRole('listitem');
 }
 
+/** The Pareto plot's points (its ⓘ is a button too). */
+function points(page: Page) {
+	return page.getByTestId('pareto-plot').getByRole('button', { name: /^Select the equation/ });
+}
+
 /** How many equations the front holds: one Pareto point each. */
 function frontSize(page: Page) {
-	return page.getByTestId('pareto-plot').getByRole('button').count();
+	return points(page).count();
 }
 
 /** The plot point of a complexity. */
@@ -263,15 +268,15 @@ test('the front plot: integer complexity ticks, hover tooltips, and How it works
 	for (const t of yTicks) expect(t).toMatch(/^0(\.9+)?$/);
 	// Points sit at their complexity, not their rank
 	await showAllEquations(page);
-	const complexities = await plot
-		.getByRole('button')
-		.evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-complexity'))));
+	const complexities = await points(page).evaluateAll((els) =>
+		els.map((el) => Number(el.getAttribute('data-complexity')))
+	);
 	const rowComplexities = await frontRows(page)
 		.getByRole('button')
 		.evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-complexity'))));
 	expect(complexities).toEqual(rowComplexities);
 
-	const first = plot.getByRole('button').first();
+	const first = points(page).first();
 	await first.hover();
 	const tip = page.getByTestId('front-tooltip');
 	await expect(tip).toBeVisible();
@@ -279,12 +284,42 @@ test('the front plot: integer complexity ticks, hover tooltips, and How it works
 	await expect(tip).toContainText('Train MSE');
 	await expect(tip.locator('.katex-html')).toBeVisible();
 
-	// No (i) icons: the explanations sit in How it works
-	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(0);
 	const how = page.getByTestId('how');
 	await how.locator('summary').click();
-	await expect(how).toContainText('Nodes in the expression tree');
+	await expect(how).toContainText('lowest training error');
 	await expect(how).toContainText('Everything runs in your browser');
+	await expect(page.getByRole('heading', { name: 'References' })).toBeVisible();
+});
+
+test('each ⓘ opens its short help', async ({ page }) => {
+	await open(page);
+	await loadExample(page, /Kepler/);
+	await runUntilFront(page, 3);
+	await stopSearch(page);
+	await openAdvanced(page);
+	await page.getByTestId('more-metrics').locator('summary').click();
+
+	const titles = [
+		'Validation share',
+		'Inputs',
+		'Complexity',
+		'Validation R²',
+		'Score',
+		'Equations by complexity',
+		'Complexity against R²'
+	];
+	for (const title of titles) {
+		await page.getByRole('button', { name: `About ${title}`, exact: true }).click();
+		const pop = page.getByRole('dialog', { name: title, exact: true });
+		await expect(pop).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(pop).toBeHidden();
+	}
+
+	// The equations' ⓘ links to How it works and opens it
+	await page.getByRole('button', { name: 'About Equations by complexity' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.getByTestId('how')).toHaveAttribute('open');
 });
 
 test('the result shows two metrics and three equations; the rest fold', async ({ page }) => {
@@ -325,7 +360,7 @@ test('clicking a Pareto point selects that equation; Copy copies each format', a
 	await runUntilFront(page, 3);
 	await stopSearch(page);
 
-	const first = page.getByTestId('pareto-plot').getByRole('button').first();
+	const first = points(page).first();
 	await first.click();
 	await expect(first).toHaveAttribute('aria-pressed', 'true');
 	// The selected equation is always in the list

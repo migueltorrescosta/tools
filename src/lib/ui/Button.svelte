@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
+	import { tooltip as tip } from './tooltip.js';
 
 	type Common = {
 		/**
@@ -13,6 +14,8 @@
 		size?: 'md' | 'sm';
 		/** Set for toggle buttons; renders aria-pressed. */
 		pressed?: boolean;
+		/** For an icon-only button: its name, shown on hover or keyboard focus; keep aria-label the same. */
+		tooltip?: string;
 		children: Snippet;
 	};
 	type Props = Common &
@@ -23,6 +26,7 @@
 		size = 'md',
 		tone,
 		pressed,
+		tooltip,
 		children,
 		class: className = '',
 		...rest
@@ -38,6 +42,7 @@
 		type="button"
 		class="ui-btn {variant} {size} {tone} {className}"
 		aria-pressed={pressed}
+		use:tip={tooltip ?? ''}
 		{...rest as HTMLButtonAttributes}>{@render children()}</button
 	>
 {/if}

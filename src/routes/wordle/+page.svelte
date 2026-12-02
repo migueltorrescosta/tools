@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Alert, Answer, Button, PageHeader, Panel } from '#lib/ui/index.js';
+	import { Alert, Answer, Button, Info, PageHeader, Panel } from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import solutionTree from '#lib/wordle-solution.js';
 	import {
 		cycleTile as cycleResultTile,
@@ -123,6 +124,7 @@
 					{:else}
 						Play <strong>{nextAttempt.word}</strong> in Wordle, then tap each tile below to match.
 					{/if}
+					<Info topic={HELP.play} />
 				</p>
 			{/if}
 

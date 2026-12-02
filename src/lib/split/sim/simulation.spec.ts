@@ -37,7 +37,7 @@ describe('split simulation: propose and certify', () => {
 /**
  * With simulated Start claims (100 seeds), the private "own share" model:
  * each person claims their items by value per entered euro until the claims
- * reach a fair share. λ_S was chosen with this model (PR #39). Pinned: median
+ * reach a fair share. λ_S was chosen with this model (commit 93e4057, #39). Pinned: median
  * rounds, share of items with their top valuer at the outcome (against the
  * same seeds without claims) and the envy-free share.
  */

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { copyToClipboard } from '#lib/clipboard.js';
-	import { Alert, Button, Field, Fold, PageHeader, Panel, Select } from '#lib/ui/index.js';
+	import { Alert, Button, Field, Fold, Info, PageHeader, Panel, Select } from '#lib/ui/index.js';
+	import { HELP } from './lib/help.js';
 	import {
 		SIGNATURE_MISMATCH,
 		algorithmOptions,
@@ -188,7 +189,10 @@
 				{/if}
 
 				<section class="stack sub" aria-labelledby="verify-heading">
-					<h3 id="verify-heading">Verify signature</h3>
+					<div class="titled">
+						<h3 id="verify-heading">Verify signature</h3>
+						<Info topic={HELP.verify} />
+					</div>
 					<Field label={isSymmetric(selectedAlgorithm) ? 'Secret' : 'Key (PEM or JWK)'}>
 						{#snippet children(props)}
 							<div class="cluster secret-row">
@@ -290,7 +294,7 @@
 			</div>
 		</Panel>
 
-		<Panel title="Decoded">
+		<Panel title="Decoded" info={HELP.decoded}>
 			<div class="stack">
 				<section class="sub" aria-labelledby="header-heading">
 					<div class="sub-head">

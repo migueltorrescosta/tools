@@ -30,6 +30,7 @@
 	import type { Comparison, Run } from '#lib/implicit-association/types.js';
 	import Builder from './lib/Builder.svelte';
 	import Dumbbell from './lib/Dumbbell.svelte';
+	import { HELP } from './lib/help.js';
 	import Runner from './lib/Runner.svelte';
 	import { REFERENCES } from './lib/references.js';
 
@@ -209,25 +210,23 @@
 			{/key}
 		</Panel>
 	{:else if mode === 'build'}
-		<Panel title="New comparison">
+		<Panel title="New comparison" info={HELP.builder}>
 			<Builder oncreate={created} oncancel={() => (mode = 'pick')} />
 		</Panel>
 	{:else}
-		<Panel title="Take a test">
+		<Panel title="Take a test" info={HELP.test}>
 			<div class="pick">
 				<Select label="Comparison" {options} bind:value={selectedId} />
 				<div class="actions">
 					<Button variant="primary" onclick={start}>Start</Button>
 					<Button variant="link" onclick={() => (mode = 'build')}>New comparison</Button>
 				</div>
-				<p class="muted">
-					Sort words and faces with the E and I keys, or tap on a phone. It takes about 2 minutes.
-				</p>
+				<p class="muted">Sort with the E and I keys, or tap on a phone: about 2 minutes</p>
 			</div>
 		</Panel>
 
 		{#if last && lastScore}
-			<Panel title="Your result">
+			<Panel title="Your result" info={HELP.result}>
 				<div class="result" data-testid="result">
 					{#if lastScore.flagged}
 						<Alert tone="warning">
@@ -255,7 +254,7 @@
 
 	{#if storageError}<Alert tone="danger">{storageError}</Alert>{/if}
 
-	<Panel title="Your results">
+	<Panel title="Your results" info={scored.length ? HELP.chart : undefined}>
 		{#if scored.length === 0}
 			<p class="muted">
 				Your results appear here after your first test. They stay in this browser.
@@ -291,18 +290,17 @@
 			/>
 			{#if importMessage}<span class="muted" role="status">{importMessage}</span>{/if}
 		</div>
-	</Panel>
 
-	<Fold label="About this test" boxed>
-		<div class="about">
+		<details class="how" id="how">
+			<summary>How it works</summary>
 			<p>
-				This is a Brief Implicit Association Test. It measures how much faster you sort when two
-				categories share a key. A positive D means the first group goes with the first attribute
-				more easily.
+				This is a Brief Implicit Association Test (Sriram &amp; Greenwald, 2009). After a practice
+				round, four rounds of 20 put each group in turn on the I key with the first attribute.
 			</p>
 			<p>
-				Single scores move a lot between runs, so a result says little about one person. Take a test
-				several times and look at your average.
+				D is how much slower you sort with the second group there than with the first, in standard
+				deviations, scored as in Nosek et al. (2014). Bands: 0.15 slight, 0.35 moderate, 0.65
+				strong. Runs with over 1 in 10 answers under 0.3 seconds are listed but not counted.
 			</p>
 			<p>
 				Faces: Face Research Lab London Set by Lisa DeBruine and Benedict Jones, <a
@@ -311,9 +309,9 @@
 					rel="noreferrer">CC BY 4.0</a
 				>, cropped.
 			</p>
-		</div>
+		</details>
 		<References references={REFERENCES} />
-	</Fold>
+	</Panel>
 </div>
 
 <style>
@@ -359,10 +357,5 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--sp-4);
-	}
-	.about {
-		display: grid;
-		gap: var(--sp-2);
-		margin-bottom: var(--sp-3);
 	}
 </style>

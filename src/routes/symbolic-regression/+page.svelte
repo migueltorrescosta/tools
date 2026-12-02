@@ -59,8 +59,10 @@
 		Button,
 		Field,
 		Fold,
+		Info,
 		PageHeader,
 		Panel,
+		References,
 		RunControls,
 		SegmentedControl,
 		ShareActions
@@ -68,7 +70,8 @@
 	import Tex from '#lib/ui/Tex.svelte';
 	import ScatterPlot from './lib/ScatterPlot.svelte';
 	import FrontPlot from './lib/FrontPlot.svelte';
-	import { GLOSSARY } from './lib/glossary';
+	import { HELP } from './lib/help';
+	import { REFERENCES } from './lib/references';
 	import { thin, type Point } from '#lib/plot.js';
 
 	const OPERATOR_LABELS: Record<OperatorName, string> = {
@@ -672,7 +675,6 @@
 			{#each METRICS as [key, label] (key)}<dt>{label}</dt>
 				<dd>{fmt(f[key])}</dd>{/each}
 		</dl>
-		{#if i === recommended}<p class="muted">Best: {GLOSSARY.best}</p>{/if}
 	{/snippet}
 
 	<div class="layout" class:has-plots={front.length > 0}>
@@ -711,7 +713,7 @@
 							/>
 						{/snippet}
 					</Field>
-					<Field label="Validation (%)">
+					<Field label="Validation (%)" info={HELP.validation}>
 						{#snippet children(props)}
 							<input
 								class="control"
@@ -810,7 +812,7 @@
 							{/snippet}
 						</Field>
 						<fieldset class="columns" data-testid="inputs">
-							<legend>Inputs</legend>
+							<legend>Inputs <Info topic={HELP.inputs} /></legend>
 							<div class="column-list">
 								{#each columns as c (c.index)}
 									{#if c.index !== targetIndex && modes[c.index] !== undefined}
@@ -856,11 +858,11 @@
 							</div>
 							<dl class="metrics" data-testid="metrics">
 								<div>
-									<dt>Complexity</dt>
+									<dt>Complexity <Info topic={HELP.complexity} /></dt>
 									<dd>{selectedEntry.complexity}</dd>
 								</div>
 								<div>
-									<dt>Validation R²</dt>
+									<dt>Validation R² <Info topic={HELP.valR2} /></dt>
 									<dd data-testid="r2">{fmt(selectedEntry.valR2)}</dd>
 								</div>
 							</dl>
@@ -868,7 +870,10 @@
 								<dl class="metrics">
 									{#each MORE_METRICS as [key, label] (key)}
 										<div>
-											<dt>{label}</dt>
+											<dt>
+												{label}{#if key === 'score'}
+													<Info topic={HELP.score} />{/if}
+											</dt>
 											<dd>{fmt(selectedEntry[key])}</dd>
 										</div>
 									{/each}
@@ -886,22 +891,24 @@
 										<option {value}>{label}</option>
 									{/each}
 								</select>
-								<Button
-									size="sm"
-									onclick={downloadCsv}
-									disabled={!columnsMatch}
-									title={columnsMatch
-										? `Every row, with ${frontTarget}_predicted from this equation and the split`
-										: 'The loaded columns differ from the ones these equations use'}
+								<Button size="sm" onclick={downloadCsv} disabled={!columnsMatch}
 									>Download CSV</Button
 								>
 								<span class="copied" role="status"
 									>{#if copied}<span data-testid="copied">{copied}</span>{/if}</span
 								>
 							</div>
+							{#if !columnsMatch}
+								<p class="hint" data-testid="download-hint">
+									Load the columns these equations use to download predictions
+								</p>
+							{/if}
 						{/if}
 
-						<h3 class="front-head">Equations by complexity</h3>
+						<div class="titled">
+							<h3 class="front-head">Equations by complexity</h3>
+							<Info topic={HELP.equations} />
+						</div>
 						<ol class="chips" data-testid="front">
 							{#each shownEquations as { f, i } (f.complexity)}
 								<li>
@@ -1020,34 +1027,17 @@
 </div>
 
 {#snippet how()}
-	<details class="how" data-testid="how">
+	<details class="how" id="how" data-testid="how">
 		<summary>How it works</summary>
 		<p>
-			Fit compact, interpretable equations to a CSV. Load a CSV or pick an example, choose the
-			column to predict and the inputs, then press Run. The search keeps the most accurate equation
-			at each size. The one marked best balances accuracy against size. Select an equation or a
-			point on the plot to inspect it.
+			A genetic search, after PySR, breeds equations from your inputs and the chosen operators on
+			Web Workers until the time budget runs out. It fits their constants to the training rows.
 		</p>
-		<dl class="glossary">
-			<dt>Inputs</dt>
-			<dd>{GLOSSARY.inputs}</dd>
-			<dt>Validation</dt>
-			<dd>{GLOSSARY.validation}</dd>
-			<dt>Complexity</dt>
-			<dd>{GLOSSARY.complexity}</dd>
-			<dt>Validation R²</dt>
-			<dd>{GLOSSARY.valR2}</dd>
-			<dt>Train and validation MSE</dt>
-			<dd>{GLOSSARY.trainMse} {GLOSSARY.valMse}</dd>
-			<dt>Validation RMSE</dt>
-			<dd>{GLOSSARY.valRmse}</dd>
-			<dt>Score</dt>
-			<dd>{GLOSSARY.score}</dd>
-			<dt>Best</dt>
-			<dd>{GLOSSARY.best}</dd>
-			<dt>Plot colours</dt>
-			<dd>{GLOSSARY.colour}</dd>
-		</dl>
+		<p>
+			At each complexity it keeps the equation with the lowest training error, then scores it on the
+			validation rows. Best is the one with the highest score among those within 1.5× of the lowest
+			validation error.
+		</p>
 		<p>
 			Everything runs in your browser, and your data stays there. The details are in the
 			<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/symbolic-regression.md"
@@ -1055,6 +1045,7 @@
 			>.
 		</p>
 	</details>
+	<References references={REFERENCES} />
 {/snippet}
 
 <style>
@@ -1144,26 +1135,6 @@
 		margin: 0;
 		font-size: var(--text-sm);
 		font-weight: 600;
-	}
-	.glossary {
-		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr);
-		gap: var(--sp-1) var(--sp-3);
-	}
-	.glossary dt {
-		color: var(--text);
-		font-weight: 500;
-	}
-	.glossary dd {
-		margin: 0;
-	}
-	@container (max-width: 600px) {
-		.glossary {
-			grid-template-columns: minmax(0, 1fr);
-		}
-		.glossary dd {
-			margin-bottom: var(--sp-1);
-		}
 	}
 	.muted {
 		color: var(--text-muted);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tooltip } from './tooltip.js';
 	import { onMount } from 'svelte';
 	import { initTheme, setMode, theme, type Mode } from '#lib/theme.svelte.js';
 
@@ -63,7 +64,7 @@
 		<button
 			type="button"
 			aria-label={o.label}
-			title={o.label}
+			use:tooltip={o.label}
 			aria-pressed={theme.mode === o.mode}
 			onclick={() => setMode(o.mode)}
 		>

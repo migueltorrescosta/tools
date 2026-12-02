@@ -45,8 +45,12 @@
 
 <Panel title={node?.title ?? 'Fact'} level={3}>
 	{#snippet actions()}
-		<Button size="sm" variant="ghost" aria-label="Close details" onclick={() => (selected = null)}
-			>✕</Button
+		<Button
+			size="sm"
+			variant="ghost"
+			aria-label="Close details"
+			tooltip="Close details"
+			onclick={() => (selected = null)}>✕</Button
 		>
 	{/snippet}
 	<div class="dp" data-testid="detail">

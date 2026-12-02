@@ -36,12 +36,12 @@ export const REFERENCES: readonly Reference[] = [
 		title: 'Implicit social cognition',
 		venue: 'Annual Review of Psychology 71.',
 		href: 'https://doi.org/10.1146/annurev-psych-010419-050837',
-		impact: 'Test-retest reliability of about 0.5: one score is not a diagnosis.'
+		impact: 'Test-retest reliability near 0.5, so one score says little.'
 	},
 	{
-		cite: 'DeBruine & Jones (2017).',
+		cite: 'DeBruine & Jones (2021).',
 		title: 'Face Research Lab London Set',
-		venue: 'figshare, CC BY 4.0.',
+		venue: 'figshare, version 5, CC BY 4.0.',
 		href: 'https://doi.org/10.6084/m9.figshare.5047666.v5',
 		impact: 'The faces in the race comparisons.'
 	}

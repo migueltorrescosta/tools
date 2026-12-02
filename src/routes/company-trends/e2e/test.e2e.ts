@@ -42,7 +42,7 @@ test('Company trends - renders the chart at the last quarter with default compan
 		/Apple/,
 		/NVIDIA/
 	]);
-	// The marks key keeps only reported and estimated; the rest is in How it works.
+	// The marks key keeps only reported and estimated; the rest is in the chart's ⓘ.
 	await expect(page.getByRole('list', { name: 'Chart marks' }).getByRole('listitem')).toHaveCount(
 		2
 	);
@@ -266,4 +266,37 @@ test('Company trends - three boxes: chart, companies and currency, data and meth
 	await expect(boxes.nth(2).getByTestId('table-view')).toBeVisible();
 	await expect(boxes.nth(2).getByTestId('how')).toBeVisible();
 	await expect(page.locator('.ui-panel .ui-panel')).toHaveCount(0);
+});
+
+test('Company trends - each ⓘ opens its short help', async ({ page }) => {
+	await open(page);
+	for (const [label, title] of [
+		['About Reading the chart', 'Reading the chart'],
+		['About Display currency', 'Display currency']
+	]) {
+		await page.getByRole('button', { name: label }).click();
+		const pop = page.getByRole('dialog', { name: title });
+		await expect(pop).toBeVisible();
+		await expect(pop.locator('.ui-info-title')).toHaveText(title);
+		await page.keyboard.press('Escape');
+		await expect(pop).toBeHidden();
+	}
+	// More in How it works opens the fold.
+	await page.getByRole('button', { name: 'About Reading the chart' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('#how')).toHaveAttribute('open', '');
+});
+
+test('Company trends - icon buttons name themselves on hover', async ({ page }) => {
+	await open(page);
+	const remove = page.getByRole('button', { name: 'Remove Apple' });
+	await remove.hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Remove Apple');
+
+	await only(page, 'Apple');
+	await page.getByRole('button', { name: /^Apple, \d{4}Q[1-4]$/ }).focus();
+	await page.keyboard.press('Enter');
+	const close = page.getByTestId('trends-tooltip').getByRole('button', { name: 'Close' });
+	await close.hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Close');
 });

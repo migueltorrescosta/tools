@@ -151,7 +151,7 @@
 				>
 					<span class="dg-title">
 						{node.title}
-						{#if node.correction}<span class="dg-flag" title="Corrected">corrected</span>{/if}
+						{#if node.correction}<span class="dg-flag">corrected</span>{/if}
 						{#if node.added}<span class="dg-flag" title="Not in the paper">added</span>{/if}
 					</span>
 					<Tex html={node.html} />

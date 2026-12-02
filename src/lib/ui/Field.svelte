@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Info from './Info.svelte';
+	import type { InfoTopic } from './info.js';
 
 	const uid = $props.id();
 
@@ -8,6 +10,7 @@
 	let {
 		label,
 		hint,
+		info,
 		error,
 		hideLabel = false,
 		id = `field-${uid}`,
@@ -15,6 +18,8 @@
 	}: {
 		label: string;
 		hint?: string;
+		/** An ⓘ after the label that opens this short help, for what the label can't say. */
+		info?: InfoTopic;
 		error?: string;
 		/** Keep the label for screen readers only, when the context already names the control. */
 		hideLabel?: boolean;
@@ -29,7 +34,11 @@
 </script>
 
 <div class="ui-field">
-	<label for={id} class:sr-only={hideLabel}>{label}</label>
+	{#if info && !hideLabel}
+		<span class="ui-field-label"><label for={id}>{label}</label><Info topic={info} /></span>
+	{:else}
+		<label for={id} class:sr-only={hideLabel}>{label}</label>
+	{/if}
 	{@render children({
 		id,
 		'aria-describedby': describedBy,
@@ -45,6 +54,12 @@
 		flex-direction: column;
 		gap: var(--sp-1);
 		min-width: 0;
+	}
+
+	.ui-field-label {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
 	}
 
 	label {

@@ -42,7 +42,7 @@ test('Wordle Solver - page loads correctly', async ({ page }) => {
 	await expect(instruction(page)).toHaveText(
 		'Play RAISE in Wordle, then tap each tile below to match.'
 	);
-	// No colour key and no How it works: the owner's pick has no help text, only the NYT link
+	// No colour key and no How it works: one ⓘ on the instruction line (owner, 2026-12-01) and the NYT link
 	await expect(page.getByRole('list', { name: 'Legend' })).toHaveCount(0);
 	await expect(page.locator('details.how')).toHaveCount(0);
 	const nyt = page.getByRole('link', { name: 'Play today’s Wordle on nytimes.com ↗' });
@@ -53,6 +53,10 @@ test('Wordle Solver - page loads correctly', async ({ page }) => {
 	await expect(page.locator('.ui-panel')).toHaveCount(1);
 	await expect(page.locator('.ui-panel').getByTestId('instruction')).toBeVisible();
 	await expect(page.locator('.ui-panel').getByRole('link', { name: /nytimes/ })).toBeVisible();
+	await page.getByRole('button', { name: 'About Playing the suggestions' }).click();
+	await expect(page.getByRole('dialog', { name: 'Playing the suggestions' })).toContainText(
+		'Hard Mode'
+	);
 });
 
 test('Wordle Solver - keyboard input functionality', async ({ page }) => {

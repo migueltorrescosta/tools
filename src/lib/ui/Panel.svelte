@@ -1,13 +1,18 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Info from './Info.svelte';
+	import type { InfoTopic } from './info.js';
 
 	let {
 		title,
+		info,
 		level = 2,
 		actions,
 		children
 	}: {
 		title?: string;
+		/** An ⓘ after the title that opens this short help. */
+		info?: InfoTopic;
 		/** Heading level of the title, to keep the page outline in order. */
 		level?: 2 | 3 | 4;
 		/** Buttons shown at the right of the header, e.g. Copy. */
@@ -21,6 +26,7 @@
 		<div class="ui-panel-head">
 			{#if title}<svelte:element this={`h${level}`} class="ui-panel-heading">{title}</svelte:element
 				>{/if}
+			{#if info}<Info topic={info} />{/if}
 			{#if actions}<div class="ui-panel-actions">{@render actions()}</div>{/if}
 		</div>
 	{/if}

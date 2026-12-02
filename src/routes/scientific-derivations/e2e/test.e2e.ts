@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PAPERS } from '../../../lib/scientific-derivations';
+import { HELP } from '../lib/help';
 
 const paper = PAPERS[0];
 
@@ -102,6 +103,29 @@ test('How it works explains the graph', async ({ page }) => {
 	await open(page);
 	await page.getByText('How it works').click();
 	await expect(page.locator('details.how')).toContainText('equations are nodes');
+});
+
+test('each ⓘ opens its help, and the graph one links to How it works', async ({ page }) => {
+	await open(page);
+	await expect(page.getByText('Select an equation or a fact for its details')).toBeVisible();
+	for (const topic of Object.values(HELP)) {
+		await page.getByRole('button', { name: `About ${topic.title}` }).click();
+		const pop = page.getByRole('dialog', { name: topic.title });
+		await expect(pop).toBeVisible();
+		await expect(pop).toContainText(topic.text[0]);
+		await page.keyboard.press('Escape');
+		await expect(pop).toHaveCount(0);
+	}
+	await page.getByRole('button', { name: `About ${HELP.graph.title}` }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details.how')).toHaveAttribute('open', '');
+});
+
+test('the close button names itself in a tooltip', async ({ page }) => {
+	await open(page);
+	await page.getByTestId('node-gksl').click();
+	await page.getByRole('button', { name: 'Close details' }).hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Close details');
 });
 
 test('the details drawer takes focus and returns it to its opener', async ({ page }) => {

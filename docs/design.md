@@ -32,9 +32,13 @@ How tools.mptc.uk looks and why. The owner chose this look in November 2026 from
 - **Settings fold, outputs don't:** run settings go behind the one Advanced line in `RunControls` (`fields` with a `summary`; bind `advancedOpen` to open it when a field inside has an error). A tool's preset sits in the Run box (`preset`), right above Run.
 - **Closed lines:** any other fold is a `Fold` (`src/lib/ui/Fold.svelte`): "Label · what it holds", accent label, muted summary. `boxed` gives it Panel chrome, for a whole panel that starts closed.
 - **One main button:** Run turns into Stop while running, and Continue appears only after a stop.
-- **No (i) icons:** where a control needs explaining, use one short visible hint line (a `Field` hint, or the `.hint` class in `src/lib/styles/utilities.css`). Otherwise the explanation goes in How it works.
+- **Help in three layers** (owner, 2026-12-01, after collective):
+  - A visible hint (a `Field` hint, or `.hint` in `src/lib/styles/utilities.css`) only for what a person needs to finish the task: a format, a unit, a gesture.
+  - An ⓘ (`Info`, or `info` on `Panel` and `Field`) beside a panel, field or chart whose label can't say what it means. Its text is an `InfoTopic` in the route's `lib/help.ts`, within `INFO_LIMITS` (`src/lib/ui/info.ts`, held by `help.spec.ts`). At most one per panel, field or chart, and none that rephrases its label.
+  - How it works, for the method; an ⓘ that needs it links there (`#how`).
+- **Icon buttons** name themselves with the `tooltip` action (`src/lib/ui/tooltip.ts`), never `title`.
 - **Messages are text:** `Alert` draws its symbol and coloured text, with no box. Errors sit under the field they concern. Inside an existing live region, or for a line that isn't news, pass `live={false}`.
 - **Actions that read as text** (Change, Try an example, Pause) are `Button variant="link"`; add `tone="muted"` for a quiet one beside a main action (Undo, Start over).
-- **How it works** (`details.how`, styled in `base.css`) is a quiet link at the end of the last box. It holds the method, the credits and the blog links. References stay open below it.
+- **How it works** (`details.how`, `id="how"`, styled in `base.css`) is a quiet link at the end of the last box. It holds the method in at most three short paragraphs, the credits and the blog links. References stay open below it, each note at most 12 words.
 - **Destructive actions are quiet:** Clear is grey until it is hovered or armed.
 - **Touch:** controls are 36px, and 44px under a coarse pointer (`--control-h`).

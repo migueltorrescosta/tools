@@ -53,6 +53,7 @@
 		Button,
 		Field,
 		Fold,
+		Info,
 		PageHeader,
 		Panel,
 		RunControls,
@@ -66,6 +67,7 @@
 	import Description from './lib/Description.svelte';
 	import NoiseColumn from './lib/NoiseColumn.svelte';
 	import T from './lib/Tex.svelte';
+	import { HELP } from './lib/help';
 
 	/** Traces drawn at most (the newest, plus each role's best). */
 	const MAX_TRACES = 40;
@@ -477,8 +479,11 @@
 			>
 				{#snippet fields()}
 					<section class="adv" data-testid="noise">
-						<h3>Noise</h3>
-						<p class="muted">Rates in units of 1/t. The MZI's particles get the same noise.</p>
+						<div class="titled">
+							<h3>Noise</h3>
+							<Info topic={HELP.noise} />
+						</div>
+						<p class="muted">Rates in units of 1/t</p>
 						<label class="toggle wide">
 							<input
 								type="checkbox"
@@ -520,10 +525,10 @@
 						{/if}
 					</section>
 					<section class="adv" data-testid="accounting">
-						<h3>Accounting overrides</h3>
-						<p class="muted">
-							Each override breaks one rule; leave them at their defaults for a fair test.
-						</p>
+						<div class="titled">
+							<h3>Accounting overrides</h3>
+							<Info topic={HELP.accounting} />
+						</div>
 						<div class="grid-2">
 							<Field label="MZI particles" hint="Default N = {N}." error={errorFor('mziParticles')}>
 								{#snippet children(props)}
@@ -557,7 +562,10 @@
 						</div>
 					</section>
 					<section class="adv" data-testid="budget">
-						<h3>Precision and speed</h3>
+						<div class="titled">
+							<h3>Precision and speed</h3>
+							<Info topic={HELP.budget} />
+						</div>
 						<div class="grid-2">
 							<Field label="Strang steps M" error={errorFor('budget.steps')}>
 								{#snippet children(props)}
@@ -880,7 +888,7 @@
 						{#if showCutoff}
 							<Field
 								label="Pseudomode Fock cutoff d"
-								hint="Controlled Lorentzian dephasing runs explicit pseudomodes."
+								info={HELP.cutoff}
 								error={errorFor('pmLevels')}
 							>
 								{#snippet children(props)}
@@ -901,7 +909,7 @@
 		</div>
 
 		<div class="stack results">
-			<Panel title="Answer">
+			<Panel title="Answer" info={HELP.answer}>
 				<p class="sr-only" role="status">{announcement}</p>
 				<details class="rules-fold" data-testid="rules-fold">
 					<summary
@@ -928,10 +936,7 @@
 					</ul>
 				</details>
 				{#if !snapshot}
-					<p class="muted placeholder">
-						Pick a preset, then press Run. The MZI baseline comes first, then seeds keep running
-						until you press Stop.
-					</p>
+					<p class="muted placeholder">Pick a preset, then press Run</p>
 				{:else}
 					<div class="stack answer">
 						{#if fromSaved}

@@ -94,6 +94,9 @@ test('a full run ends with a result and joins the history', async ({ page }) => 
 	await open(page, '#p=age');
 	await expect(page.getByText('Your results appear here after your first test.')).toBeVisible();
 	await takeTest(page);
+	await page.getByRole('button', { name: 'About D-score' }).click();
+	await expect(page.getByRole('dialog', { name: 'D-score' })).toBeVisible();
+	await page.keyboard.press('Escape');
 	await expect(page.locator('summary', { hasText: 'All runs' })).toBeVisible();
 	await page.reload();
 	await expect(page.locator('.container[data-hydrated]')).toBeVisible();
@@ -209,4 +212,40 @@ test('export and import move the history', async ({ page, browser }) => {
 	await expect(fresh.getByRole('status').filter({ hasText: 'Added 1 run.' })).toBeVisible();
 	await expect(fresh.getByRole('img', { name: 'Between Good and Bad' })).toBeVisible();
 	await fresh.context().close();
+});
+
+test('each ⓘ opens its help', async ({ page }) => {
+	await seed(page, [fixtureRun('1', 'age', AGE, 600, 800)]);
+	await open(page);
+	for (const title of ['Brief IAT', 'Reading the chart']) {
+		await page.getByRole('button', { name: `About ${title}` }).click();
+		await expect(page.getByRole('dialog', { name: title })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toBeHidden();
+	}
+	// A link to How it works opens the fold.
+	await page.getByRole('button', { name: 'About Brief IAT' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details#how')).toHaveAttribute('open', '');
+	await page.getByRole('button', { name: 'New comparison' }).click();
+	await page.getByRole('button', { name: 'About Groups and attributes' }).click();
+	await expect(page.getByRole('dialog', { name: 'Groups and attributes' })).toBeVisible();
+});
+
+test('the remove-image button names itself on hover', async ({ page }) => {
+	await open(page);
+	await page.getByRole('button', { name: 'New comparison' }).click();
+	// A 1×1 PNG.
+	const png = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+		'base64'
+	);
+	await page
+		.locator('fieldset')
+		.first()
+		.locator('input[type=file]')
+		.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: png });
+	const remove = page.getByRole('button', { name: 'Remove image 1' });
+	await remove.hover();
+	await expect(page.getByRole('tooltip')).toHaveText('Remove image 1');
 });

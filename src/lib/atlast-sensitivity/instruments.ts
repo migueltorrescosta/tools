@@ -189,8 +189,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Default',
 		name: 'Generic receiver',
-		about:
-			'A generic heterodyne receiver near the quantum limit, T_rx = 5hν/k, at any frequency and bandwidth.',
+		about: 'A heterodyne receiver near the quantum limit, at any frequency and bandwidth.',
 		ranges: [[30, 950]],
 		bandwidth: [1, Infinity],
 		...coherent(defaultRx)
@@ -253,7 +252,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'Sepia',
 		name: 'SEPIA',
-		about: 'APEX SEPIA345 heterodyne receiver; T_rx is 90 K up to 330 GHz, then rises.',
+		about: 'APEX SEPIA345 heterodyne receiver; its noise rises above 330 GHz.',
 		ranges: SEPIA_RANGES,
 		bandwidth: [6.25e4, 64e9],
 		// 90 K up to 330 GHz, then linear to 216.5 K at 376 GHz (upstream's Sepia.py).
@@ -262,7 +261,7 @@ export const INSTRUMENTS: readonly Model[] = [
 	{
 		id: 'SRTQband',
 		name: 'SRT Q-band',
-		about: 'Sardinia Radio Telescope Q-band receiver; T_rx rises linearly across the band.',
+		about: 'Sardinia Radio Telescope Q-band receiver; its noise rises across the band.',
 		ranges: SRTQ_RANGES,
 		bandwidth: [2.88e4, 1.5e9],
 		...coherent((f) => 16 + ((f - 33) / (50 - 33)) * (23 - 16))

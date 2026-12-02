@@ -4,11 +4,12 @@
 	 * 2D view: their buttons, progress, Stop and warnings. The parent shows the
 	 * results (`bayes` in its parameter table, `npost` on its charts).
 	 */
-	import { Alert, Button, Field } from '#lib/ui/index.js';
+	import { Alert, Button, Field, Info } from '#lib/ui/index.js';
 	import { summarise, type Chain, type ParamPosterior } from '#lib/deconvolution/bayes.js';
 	import { StoppedError, type EstimatePool } from '#lib/deconvolution/engine.js';
 	import type { BayesModel, Task } from '#lib/deconvolution/estimate.js';
 	import { runChains } from './chains';
+	import { HELP } from './help';
 
 	interface Props {
 		pool: () => EstimatePool;
@@ -27,8 +28,6 @@
 		npmleTask: ((mass: Float64Array | null, sweeps: number, seed: number) => Task) | null;
 		/** The kept draws of the masses, as what the charts shade. */
 		npmleBand: (draws: Float64Array[]) => Band;
-		/** e.g. "1/300 per point". */
-		priorText: string;
 		/** Appended to test ids: '' in 1D, '2' in 2D. */
 		suffix: string;
 		bayes: ParamPosterior[] | null;
@@ -49,7 +48,6 @@
 		defaultDraws,
 		npmleTask,
 		npmleBand,
-		priorText,
 		suffix,
 		bayes = $bindable(null),
 		onband,
@@ -166,12 +164,10 @@
 
 {#if model}
 	<div class="subsection">
-		<h3>Bayesian fit</h3>
-		<p class="hint">
-			Samples the parametric model's posterior under an objective (Jeffreys) prior: 4 chains, half
-			of each spent warming up. Credible intervals behave better than the 95% intervals near a
-			range's edge and in small samples.
-		</p>
+		<div class="head">
+			<h3>Bayesian fit</h3>
+			<Info topic={HELP.bayes} />
+		</div>
 		{#if blocked}
 			<p class="hint" data-testid="bayes{suffix}-blocked">{blocked}</p>
 		{:else}
@@ -224,11 +220,10 @@
 
 {#if npmleTask}
 	<div class="subsection">
-		<h3>NPMLE posterior</h3>
-		<p class="hint">
-			Samples the grid masses under a Dirichlet prior with {priorText} and shades where 90% of the draws
-			fall, with the noise the other methods used.
-		</p>
+		<div class="head">
+			<h3>NPMLE posterior</h3>
+			<Info topic={HELP.npmlePosterior} />
+		</div>
 		<div class="buttons">
 			<Button
 				onclick={npmlePosterior}
@@ -249,6 +244,11 @@
 		flex-direction: column;
 		gap: var(--sp-2);
 		min-width: 0;
+	}
+	.head {
+		display: flex;
+		gap: var(--sp-1);
+		align-items: center;
 	}
 	.subsection h3 {
 		margin: var(--sp-2) 0 0;

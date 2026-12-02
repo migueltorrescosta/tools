@@ -7,7 +7,8 @@
 	import { render, tone } from '#lib/chaos-game/engine.js';
 	import type { Challenge } from '#lib/chaos-game/presets.js';
 	import type { Rgb } from '#lib/chaos-game/types.js';
-	import { Button, ScrollEdges } from '#lib/ui/index.js';
+	import { Button, Info, ScrollEdges } from '#lib/ui/index.js';
+	import { HELP } from './help';
 
 	let {
 		challenges,
@@ -86,7 +87,10 @@
 
 <section class="shapes" aria-labelledby="shapes-heading">
 	<div class="head">
-		<h3 id="shapes-heading">Shapes</h3>
+		<div class="titled">
+			<h3 id="shapes-heading">Shapes</h3>
+			<Info topic={HELP.shapes} />
+		</div>
 		<label class="check"
 			><input type="checkbox" checked={mode} onchange={setMode} data-testid="challenge-mode" /> Challenge
 			mode</label
@@ -110,7 +114,7 @@
 			</div>
 		</div>
 	{:else if mode}
-		<p class="hint">Pick a shape, then try to make it. It shows faintly behind your game.</p>
+		<p class="hint">Pick a shape, then try to make it</p>
 	{/if}
 	<ScrollEdges>
 		<ul class="strip" data-testid="challenges">
@@ -151,6 +155,9 @@
 	}
 
 	h3 {
+		display: flex;
+		align-items: center;
+		gap: var(--sp-1);
 		margin: 0;
 		font-size: var(--text-lg);
 		font-weight: 600;

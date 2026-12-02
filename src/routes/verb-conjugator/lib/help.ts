@@ -1,0 +1,82 @@
+import type { InfoTopic } from '#lib/ui/index.js';
+
+/**
+ * The page's ⓘ texts, one set per practised language: the whole page follows the
+ * language you practise (tools#54), its ⓘs too. The exact rules are in
+ * docs/verb-conjugator.md.
+ */
+export interface VerbHelp {
+	/** Start of each ⓘ's accessible name, before its title ("About …"). */
+	about: string;
+	/** Beside the card's heading: what to type. */
+	answer: InfoTopic;
+	/** Beside History's coverage and accuracy line. */
+	stats: InfoTopic;
+}
+
+export const ITALIAN = {
+	about: 'Informazioni:',
+	answer: {
+		title: 'Come rispondere',
+		text: [
+			'Scrivi il pronome e poi la forma, per esempio «io sono».',
+			'Per lui/lei basta uno dei due.',
+			'Gli accenti della forma contano, le maiuscole no.'
+		]
+	},
+	stats: {
+		title: 'Copertura e precisione',
+		text: [
+			'Copertura: le forme scelte che hai indovinato almeno una volta.',
+			'Precisione: la quota di risposte giuste.',
+			'Una forma esce dal giro quando la sai, e ciò che sbagli torna più spesso.'
+		]
+	}
+} satisfies VerbHelp;
+
+export const SPANISH = {
+	about: 'Información:',
+	answer: {
+		title: 'Cómo responder',
+		text: [
+			'Escribe el pronombre y luego la forma, por ejemplo «yo soy».',
+			'Para él/ella basta con uno de los dos.',
+			'Los acentos de la forma cuentan, las mayúsculas no.'
+		]
+	},
+	stats: {
+		title: 'Cobertura y precisión',
+		text: [
+			'Cobertura: las formas elegidas que has acertado al menos una vez.',
+			'Precisión: la proporción de respuestas correctas.',
+			'Una forma sale del juego cuando la sabes, y lo que fallas vuelve más a menudo.'
+		]
+	}
+} satisfies VerbHelp;
+
+export const PORTUGUESE = {
+	about: 'Informação:',
+	answer: {
+		title: 'Como responder',
+		text: [
+			'Escreva o pronome e depois a forma, por exemplo «eu sou».',
+			'Para ele/ela/você basta um deles.',
+			'Os acentos da forma contam, as maiúsculas não.'
+		]
+	},
+	stats: {
+		title: 'Cobertura e precisão',
+		text: [
+			'Cobertura: as formas escolhidas que já acertou pelo menos uma vez.',
+			'Precisão: a proporção de respostas certas.',
+			'Uma forma sai do jogo quando a sabe, e o que erra volta mais vezes.'
+		]
+	}
+} satisfies VerbHelp;
+
+/** The ⓘ texts by language id (`LanguageModule.id`). */
+export const HELP: Record<string, VerbHelp> = {
+	italian: ITALIAN,
+	spanish: SPANISH,
+	portuguese: PORTUGUESE
+};

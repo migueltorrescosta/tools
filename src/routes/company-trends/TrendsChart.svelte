@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick as nextTick } from 'svelte';
+	import { tooltip } from '#lib/ui/index.js';
 	import {
 		clampMargin,
 		drawTrail,
@@ -334,7 +335,9 @@
 				<strong>{c.name}</strong>
 				<span>{p.quarter}</span>
 				{#if pinnedHit}
-					<button class="tt-close" aria-label="Close" onclick={unpin}>×</button>
+					<button class="tt-close" aria-label="Close" use:tooltip={'Close'} onclick={unpin}
+						>×</button
+					>
 				{/if}
 			</div>
 			<div class="tt-badges">

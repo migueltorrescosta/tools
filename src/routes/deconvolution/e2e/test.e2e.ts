@@ -47,6 +47,48 @@ test.beforeEach(async ({ page }) => {
 	}, PREFIX);
 });
 
+/** Each named ⓘ opens a popover titled by its topic, and Escape closes it. */
+async function checkInfos(page: Page, titles: string[]) {
+	for (const title of titles) {
+		const button = page.getByRole('button', { name: `About ${title}`, exact: true });
+		await button.click();
+		const pop = page.getByRole('dialog', { name: title, exact: true });
+		await expect(pop).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(pop).toHaveCount(0);
+		await expect(button).toBeFocused();
+	}
+}
+
+test('each ⓘ opens its help', async ({ page }) => {
+	test.setTimeout(90_000);
+	await open(page);
+	await unfold(page, 'noise-fold');
+	await unfold(page, 'methods-fold');
+	await page.getByTestId('method-gmodel').check();
+	await checkInfos(page, [
+		'Model',
+		'Noise Y',
+		'Noise assumption',
+		'Parametric MLE',
+		'NPMLE',
+		'g-modeling',
+		'Kernel deconvolution',
+		'Fitting the noise'
+	]);
+	await run(page);
+	await checkInfos(page, [
+		'Bayesian fit',
+		'NPMLE posterior',
+		'Compare signal families',
+		'Bootstrap bands'
+	]);
+	await page.getByTestId('noise-regime').selectOption('symmetric');
+	await checkInfos(page, ['Phase']);
+	await page.getByTestId('noise-regime').selectOption('replicates');
+	await checkInfos(page, ['Kotlarski']);
+});
+
 test('shows the signal, the noise and what we observe', async ({ page }) => {
 	await open(page);
 	const chart = page.getByTestId('model-chart');
@@ -310,6 +352,21 @@ test.describe('2D', () => {
 		await page.getByRole('button', { name: 'Switch to a 2D model' }).click();
 		await expect(page.getByTestId('map-z')).toBeVisible();
 	}
+
+	test('each 2D ⓘ opens its help', async ({ page }) => {
+		await open2d(page);
+		await unfold(page, 'noise-fold');
+		await unfold(page, 'methods-fold');
+		await checkInfos(page, [
+			'Model',
+			'Noise Y',
+			'Noise assumption',
+			'Parametric MLE',
+			'NPMLE',
+			'Gaussian mixture',
+			'Fitting the noise'
+		]);
+	});
 
 	test('the Model title switches between 1D and 2D', async ({ page }) => {
 		await open2d(page);

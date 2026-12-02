@@ -4,6 +4,7 @@
 	import {
 		Alert,
 		Button,
+		Info,
 		Field,
 		Fold,
 		Maximizable,
@@ -49,6 +50,7 @@
 	import SweepPlot from './lib/SweepPlot.svelte';
 	import TimeCurve from './lib/TimeCurve.svelte';
 	import WeatherContours from './lib/WeatherContours.svelte';
+	import { HELP } from './lib/help.js';
 	import { REFERENCES } from './lib/references.js';
 
 	let s = $state<PageState>(structuredClone(DEFAULT_STATE));
@@ -242,8 +244,10 @@
 					{/snippet}
 				</Field>
 				<div class="windows">
-					<span class="small-label" id="windows-label">Atmospheric windows, widest useful band</span
-					>
+					<div class="titled">
+						<span class="small-label" id="windows-label">Atmospheric windows</span>
+						<Info topic={HELP.windows} />
+					</div>
 					<div class="chips" role="group" aria-labelledby="windows-label">
 						{#each WINDOWS as w (w.fGHz)}
 							<Button
@@ -290,6 +294,7 @@
 
 				<SegmentedControl
 					legend="Polarisations"
+					info={HELP.polarisations}
 					options={[
 						{ value: '1', label: 'One' },
 						{ value: '2', label: 'Both' }
@@ -297,10 +302,7 @@
 					bind:value={() => String(s.nPol) as '1' | '2', (v) => (s.nPol = v === '1' ? 1 : 2)}
 				/>
 
-				<Field
-					label="Weather"
-					hint="5% is weather as dry as the driest 5% of the year; 95% is very wet."
-				>
+				<Field label="Weather" info={HELP.weather}>
 					{#snippet children(props)}
 						<div class="slider">
 							<input
@@ -317,7 +319,7 @@
 					{/snippet}
 				</Field>
 
-				<Field label="Elevation" hint="How high the source is above the horizon.">
+				<Field label="Elevation" info={HELP.elevation}>
 					{#snippet children(props)}
 						<div class="slider">
 							<input
@@ -336,6 +338,7 @@
 
 				<Select
 					label="Instrument"
+					info={HELP.instrument}
 					hint="{applicable.length === 1
 						? 'Only the generic receiver takes this band.'
 						: `${applicable.length} instruments take this band.`} {chosen.about}"
@@ -387,7 +390,7 @@
 			</div>
 		</Panel>
 
-		<Panel title="Result">
+		<Panel title="Result" info={HELP.result}>
 			<div class="result">
 				<SegmentedControl
 					legend="Work out"
@@ -490,7 +493,10 @@
 							<dd>{Number.isFinite(result.sefd) ? fmtSefd(result.sefd) : '∞'}</dd>
 						</div>
 					</dl>
-					<h3>Where the noise comes from</h3>
+					<div class="titled">
+						<h3>Where the noise comes from</h3>
+						<Info topic={HELP.budget} />
+					</div>
 					<NoiseBudget budget={result.budget} />
 				{/if}
 			</div>
@@ -511,16 +517,14 @@
 			{/snippet}
 			<Maximizable title="Across frequencies" plot={sweepPlot} disabled={!valid}>
 				{#snippet frame(button)}
-					<Panel title="Across frequencies">
+					<Panel title="Across frequencies" info={HELP.sweep}>
 						{#snippet actions()}{#if stale && valid}<span class="updating">Updating…</span
 								>{/if}{@render button()}{/snippet}
 						<div class="plot" aria-busy={stale && valid}>
 							{#if valid}
 								{@render sweepPlot(false)}
 								<p class="small-label">
-									{s.mode === 'time' ? 'Time needed' : 'Noise reached'} with the band centred on each
-									frequency. Dips in what the sky lets through are water and oxygen lines. Click the plot,
-									or focus it and use the arrow keys, to move the frequency.
+									Click the plot, or focus it and use the arrow keys, to move the frequency
 								</p>
 							{:else}
 								<p class="muted">Fix the setup to see the plot.</p>
@@ -530,7 +534,7 @@
 				{/snippet}
 			</Maximizable>
 
-			<Panel title="Weather and elevation">
+			<Panel title="Weather and elevation" info={HELP.contours}>
 				{#snippet actions()}{#if stale && valid}<span class="updating">Updating…</span
 						>{/if}{/snippet}
 				<div class="plot" aria-busy={stale && valid}>
@@ -547,7 +551,7 @@
 					{/if}
 				</div>
 			</Panel>
-			<Panel title="Time and noise">
+			<Panel title="Time and noise" info={HELP.time}>
 				{#if result && Number.isFinite(markTime)}
 					<TimeCurve {sigmaAt} tSec={markTime} {formatSigma} formatTime={formatDuration} />
 				{:else}
@@ -559,36 +563,33 @@
 		</div>
 	</div>
 
-	<Panel title="About">
+	<Panel>
 		<div class="about">
-			<p>
-				An unofficial port of the <a href="https://senscalc.atlast.uio.no/"
-					>AtLAST Sensitivity Calculator</a
-				>
-				by the UK Astronomy Technology Centre (<a
-					href="https://github.com/ukatc/AtLAST_sensitivity_calculator">source</a
-				>, MIT licence;
-				<a href="https://atlast-sensitivity-calculator.readthedocs.io/">documentation</a>). It runs
-				in your browser with the same atmosphere model and instruments.
-			</p>
-			<p>Where it differs from the original:</p>
-			<ul>
-				<li>
-					It always adds up the noise across the whole band; the original website uses the centre
-					frequency only (its Python package can do either).
-				</li>
-				<li>Each part of the band uses its own dish efficiency, not the centre's.</li>
-				<li>Parts of the band the sky blocks completely add nothing, instead of an error.</li>
-				<li>An instrument must take the whole band, not just its centre.</li>
-				<li>
-					You can change the telescope's size, surface and efficiencies; the original fixes them.
-				</li>
-			</ul>
+			<details class="how" id="how" data-testid="how">
+				<summary>How it works</summary>
+				<p>
+					An atmosphere model gives the sky's opacity and temperature at each frequency, for five
+					levels of water vapour. With the receiver and the dish, they set the noise in one second,
+					the SEFD. Longer time, a wider band and both polarisations average it down.
+				</p>
+				<p>
+					An unofficial port of the <a href="https://senscalc.atlast.uio.no/"
+						>AtLAST Sensitivity Calculator</a
+					>
+					by the UK Astronomy Technology Centre (<a
+						href="https://github.com/ukatc/AtLAST_sensitivity_calculator">source</a
+					>, MIT licence;
+					<a href="https://atlast-sensitivity-calculator.readthedocs.io/">documentation</a>), with
+					its atmosphere model and instruments. Unlike the original website it adds up the noise
+					across the whole band, each part with its own dish efficiency. Parts the sky blocks add
+					nothing, an instrument must take the whole band, and you can change the telescope.
+				</p>
+				<p>
+					AtLAST has received funding from the European Union's Horizon Europe research and
+					innovation programme under grant agreements 951815 (AtLAST) and 101188037 (AtLAST2).
+				</p>
+			</details>
 			<References references={REFERENCES} />
-			<p class="small-label">
-				AtLAST has received funding from the European Union's Horizon Europe research and innovation
-				programme under grant agreements 951815 (AtLAST) and 101188037 (AtLAST2).
-			</p>
 		</div>
 	</Panel>
 </div>
@@ -756,9 +757,5 @@
 		align-self: center;
 		font-size: var(--text-sm);
 		color: var(--text-muted);
-	}
-	.about p,
-	.about ul {
-		margin: 0;
 	}
 </style>

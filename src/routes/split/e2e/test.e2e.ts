@@ -102,11 +102,11 @@ test('Asset Splitting - picks on different groups certify the split', async ({ p
 	await expect(groups.nth(1)).toContainText('Car');
 	await expect(groups.nth(1)).toContainText('Receive');
 
-	// One visible instruction, then the name chips, then the groups; no info tip, no "Unplaced" label.
+	// One visible instruction and the round's ⓘ, then the name chips, then the groups; no "Unplaced" label.
 	await expect(
-		page.getByText(/^Drag your name onto the group you'd take at these amounts\./)
+		page.getByText(/^Drag your name onto the group you'd take at these amounts$/)
 	).toBeVisible();
-	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(1);
 	await expect(page.getByText('Unplaced', { exact: true })).toHaveCount(0);
 	const unplaced = page.getByTestId('split-unplaced');
 	await expect(chip(unplaced, 'Alice')).toBeVisible();
@@ -409,8 +409,11 @@ test('Asset Splitting - setup validates input and blocks Start with a reason', a
 	const start = page.getByRole('button', { name: 'Start', exact: true });
 	await expect(currentStep(page)).toHaveText(/^1\s*Setup$/);
 
-	// The empty setup shows only titles, labels and empty fields: no tips, no empty-state lines.
-	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(0);
+	// The empty setup shows only titles, labels, the price's ⓘ and empty fields: no empty-state lines.
+	await expect(page.getByRole('button', { name: /^About / })).toHaveCount(1);
+	await expect(page.getByRole('button', { name: /^About / })).toHaveAccessibleName(
+		'About Rough price'
+	);
 	await expect(page.getByText(/^No (people|items) yet\.$/)).toHaveCount(0);
 	for (const label of ['Person name', 'Item description', 'Rough price (€)']) {
 		await expect(page.getByLabel(label)).toHaveValue('');
@@ -477,6 +480,54 @@ test('Asset Splitting - "+" adds and refocuses, and the setup survives a reload'
 	await page.getByRole('button', { name: 'Continue' }).click();
 	await expect(page.getByRole('heading', { name: 'Round 1', exact: true })).toBeVisible();
 	await expect(page.getByText(/^Drag your name onto the group/)).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test('Asset Splitting - each ⓘ opens its help, and icon buttons name themselves', async ({
+	page
+}) => {
+	const errors = trackErrors(page);
+	/** Opens the ⓘ, checks its popover's title, and closes it with Escape. */
+	const info = async (title: string) => {
+		const button = page.getByRole('button', { name: `About ${title}` });
+		await button.click();
+		const pop = page.getByRole('dialog', { name: title });
+		await expect(pop).toBeVisible();
+		await expect(pop.locator('.ui-info-title')).toHaveText(title);
+		await page.keyboard.press('Escape');
+		await expect(pop).toHaveCount(0);
+		await expect(button).toBeFocused();
+	};
+	/** Hovering an icon button shows a tooltip with its accessible name. */
+	const tip = async (name: string) => {
+		const button = page.getByRole('button', { name, exact: true });
+		await button.hover();
+		await expect(page.getByRole('tooltip')).toHaveText(name);
+		await expect(button).not.toHaveAttribute('title');
+		await page.mouse.move(0, 0);
+		await expect(page.getByRole('tooltip')).toHaveCount(0);
+	};
+
+	await open(page);
+	await info('Rough price');
+	await tip('Add person');
+	await tip('Add item');
+	await addPerson(page, 'Alice');
+	await addPerson(page, 'Bob');
+	await addItem(page, 'Car', '10000');
+	await tip('Remove Alice');
+	await tip('Remove Car');
+
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await info('Claiming items');
+	await tip('Alice wants Car');
+
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await info('Rounds');
+	// Its More link opens How it works.
+	await page.getByRole('button', { name: 'About Rounds' }).click();
+	await page.getByRole('link', { name: 'More in How it works' }).click();
+	await expect(page.locator('details#how')).toHaveAttribute('open');
 	expect(errors).toEqual([]);
 });
 

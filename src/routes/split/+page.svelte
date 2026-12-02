@@ -9,7 +9,8 @@
 		PageHeader,
 		Panel,
 		References,
-		Stepper
+		Stepper,
+		tooltip
 	} from '#lib/ui/index.js';
 	import {
 		bestFallback,
@@ -52,6 +53,7 @@
 		ringLabels
 	} from './lib/setup';
 	import { REFERENCES } from './lib/references';
+	import { HELP } from './lib/help';
 
 	interface Item {
 		id: number;
@@ -210,7 +212,7 @@
 
 	/** claims[k]: the people who claimed item k at Start. */
 	const claims = $derived(claimed.map((row) => row.flatMap((c, i) => (c ? [i] : []))));
-	/** Start bars: value of items only that person claimed, and value minus a fair share. */
+	/** Start bars: value of the items each person claimed (a shared one in full), and that minus a fair share. */
 	const claimedTotals = $derived(claimedValues(prices, claims, n));
 	const estimates = $derived(claimedTotals.map((v) => v - fairShare));
 	const anyClaim = $derived(claims.some((c) => c.length > 0));
@@ -439,7 +441,7 @@
 										type="button"
 										class="remove"
 										aria-label="Remove {p.name}"
-										title="Remove {p.name}"
+										use:tooltip={`Remove ${p.name}`}
 										onclick={() => deletePerson(p.id)}>×</button
 									>
 								</li>
@@ -460,7 +462,8 @@
 								/>
 							{/snippet}
 						</Field>
-						<Button type="submit" class="add" aria-label="Add person" title="Add person">+</Button>
+						<Button type="submit" class="add" aria-label="Add person" tooltip="Add person">+</Button
+						>
 					</form>
 					{#if personMsg}
 						<div id="person-error"><Alert tone="danger">{personMsg}</Alert></div>
@@ -480,7 +483,7 @@
 										type="button"
 										class="remove"
 										aria-label="Remove {item.description}"
-										title="Remove {item.description}"
+										use:tooltip={`Remove ${item.description}`}
 										onclick={() => deleteItem(item.id)}>×</button
 									>
 								</li>
@@ -502,7 +505,7 @@
 							{/snippet}
 						</Field>
 						<div class="price">
-							<Field label="Rough price (€)">
+							<Field label="Rough price (€)" info={HELP.price}>
 								{#snippet children(props)}
 									<input
 										class="control"
@@ -517,7 +520,7 @@
 								{/snippet}
 							</Field>
 						</div>
-						<Button type="submit" class="add" aria-label="Add item" title="Add item">+</Button>
+						<Button type="submit" class="add" aria-label="Add item" tooltip="Add item">+</Button>
 					</form>
 					{#if itemMsg}
 						<div id="item-error"><Alert tone="danger">{itemMsg}</Alert></div>
@@ -536,7 +539,7 @@
 			</Panel>
 		</div>
 	{:else if phase === 'start'}
-		<Panel title="Start">
+		<Panel title="Start" info={HELP.start}>
 			<div class="stack" aria-busy={busy}>
 				<ul class="bars" aria-label="Rough amounts">
 					{#each people as p, i (p.id)}
@@ -581,7 +584,7 @@
 										style:--person={personColour(i)}
 										aria-pressed={claimed[k][i]}
 										aria-label="{p.name} wants {items[k].description}"
-										title="{p.name} wants {items[k].description}"
+										use:tooltip={`${p.name} wants ${items[k].description}`}
 										onclick={() => (claimed[k][i] = !claimed[k][i])}
 										><span aria-hidden="true">{rings[i]}</span></button
 									>
@@ -601,12 +604,9 @@
 			</div>
 		</Panel>
 	{:else if phase === 'round' && proposal}
-		<Panel title="Round {rounds.length + 1}">
+		<Panel title="Round {rounds.length + 1}" info={HELP.round}>
 			<div class="stack" aria-busy={busy}>
-				<p class="instruction">
-					Drag your name onto the group you'd take at these amounts. You're done when everyone picks
-					a different group.
-				</p>
+				<p class="instruction">Drag your name onto the group you'd take at these amounts</p>
 				<div class="drop" data-testid="split-unplaced" aria-label="Not placed yet" role="group">
 					{#each unplaced as i (people[i].id)}{@render personCard(i)}{/each}
 					{#if unplaced.length === 0}<p class="hint">Everyone has picked.</p>{/if}
@@ -795,22 +795,21 @@
 
 <!-- How it works closes the last box of every step. -->
 {#snippet how()}
-	<details class="how">
+	<details class="how" id="how">
 		<summary>How it works</summary>
 		<p>
-			Add everyone who shares the assets, and each item with a rough price. The price is your best
-			guess: it only sets the starting split, and people's picks decide the rest.
+			Add everyone and each item with a rough price. Everyone claims the items they want, then each
+			round proposes one group per person, each with an amount to pay or receive, and everyone picks
+			the group they'd take.
 		</p>
 		<p>
-			At the start, everyone taps their initials on each item they'd like. Several people can want
-			the same item. The rough amounts compare what each person picked with a fair share; a shared
-			item counts for everyone who picked it.
+			Behind it, a model estimates what each item is worth to each person, starting from the rough
+			prices. Every pick updates it, and the amounts are set so nobody envies another group, with a
+			margin for what's still unsure.
 		</p>
 		<p>
-			Each round then proposes groups of items, each with an amount to pay or receive, and everyone
-			picks the group they'd take. When everyone picks a different group, nobody would rather swap,
-			so the split is fair. After a set number of rounds the tool offers the best split it has
-			found. Back to setup keeps the people and items but discards the rounds.
+			When everyone picks a different group, nobody would rather swap, so the split is done. After a
+			set number of rounds the tool offers the best split it has found.
 		</p>
 		<p>
 			<a href="https://blog.mptc.uk/posts/Asset-Division" target="_blank" rel="noreferrer"
