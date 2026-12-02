@@ -7,14 +7,14 @@ export const REFERENCES: readonly Reference[] = [
 		title: 'AtLAST Sensitivity Calculator, version 2.0.0.',
 		venue: 'GitHub, MIT licence.',
 		href: 'https://github.com/ukatc/AtLAST_sensitivity_calculator',
-		impact: 'The model ported here: the formulas, the instruments and the atmosphere tables.'
+		impact: 'The model ported here: formulas, instruments and atmosphere tables.'
 	},
 	{
 		cite: 'Paine, S. (2024).',
 		title: 'The am atmospheric model.',
 		venue: 'Zenodo, version 14.0.',
-		href: 'https://zenodo.org/records/13748403',
-		impact: 'Computed the opacity and sky temperature for the site at five water-vapour levels.'
+		href: 'https://doi.org/10.5281/zenodo.13748403',
+		impact: 'Opacity and sky temperature over the Atacama plateau at five water-vapour levels.'
 	},
 	{
 		cite: 'Di Mascolo, L. et al. (2025).',
@@ -22,7 +22,7 @@ export const REFERENCES: readonly Reference[] = [
 			'Atacama Large Aperture Submillimeter Telescope (AtLAST) science: Resolving the hot and ionized Universe through the Sunyaev-Zeldovich effect.',
 		venue: 'Open Research Europe 4, 113.',
 		href: 'https://doi.org/10.12688/openreseurope.17449.2',
-		impact: 'The widest useful continuum band in each atmospheric window, offered as presets.'
+		impact: 'The best-sensitivity continuum band of each window, offered as presets.'
 	},
 	{
 		cite: 'Ruze, J. (1966).',

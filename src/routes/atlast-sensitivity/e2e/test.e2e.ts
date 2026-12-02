@@ -178,4 +178,33 @@ test.describe('atlast sensitivity', () => {
 		await ready(page);
 		await expect(page.getByTestId('frequency')).toHaveValue('345');
 	});
+	test('each ⓘ opens its help', async ({ page }) => {
+		await open(page);
+		for (const title of [
+			'Atmospheric windows',
+			'Polarisations',
+			'Weather',
+			'Elevation',
+			'Instrument',
+			'Result',
+			'Noise sources',
+			'Across frequencies',
+			'Weather and elevation',
+			'Time and noise'
+		]) {
+			const button = page.getByRole('button', { name: `About ${title}`, exact: true });
+			await button.click();
+			const dialog = page.getByRole('dialog', { name: title, exact: true });
+			await expect(dialog).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(dialog).toHaveCount(0);
+		}
+	});
+
+	test('the Result ⓘ links to How it works', async ({ page }) => {
+		await open(page);
+		await page.getByRole('button', { name: 'About Result', exact: true }).click();
+		await page.getByRole('link', { name: 'More in How it works' }).click();
+		await expect(page.getByTestId('how')).toHaveAttribute('open', '');
+	});
 });

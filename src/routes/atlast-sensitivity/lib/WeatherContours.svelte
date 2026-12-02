@@ -206,10 +206,6 @@
 			</Tip>
 		{/if}
 	</div>
-	<p class="key">
-		Lines join setups with the same {kind === 'time' ? 'time' : 'noise'}. Weather is how often the
-		sky is this dry, with its water vapour.
-	</p>
 </div>
 
 <style>
@@ -253,11 +249,6 @@
 		stroke-width: 1;
 		stroke-dasharray: 2 3;
 		pointer-events: none;
-	}
-	.key {
-		margin: 0;
-		font-size: var(--text-sm);
-		color: var(--text-muted);
 	}
 	.muted {
 		color: var(--text-muted);

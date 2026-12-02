@@ -61,13 +61,6 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="note">
-			{#if budget.kind === 'coherent'}
-				Parts of the system temperature, each scaled up by what the atmosphere absorbs.
-			{:else}
-				Shares of the detector's noise power.
-			{/if}
-		</p>
 	</div>
 {/if}
 
