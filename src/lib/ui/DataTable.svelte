@@ -9,18 +9,23 @@
 </script>
 
 <script lang="ts" generics="Row extends Record<string, unknown>">
+	import type { Snippet } from 'svelte';
+
 	let {
 		caption,
 		hideCaption = false,
 		columns,
 		rows,
-		rowKey
+		rowKey,
+		action
 	}: {
 		caption: string;
 		hideCaption?: boolean;
 		columns: readonly Column<Row>[];
 		rows: readonly Row[];
 		rowKey: (row: Row) => string | number;
+		/** A control in each row's first cell, after its value, such as a delete button. */
+		action?: Snippet<[Row]>;
 	} = $props();
 </script>
 
@@ -37,9 +42,19 @@
 		<tbody>
 			{#each rows as row (rowKey(row))}
 				<tr>
-					{#each columns as column (column.key)}
-						<td class:right={column.align === 'right'}>
-							{column.format ? column.format(row[column.key], row) : String(row[column.key] ?? '')}
+					{#each columns as column, c (column.key)}
+						<td class:right={column.align === 'right'} class:with-action={action && c === 0}>
+							{#if action && c === 0}
+								<span class="cell-action"
+									>{column.format
+										? column.format(row[column.key], row)
+										: String(row[column.key] ?? '')}{@render action(row)}</span
+								>
+							{:else}
+								{column.format
+									? column.format(row[column.key], row)
+									: String(row[column.key] ?? '')}
+							{/if}
 						</td>
 					{/each}
 				</tr>
@@ -81,6 +96,17 @@
 		background: var(--surface-2);
 		font-weight: 600;
 		color: var(--text-muted);
+	}
+
+	.with-action {
+		white-space: nowrap;
+		padding-block: 0;
+	}
+
+	.cell-action {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--sp-1);
 	}
 
 	tbody tr:last-child td {

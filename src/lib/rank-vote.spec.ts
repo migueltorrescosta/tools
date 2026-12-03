@@ -18,19 +18,22 @@ import {
 	parseVoteLines,
 	voteMessage,
 	votesToText,
-	winnerSummary,
 	permToInt,
 	intToPerm,
 	factorial,
-	tallyResults,
-	tallyFPTP,
-	tallyIRV,
-	tallyCondorcet,
+	profileFromVotes,
 	voteCodeWidth,
 	votesStorageKey,
-	type TallyResult,
 	type Vote
 } from './rank-vote';
+import { rankingSummary } from './rank-vote/count';
+import { borda, copeland, instantRunoff, plurality, type TallyResult } from './rank-vote/methods';
+
+// The counting methods over vote codes, as the tally page counts them
+const tallyResults = (c: string[], v: Vote[], cs: string) => borda(profileFromVotes(c, v, cs));
+const tallyFPTP = (c: string[], v: Vote[], cs: string) => plurality(profileFromVotes(c, v, cs));
+const tallyIRV = (c: string[], v: Vote[], cs: string) => instantRunoff(profileFromVotes(c, v, cs));
+const tallyCondorcet = (c: string[], v: Vote[], cs: string) => copeland(profileFromVotes(c, v, cs));
 
 // Election checksum used by the tally tests
 const CS = 'Ab3_';
@@ -802,7 +805,11 @@ describe('Rank Vote - Paste box', () => {
 describe('Rank Vote - Answer sentence', () => {
 	const summary = (choices: string[], perms: number[][]) => {
 		const votes = votesFromPerms(perms);
-		return winnerSummary(tallyCondorcet(choices, votes, CS), tallyIRV(choices, votes, CS));
+		return rankingSummary(
+			choices,
+			tallyCondorcet(choices, votes, CS),
+			tallyIRV(choices, votes, CS)
+		);
 	};
 
 	it('is null without votes', () => {
@@ -821,7 +828,7 @@ describe('Rank Vote - Answer sentence', () => {
 			)
 		).toEqual({
 			headline: 'B wins',
-			detail: 'B beats every other choice head to head.'
+			detail: 'B beats every other option head to head.'
 		});
 	});
 
@@ -836,7 +843,7 @@ describe('Rank Vote - Answer sentence', () => {
 		expect(summary(['A', 'B', 'C'], perms)).toEqual({
 			headline: 'A wins',
 			detail:
-				'No choice beats every other head to head, so instant runoff decides: A wins after 2 rounds.'
+				'No option beats every other head to head, so instant runoff decides: A wins after 2 rounds.'
 		});
 	});
 
