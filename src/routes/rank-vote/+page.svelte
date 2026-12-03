@@ -3,18 +3,17 @@
 	import QRCode from 'qrcode';
 	import { copyToClipboard } from '#lib/clipboard.js';
 	import CopyIconButton from './lib/CopyIconButton.svelte';
+	import FileMenu from './lib/FileMenu.svelte';
+	import Results from './lib/Results.svelte';
 	import { HELP } from './lib/help.js';
 	import {
 		Alert,
-		Answer,
 		Button,
-		DataTable,
 		Field,
-		Fold,
-		Info,
 		PageHeader,
 		Panel,
-		type Column
+		SegmentedControl,
+		Stepper
 	} from '#lib/ui/index.js';
 	import {
 		MIN_CHOICES,
@@ -26,21 +25,19 @@
 		hasDuplicateChoices,
 		parseStoredVotes,
 		parseVoteLines,
+		profileFromVotes,
 		voteMessage,
 		votesStorageKey,
 		votesToText,
-		winnerSummary,
-		tallyResults,
-		tallyFPTP,
-		tallyIRV,
-		tallyCondorcet,
-		type Election,
-		type TallyResult,
-		type IRVResult
+		type Election
 	} from '#lib/rank-vote.js';
+	import { totalVoters } from '#lib/rank-vote/ballots.js';
+	import { countAll, KIND_SHORT, summarise } from '#lib/rank-vote/count.js';
+	import { fmt } from '#lib/rank-vote/methods.js';
+	import { FORMAT_NAMES, parseVoteFile, type ParseOptions } from '#lib/rank-vote/parse.js';
 
 	// --- State ---
-	type Mode = 'create' | 'vote' | 'tally' | 'error';
+	type Mode = 'create' | 'vote' | 'tally' | 'file' | 'error';
 	let mode = $state<Mode>('create');
 	let title = $state('');
 	let choices = $state<string[]>(['', '']);
@@ -49,11 +46,28 @@
 	let ranking = $state<number[]>([]);
 	/** The paste box: one vote per line. The votes are read from it. */
 	let votesText = $state('');
-	let editVotesOpen = $state(false);
+	/** Setup (0) or Results (1), for the ballot's tally and for a vote file. */
+	let tallyStep = $state(0);
 	let toastMessage = $state('');
 	let toastVisible = $state(false);
 	let qrDialog = $state<HTMLDialogElement>();
 	let qrDataUrl = $state('');
+	/** An uploaded vote file: its name, its text, and the user's fixes to how it is read. */
+	let fileName = $state('');
+	let fileText = $state('');
+	let fileOptions = $state<ParseOptions>({});
+	let fileStep = $state(0);
+	/** The start screen's choice; it has its own link (#create, #upload). */
+	let start = $state<'ballot' | 'upload'>('ballot');
+	const STARTS = [
+		{ value: 'ballot', label: 'Create a new ballot' },
+		{ value: 'upload', label: 'Count uploaded votes' }
+	] as const;
+	/** Picking a way in moves to its link, so Back returns to the other. */
+	function pickStart(v: 'ballot' | 'upload') {
+		start = v;
+		window.location.hash = v === 'upload' ? '#upload' : '#create';
+	}
 	// Set once onMount has run, so e2e tests do not click before hydration
 	let hydrated = $state(false);
 
@@ -133,7 +147,7 @@
 		election = { v: 1, title: trimmedTitle, choices: trimmedChoices, cs };
 		encodedBallot = encoded;
 		votesText = '';
-		editVotesOpen = true;
+		tallyStep = 0;
 		window.location.hash = '#tally=' + encoded;
 	}
 
@@ -223,85 +237,124 @@
 		election && ranking.length > 0 ? encodeVote(ranking, election.cs) : ''
 	);
 
-	// Results for each voting mechanism
-	let resultsFPTP = $derived<TallyResult>(
-		election ? tallyFPTP(election.choices, votes, election.cs) : { results: [], valid: 0 }
-	);
-	let resultsIRV = $derived<IRVResult>(
+	// Every counting method over the valid codes
+	let profile = $derived(election ? profileFromVotes(election.choices, votes, election.cs) : null);
+	let outcomes = $derived(profile ? countAll(profile) : []);
+	let answer = $derived(profile ? summarise(profile, outcomes) : null);
+
+	let tallySummary = $derived(
 		election
-			? tallyIRV(election.choices, votes, election.cs)
-			: { results: [], valid: 0, rounds: [] }
-	);
-	let resultsBorda = $derived(
-		election ? tallyResults(election.choices, votes, election.cs) : { results: [], valid: 0 }
-	);
-	let resultsCondorcet = $derived(
-		election
-			? tallyCondorcet(election.choices, votes, election.cs)
-			: { results: [], valid: 0, condorcetWinner: null, cycle: false }
-	);
-
-	// --- Results tables ---
-	type ResultRow = { index: number; rank: string; text: string; score: string };
-	const resultColumns: Column<ResultRow>[] = [
-		{ key: 'rank', label: 'Rank', align: 'right' },
-		{ key: 'text', label: 'Choice' },
-		{ key: 'score', label: 'Score', align: 'right' }
-	];
-	const toRows = (results: TallyResult['results']): ResultRow[] =>
-		results.map((r) => ({
-			index: r.index,
-			rank: String(r.rank),
-			text: r.text,
-			score: String(r.score)
-		}));
-
-	let fptpRows = $derived(toRows(resultsFPTP.results));
-	let bordaRows = $derived(toRows(resultsBorda.results));
-	let copelandRows = $derived(toRows(resultsCondorcet.results));
-	// IRV: a candidate knocked out shows the round instead of a final-round count
-	let irvRows = $derived(
-		resultsIRV.results.map((r) => ({
-			index: r.index,
-			rank: String(r.rank),
-			text: r.text,
-			score: r.eliminatedRound ? `out R${r.eliminatedRound} (${r.score})` : String(r.score)
-		}))
+			? [
+					plural(votes.length, 'vote'),
+					plural(election.choices.length, 'option'),
+					KIND_SHORT.ranking,
+					...(parsed.unrecognised.length
+						? [`${plural(parsed.unrecognised.length, 'line')} not read`]
+						: [])
+				].join(' · ')
+			: ''
 	);
 
-	type RoundRow = Record<string, string | number>;
-	let roundColumns = $derived<Column<RoundRow>[]>([
-		{ key: 'choice', label: 'Choice' },
-		...resultsIRV.rounds.map((_, r) => ({
-			key: `r${r}`,
-			label: `R${r + 1}`,
-			align: 'right' as const
-		}))
-	]);
-	let roundRows = $derived<RoundRow[]>(
-		(election?.choices ?? []).map((choice, c) => {
-			const row: RoundRow = { index: c, choice };
-			resultsIRV.rounds.forEach((round, r) => {
-				const out = resultsIRV.rounds.slice(0, r).some((prev) => prev.eliminated.includes(c));
-				row[`r${r}`] = out
-					? ''
-					: `${round.counts[c]}${round.eliminated.includes(c) ? ' (out)' : ''}`;
-			});
-			return row;
-		})
+	// --- Vote file ---
+	let parsedFile = $derived(fileText ? parseVoteFile(fileText, fileOptions) : null);
+	let fileOutcomes = $derived(parsedFile?.profile ? countAll(parsedFile.profile) : []);
+	let fileAnswer = $derived(
+		parsedFile?.profile ? summarise(parsedFile.profile, fileOutcomes) : null
 	);
 
-	let answer = $derived(winnerSummary(resultsCondorcet, resultsIRV));
+	let fileSummary = $derived.by(() => {
+		const p = parsedFile?.profile;
+		if (!p || !parsedFile) return '';
+		return [
+			`${fmt(totalVoters(p))} voter${totalVoters(p) === 1 ? '' : 's'}`,
+			plural(p.choices.length, 'option'),
+			KIND_SHORT[p.kind],
+			...(p.seats ? [plural(p.seats, 'seat')] : []),
+			...(parsedFile.skipped.length
+				? [`${plural(parsedFile.skipped.length, 'line')} skipped`]
+				: []),
+			FORMAT_NAMES[parsedFile.options.format]
+		].join(' · ');
+	});
+
+	async function openFile(e: Event & { currentTarget: HTMLInputElement }) {
+		const file = e.currentTarget.files?.[0];
+		if (!file) return;
+		fileText = await file.text();
+		fileName = file.name;
+		fileOptions = {};
+		fileStep = 0;
+		mode = 'file';
+		window.location.hash = '#file';
+	}
+
+	/** A ballot's upload: vote codes join the box; any other vote file is counted on its own. */
+	async function uploadToBallot(e: Event & { currentTarget: HTMLInputElement }) {
+		const input = e.currentTarget;
+		const file = input.files?.[0];
+		if (!file || !election) return;
+		const text = await file.text();
+		input.value = '';
+		if (parseVoteLines(text, election.choices.length, election.cs).votes.length) {
+			votesText = [votesText.trim(), text.trim()].filter(Boolean).join('\n');
+			saveVotes();
+			return;
+		}
+		fileText = text;
+		fileName = file.name;
+		fileOptions = {};
+		fileStep = 0;
+		mode = 'file';
+		window.location.hash = '#file';
+	}
+
+	// The file stays for this browser session, so a reload keeps it
+	const FILE_KEY = 'rank-vote:file';
+	$effect(() => {
+		if (!fileText) return;
+		const saved = { name: fileName, text: fileText, options: fileOptions, step: fileStep };
+		try {
+			sessionStorage.setItem(FILE_KEY, JSON.stringify(saved));
+		} catch {
+			// Too large or storage blocked: the file stays in memory only
+		}
+	});
+	function restoreFile(): boolean {
+		try {
+			const saved = JSON.parse(sessionStorage.getItem(FILE_KEY) ?? 'null');
+			if (typeof saved?.text !== 'string' || !saved.text) return false;
+			fileText = saved.text;
+			fileName = String(saved.name ?? 'Votes');
+			fileOptions = saved.options ?? {};
+			fileStep = saved.step === 1 ? 1 : 0;
+			return true;
+		} catch {
+			return false;
+		}
+	}
 
 	// --- Init ---
 	onMount(() => {
 		function handleHashChange() {
 			const hash = window.location.hash;
 
-			if (!hash || hash === '#' || hash === '#create') {
+			if (hash === '#file' && (fileText || restoreFile())) {
+				mode = 'file';
+				return;
+			}
+			if (hash === '#upload' || hash === '#file') {
 				mode = 'create';
-				title = '';
-				choices = ['', ''];
+				start = 'upload';
+				return;
+			}
+			if (!hash || hash === '#' || hash === '#create') {
+				// A fresh form when arriving from a ballot; switching tabs keeps what was typed
+				if (mode !== 'create') {
+					title = '';
+					choices = ['', ''];
+				}
+				mode = 'create';
+				start = 'ballot';
 				return;
 			}
 
@@ -334,7 +387,7 @@
 				} else {
 					mode = 'tally';
 					votesText = loadVotesText(decodedElection);
-					editVotesOpen = !votesText.trim();
+					tallyStep = votesText.trim() ? 1 : 0;
 				}
 			});
 		}
@@ -372,64 +425,145 @@
 </dialog>
 
 <div class="container" data-hydrated={hydrated || undefined}>
-	<PageHeader path="/rank-vote" />
+	<PageHeader path="/rank-vote">
+		{#snippet actions()}
+			{#if mode === 'tally' && election}
+				<CopyIconButton text={getVoteURL()} label="Copy vote link" onerror={copyFailed} />
+				<Button
+					class="rv-icon-btn"
+					aria-label="QR code"
+					tooltip="Show a QR code voters can scan"
+					onclick={() => openQRDialog(getVoteURL())}
+				>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+						<rect x="4" y="4" width="6" height="6" rx="1" />
+						<rect x="14" y="4" width="6" height="6" rx="1" />
+						<rect x="4" y="14" width="6" height="6" rx="1" />
+						<path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2" />
+					</svg>
+				</Button>
+			{/if}
+		{/snippet}
+	</PageHeader>
 
 	{#if mode === 'create'}
-		<div class="rv-create">
-			<Panel title="New ballot" info={HELP.ballot}>
-				<div class="stack">
-					<Field label="Title">
+		<div class="rv-create stack">
+			<SegmentedControl
+				legend="What do you want to do?"
+				options={STARTS}
+				bind:value={() => start, pickStart}
+			/>
+			{#if start === 'ballot'}
+				<Panel title="New ballot" info={HELP.ballot}>
+					<div class="stack">
+						<Field label="Title">
+							{#snippet children(props)}
+								<input
+									class="control"
+									type="text"
+									{...props}
+									bind:value={title}
+									placeholder="What are we voting on?"
+								/>
+							{/snippet}
+						</Field>
+						<fieldset class="rv-choices">
+							<legend>Options</legend>
+							{#each choices as _, i (i)}
+								<div class="rv-choice-input">
+									<Field label="Option {i + 1}" hideLabel>
+										{#snippet children(props)}
+											<input
+												class="control"
+												type="text"
+												{...props}
+												bind:value={choices[i]}
+												placeholder="Option {i + 1}"
+											/>
+										{/snippet}
+									</Field>
+									{#if choices.length > MIN_CHOICES}
+										<Button
+											variant="ghost"
+											aria-label="Remove option {i + 1}"
+											tooltip="Remove option {i + 1}"
+											onclick={() => removeChoice(i)}>×</Button
+										>
+									{/if}
+								</div>
+							{/each}
+							{#if duplicateChoices}
+								<Alert tone="danger">Options must all be different.</Alert>
+							{/if}
+							{#if choices.length < MAX_CHOICES}
+								<div>
+									<Button size="sm" onclick={addChoice}>+ Add option</Button>
+								</div>
+							{/if}
+						</fieldset>
+						<div>
+							<Button variant="primary" disabled={!isBallotValid()} onclick={createBallot}>
+								Create ballot
+							</Button>
+						</div>
+					</div>
+				</Panel>
+			{:else}
+				<Panel title="Upload votes" info={HELP.file}>
+					<Field label="Vote file" hint="A spreadsheet export, or a BLT, PrefLib or ABIF file">
 						{#snippet children(props)}
 							<input
 								class="control"
-								type="text"
+								type="file"
+								accept=".csv,.tsv,.txt,.blt,.soc,.soi,.toc,.toi,.cat,.abif,.cvotes,text/*"
 								{...props}
-								bind:value={title}
-								placeholder="What are we voting on?"
+								onchange={openFile}
 							/>
 						{/snippet}
 					</Field>
-					<fieldset class="rv-choices">
-						<legend>Choices</legend>
-						{#each choices as _, i (i)}
-							<div class="rv-choice-input">
-								<Field label="Choice {i + 1}" hideLabel>
-									{#snippet children(props)}
-										<input
-											class="control"
-											type="text"
-											{...props}
-											bind:value={choices[i]}
-											placeholder="Choice {i + 1}"
-										/>
-									{/snippet}
-								</Field>
-								{#if choices.length > MIN_CHOICES}
-									<Button
-										variant="ghost"
-										aria-label="Remove choice {i + 1}"
-										tooltip="Remove choice {i + 1}"
-										onclick={() => removeChoice(i)}>×</Button
-									>
-								{/if}
-							</div>
-						{/each}
-						{#if duplicateChoices}
-							<Alert tone="danger">Choices must all be different.</Alert>
-						{/if}
-						{#if choices.length < MAX_CHOICES}
-							<div>
-								<Button size="sm" onclick={addChoice}>+ Add choice</Button>
-							</div>
-						{/if}
-					</fieldset>
-					<div>
-						<Button variant="primary" disabled={!isBallotValid()} onclick={createBallot}>
-							Create ballot
-						</Button>
+				</Panel>
+			{/if}
+		</div>
+	{/if}
+
+	{#if mode === 'file' && parsedFile}
+		<div class="stack">
+			<div class="rv-title-row">
+				<Button href="#upload" variant="ghost" size="sm" tooltip="Pick another file"
+					>← Upload</Button
+				>
+				<h2 class="rv-ballot-title">{fileName}</h2>
+			</div>
+			<Stepper
+				label="Steps"
+				current={parsedFile.profile ? fileStep : 0}
+				steps={[{ label: 'Setup' }, { label: 'Results', disabled: !parsedFile.profile }]}
+				onselect={(i) => (fileStep = i)}
+			/>
+			{#if fileStep === 0 || !parsedFile.profile}
+				<Panel title="Check the file" level={3} info={HELP.check}>
+					<div class="stack">
+						{#key fileText}
+							<FileMenu parsed={parsedFile} onchange={(o) => (fileOptions = o)} />
+						{/key}
+						<div>
+							<Button
+								variant="primary"
+								disabled={!parsedFile.profile}
+								tooltip="Count the votes every way"
+								onclick={() => (fileStep = 1)}>See results</Button
+							>
+						</div>
 					</div>
-				</div>
-			</Panel>
+				</Panel>
+			{:else}
+				<Results
+					profile={parsedFile.profile}
+					outcomes={fileOutcomes}
+					answer={fileAnswer}
+					summary={fileSummary}
+				/>
+			{/if}
 		</div>
 	{/if}
 
@@ -439,7 +573,7 @@
 				<Button href={'#tally=' + encodedBallot} variant="ghost" size="sm">← Tally</Button>
 				<h2>{election.title}</h2>
 			</div>
-			<p class="hint">Rank the choices with the arrows, your favourite first</p>
+			<p class="hint">Rank the options with the arrows, your favourite first</p>
 
 			<ol class="rv-ranking" aria-label="Your ranking">
 				{#each ranking as choiceIdx, r (choiceIdx)}
@@ -493,151 +627,88 @@
 	{#if mode === 'tally' && election}
 		<div class="stack">
 			<h2 class="rv-ballot-title">{election.title}</h2>
-
-			<Panel>
-				<div class="stack">
-					<Answer headline={answer?.headline ?? 'No votes yet'} level={3}>
-						<span role="status" data-testid="answer"
-							>{answer?.detail ??
-								'Send voters the link, then paste the codes they send back.'}</span
-						>{#if answer}
-							<Info topic={HELP.methods} />{/if}
-					</Answer>
-					{#if answer}
-						<Fold label="Compare counting methods">
-							<div class="rv-methods">
-								<div class="stack">
-									<DataTable
-										caption="First Past The Post"
-										columns={resultColumns}
-										rows={fptpRows}
-										rowKey={(r) => r.index}
-									/>
-								</div>
-								<div class="stack">
-									<DataTable
-										caption="Instant Runoff"
-										columns={resultColumns}
-										rows={irvRows}
-										rowKey={(r) => r.index}
-									/>
-									{#if resultsIRV.rounds.length > 1}
-										<details class="rv-rounds">
-											<summary>Rounds</summary>
-											<DataTable
-												caption="Instant Runoff votes per round"
-												hideCaption
-												columns={roundColumns}
-												rows={roundRows}
-												rowKey={(r) => r.index}
-											/>
-										</details>
-									{/if}
-									{#if resultsIRV.tie}
-										<p class="rv-note">
-											Tie: {resultsIRV.tie.map((i) => election?.choices[i]).join(', ')}. An
-											elimination tie could not be broken and the winner depends on how it is
-											resolved.
-										</p>
-									{/if}
-								</div>
-								<div class="stack">
-									<DataTable
-										caption="Borda Count"
-										columns={resultColumns}
-										rows={bordaRows}
-										rowKey={(r) => r.index}
-									/>
-								</div>
-								<div class="stack">
-									<DataTable
-										caption="Copeland (pairwise)"
-										columns={resultColumns}
-										rows={copelandRows}
-										rowKey={(r) => r.index}
-									/>
-									<p class="rv-note">
-										{#if resultsCondorcet.condorcetWinner !== null}
-											Condorcet winner: {election?.choices[resultsCondorcet.condorcetWinner]}
-										{:else if resultsCondorcet.cycle}
-											No Condorcet winner (cycle)
-										{:else}
-											No Condorcet winner (pairwise tie)
-										{/if}
-									</p>
-								</div>
-							</div>
-						</Fold>
-					{/if}
-				</div>
-			</Panel>
-
-			<div class="split-view rv-tally-top">
-				<Panel title="Share" level={3} info={HELP.link}>
-					<div class="cluster">
-						<CopyIconButton text={getVoteURL()} label="Copy vote link" onerror={copyFailed} />
-						<Button onclick={() => openQRDialog(getVoteURL())}>QR code</Button>
-					</div>
-				</Panel>
-
+			<Stepper
+				label="Steps"
+				current={votes.length ? tallyStep : 0}
+				steps={[{ label: 'Setup' }, { label: 'Results', disabled: !votes.length }]}
+				onselect={(i) => (tallyStep = i)}
+			/>
+			{#if tallyStep === 0 || !votes.length || !profile}
 				<Panel title="Votes" level={3}>
 					<div class="stack">
 						<p class="hint">
 							<span data-testid="vote-count">{plural(votes.length, 'vote')}</span
 							>{#if votes.length}<span data-testid="voter-names">{` · ${voterNames}`}</span>{/if}
 						</p>
-						<Fold label="Add or edit votes" bind:open={editVotesOpen}>
-							<div class="stack">
-								<Field
-									label="Votes, one per line"
-									hint="Paste what voters send you"
-									info={HELP.votes}
-								>
-									{#snippet children(props)}
-										<textarea
-											class="control rv-mono rv-paste"
-											rows={Math.max(5, votesText.split('\n').length + 1)}
-											{...props}
-											bind:value={votesText}
-											oninput={saveVotes}
-											placeholder="Ana 0Z"
-											autocapitalize="off"
-											spellcheck="false"
-										></textarea>
-									{/snippet}
-								</Field>
-								{#if votesText.trim()}
-									{#if parsed.unrecognised.length}
-										<Alert tone="warning">
-											<p class="rv-status-line" data-testid="paste-status">
-												{plural(votes.length, 'vote')} read · {plural(
-													parsed.unrecognised.length,
-													'line'
-												)} not recognised ({parsed.unrecognised.length === 1 ? 'line' : 'lines'}
-												{parsed.unrecognised.map((u) => u.line).join(', ')})
-											</p>
-											<ul class="rv-bad-lines">
-												{#each parsed.unrecognised as u (u.line)}
-													<li><span class="hint">Line {u.line}:</span> {u.text}</li>
-												{/each}
-											</ul>
-										</Alert>
-									{:else}
-										<p class="hint" data-testid="paste-status">
-											{plural(votes.length, 'vote')} read
-										</p>
-									{/if}
-									{#if parsed.replaced.length}
-										<p class="hint">
-											A later line replaces the earlier vote from {parsed.replaced.join(', ')}.
-										</p>
-									{/if}
-								{/if}
-							</div>
-						</Fold>
+						<Field
+							label="Votes, one per line"
+							hint="Paste the codes voters send you. Share the vote link from the top bar."
+							info={HELP.votes}
+						>
+							{#snippet children(props)}
+								<textarea
+									class="control rv-mono rv-paste"
+									rows={Math.max(5, votesText.split('\n').length + 1)}
+									{...props}
+									bind:value={votesText}
+									oninput={saveVotes}
+									placeholder="Ana 0Z"
+									autocapitalize="off"
+									spellcheck="false"
+								></textarea>
+							{/snippet}
+						</Field>
+						{#if votesText.trim()}
+							{#if parsed.unrecognised.length}
+								<Alert tone="warning">
+									<p class="rv-status-line" data-testid="paste-status">
+										{plural(votes.length, 'vote')} read · {plural(
+											parsed.unrecognised.length,
+											'line'
+										)} not recognised ({parsed.unrecognised.length === 1 ? 'line' : 'lines'}
+										{parsed.unrecognised.map((u) => u.line).join(', ')})
+									</p>
+									<ul class="rv-bad-lines">
+										{#each parsed.unrecognised as u (u.line)}
+											<li><span class="hint">Line {u.line}:</span> {u.text}</li>
+										{/each}
+									</ul>
+								</Alert>
+							{:else}
+								<p class="hint" data-testid="paste-status">
+									{plural(votes.length, 'vote')} read
+								</p>
+							{/if}
+							{#if parsed.replaced.length}
+								<p class="hint">
+									A later line replaces the earlier vote from {parsed.replaced.join(', ')}.
+								</p>
+							{/if}
+						{/if}
+						<Field label="Or upload a file of votes" hint="Codes, or a spreadsheet of rankings">
+							{#snippet children(props)}
+								<input
+									class="control"
+									type="file"
+									accept=".csv,.tsv,.txt,.blt,.soc,.soi,.toc,.toi,.cat,.abif,.cvotes,text/*"
+									{...props}
+									onchange={uploadToBallot}
+								/>
+							{/snippet}
+						</Field>
+						<div>
+							<Button
+								variant="primary"
+								disabled={!votes.length}
+								tooltip="Count the votes every way"
+								onclick={() => (tallyStep = 1)}>See results</Button
+							>
+						</div>
 					</div>
 				</Panel>
-			</div>
+			{:else}
+				<Results {profile} {outcomes} {answer} summary={tallySummary} />
+			{/if}
 		</div>
 	{/if}
 
@@ -661,8 +732,10 @@
 			ballot.
 		</p>
 		<p>
-			The page counts the votes four ways. The answer is the choice that beats every other head to
-			head, else the instant-runoff winner. Each count is in the
+			The page counts the votes many ways. For ranked votes, the answer is the choice that beats
+			every other head to head, else the instant-runoff winner. You can also upload a file of votes
+			from a form, a spreadsheet or another voting tool, check how it was read, and count it the
+			same ways. Each method is in the
 			<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/rank-vote.md">docs</a>.
 		</p>
 		<p>
@@ -692,7 +765,7 @@
 
 	/* Create */
 	.rv-create {
-		max-width: 36rem;
+		max-width: 40rem;
 	}
 
 	.rv-choices {
@@ -786,10 +859,6 @@
 		font-size: var(--text-lg);
 	}
 
-	.rv-tally-top {
-		align-items: start;
-	}
-
 	.rv-send {
 		display: flex;
 		flex-direction: column;
@@ -829,23 +898,6 @@
 
 	.rv-bad-lines .hint {
 		font-size: inherit;
-	}
-
-	.rv-methods {
-		display: grid;
-		gap: var(--sp-3);
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-		align-items: start;
-	}
-
-	.rv-rounds {
-		font-size: var(--text-sm);
-	}
-
-	.rv-rounds summary {
-		cursor: pointer;
-		color: var(--text-muted);
-		margin-bottom: var(--sp-1);
 	}
 
 	/* Error */
