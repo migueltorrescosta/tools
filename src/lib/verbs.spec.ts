@@ -623,16 +623,56 @@ describe('extractAfterPerson', () => {
 // ─── Registry-wide data integrity ────────────────────────────────────────────
 
 /** Slots documented as having no form: every imperative's 1st person singular,
- * and Italian potere/dovere imperativo (defective). */
+ * Italian potere/dovere imperativo (defective), and the Greek gaps below. */
 function isDocumentedBlank(
 	module: LanguageModule,
 	verb: string,
 	tense: string,
 	personIndex: number
 ) {
+	if (module.id === 'greek') return isGreekBlank(verb, tense, personIndex);
 	if (!tense.startsWith('imperativo')) return false;
 	if (personIndex === 0) return true;
 	return module.id === 'italian' && (verb === 'potere' || verb === 'dovere');
+}
+
+/** Greek verbs with no perfective aspect: no aorist and nothing built on it. */
+const GREEK_NO_PERFECTIVE = ['είμαι', 'έχω', 'ξέρω'];
+const GREEK_PERFECTIVE_TENSES = [
+	'αόριστος',
+	'στιγμιαίος μέλλοντας',
+	'παρακείμενος',
+	'υπερσυντέλικος',
+	'συντελεσμένος μέλλοντας',
+	'υποτακτική αορίστου'
+];
+/** Imperatives not in use (Greek says "να είσαι", "να ξέρεις" instead). */
+const GREEK_NO_IMPERATIVE: Record<string, string[]> = {
+	'εξακολουθητική προστακτική': [
+		'είμαι',
+		'ξέρω',
+		'θέλω',
+		'μπορώ',
+		'ζω',
+		'τηλεφωνώ',
+		'έρχομαι',
+		'κάθομαι',
+		'θυμάμαι',
+		'γίνομαι'
+	],
+	'στιγμιαία προστακτική': ['είμαι', 'έχω', 'ξέρω', 'θέλω', 'μπορώ', 'πάω']
+};
+/** Deponents have no -οντας participle. */
+const GREEK_DEPONENTS = ['έρχομαι', 'κάθομαι', 'θυμάμαι', 'γίνομαι'];
+
+function isGreekBlank(verb: string, tense: string, personIndex: number) {
+	if (tense in GREEK_NO_IMPERATIVE) {
+		// Imperatives exist only for εσύ (1) and εσείς (4)
+		return ![1, 4].includes(personIndex) || GREEK_NO_IMPERATIVE[tense].includes(verb);
+	}
+	if (GREEK_PERFECTIVE_TENSES.includes(tense)) return GREEK_NO_PERFECTIVE.includes(verb);
+	if (tense === 'μετοχή') return GREEK_DEPONENTS.includes(verb);
+	return false;
 }
 
 describe.each(LANGUAGE_REGISTRY.map((m) => [m.id, m] as const))(

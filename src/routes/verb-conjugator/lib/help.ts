@@ -74,9 +74,30 @@ export const PORTUGUESE = {
 	}
 } satisfies VerbHelp;
 
+export const GREEK = {
+	about: 'Πληροφορίες:',
+	answer: {
+		title: 'Πώς απαντάς',
+		text: [
+			'Γράψε την αντωνυμία και μετά τον τύπο, για παράδειγμα «εγώ είμαι».',
+			'Για το αυτός/αυτή/αυτό αρκεί ένα από τα τρία.',
+			'Ο τόνος του τύπου μετράει, τα κεφαλαία όχι.'
+		]
+	},
+	stats: {
+		title: 'Κάλυψη και ακρίβεια',
+		text: [
+			'Κάλυψη: οι τύποι που διάλεξες και έχεις βρει σωστά τουλάχιστον μία φορά.',
+			'Ακρίβεια: το ποσοστό των σωστών απαντήσεων.',
+			'Ένας τύπος βγαίνει από το παιχνίδι όταν τον ξέρεις, και ό,τι κάνεις λάθος επανέρχεται πιο συχνά.'
+		]
+	}
+} satisfies VerbHelp;
+
 /** The ⓘ texts by language id (`LanguageModule.id`). */
 export const HELP: Record<string, VerbHelp> = {
 	italian: ITALIAN,
 	spanish: SPANISH,
-	portuguese: PORTUGUESE
+	portuguese: PORTUGUESE,
+	greek: GREEK
 };

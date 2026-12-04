@@ -1,6 +1,6 @@
 # Verb Conjugator
 
-Practise Italian, Spanish and Portuguese verbs: the card shows one verb in one tense with one person blank, and you type that line. The whole page, its ⓘs included, follows the practised language (tools#54); the ⓘ texts are in `src/routes/verb-conjugator/lib/help.ts`.
+Practise Italian, Spanish, Portuguese and Greek verbs: the card shows one verb in one tense with one person blank, and you type that line. The whole page, its ⓘs included, follows the practised language (tools#54); the ⓘ texts are in `src/routes/verb-conjugator/lib/help.ts`.
 
 ## The rules (`src/lib/verbs.ts`)
 
@@ -10,3 +10,4 @@ Practise Italian, Spanish and Portuguese verbs: the card shows one verb in one t
 - **Coverage:** chosen slots answered correctly at least once, over all chosen slots.
 - **Accuracy:** correct answers over all answers in the history, which keeps the latest 200.
 - Each language keeps its own choices and session in localStorage; starting over clears only that language's session.
+- **Greek** (`src/lib/data/greek-conjugations.ts`): Standard Modern Greek in monotonic Greek script; verbs are named by their 1st person present (γράφω). Forms built with θα, να or έχω are typed whole ("εγώ θα γράψω"). Imperatives ask only εσύ and εσείς; verbs with no perfective aspect (είμαι, έχω, ξέρω) have no aorist-based tenses, and deponents (έρχομαι, …) have no -οντας participle. Common spoken variants (γράφουνε, γράψανε, αγαπάνε, ήμουνα) are accepted. Forms follow en.wiktionary.org's tables.

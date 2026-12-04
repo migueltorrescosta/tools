@@ -64,7 +64,7 @@ export const routes: ToolRoute[] = [
 	{
 		path: '/verb-conjugator',
 		name: 'Verb Conjugator',
-		description: 'Practise Italian, Spanish and Portuguese verbs.',
+		description: 'Practise Italian, Spanish, Portuguese and Greek verbs.',
 		group: 'Everyday'
 	},
 	{
