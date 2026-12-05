@@ -26,7 +26,7 @@ const stats = (page: Page) => page.getByTestId('stats');
 const historyRows = (page: Page) => page.getByTestId('history').getByRole('row');
 const settings = (page: Page) => page.getByTestId('practice-settings').locator('summary');
 const answerBox = (page: Page) =>
-	page.getByRole('textbox', { name: /^(Risposta|Respuesta|Resposta): .+$/ });
+	page.getByRole('textbox', { name: /^(Risposta|Respuesta|Resposta|Απάντηση): .+$/ });
 
 async function blankIndex(page: Page) {
 	const rows = page.getByTestId('card-row');
@@ -216,4 +216,48 @@ test('Verb conjugator - each ⓘ opens its help in the practised language', asyn
 	await page.getByRole('radio', { name: 'Português' }).check();
 	await page.getByRole('button', { name: 'Informação: Como responder' }).click();
 	await expect(page.getByRole('dialog', { name: 'Como responder' })).toContainText('eu sou');
+});
+
+test('Verb conjugator - Greek card takes a Greek answer, tonos included', async ({ page }) => {
+	await page.goto('/verb-conjugator');
+	await load(page);
+	await page.evaluate(() => {
+		localStorage.clear();
+		localStorage.setItem('greek-verbs-selected', JSON.stringify(['γράφω']));
+		localStorage.setItem('greek-verbs-tenses', JSON.stringify(['στιγμιαίος μέλλοντας']));
+	});
+	await page.reload();
+	await load(page);
+	await page.getByRole('radio', { name: 'Ελληνικά' }).check();
+	await expect(page.locator('.vc-grid')).toHaveAttribute('lang', 'el');
+	await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(
+		'γράφω · στιγμιαίος μέλλοντας'
+	);
+
+	const persons = ['εγώ', 'εσύ', 'αυτός', 'εμείς', 'εσείς', 'αυτοί'];
+	const forms = ['γράψω', 'γράψεις', 'γράψει', 'γράψουμε', 'γράψετε', 'γράψουν'];
+	const i = await blankIndex(page);
+	// Without the tonos the form is wrong
+	await answerBox(page).fill(`${persons[i]} θα ${forms[i].replace('ά', 'α')}`);
+	await answerBox(page).press('Enter');
+	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'wrong');
+
+	const j = await blankIndex(page);
+	await answerBox(page).fill(`${persons[j]} θα ${forms[j]}`);
+	await answerBox(page).press('Enter');
+	await expect(historyRows(page)).toHaveCount(2);
+	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'correct');
+});
+
+test('Verb conjugator - phones show the languages as flags on one row', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedSingleCardSet(page);
+	const names = ['Italiano', 'Español', 'Português', 'Ελληνικά'];
+	const tops: number[] = [];
+	for (const name of names) {
+		const radio = page.getByRole('radio', { name });
+		await expect(radio).toHaveCount(1);
+		tops.push((await radio.locator('..').boundingBox())!.y);
+	}
+	expect(new Set(tops).size).toBe(1);
 });

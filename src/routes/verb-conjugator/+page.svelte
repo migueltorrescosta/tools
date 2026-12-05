@@ -300,6 +300,7 @@
 			<SegmentedControl
 				legend={lang.ui.language}
 				hideLegend
+				iconsOnlyNarrow
 				options={LANGUAGE_OPTIONS}
 				bind:value={() => selectedLanguageId, switchLanguage}
 			/>

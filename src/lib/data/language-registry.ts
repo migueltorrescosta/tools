@@ -94,10 +94,16 @@ export interface LanguageModule {
 import { italianModule } from './italian-conjugations';
 import { spanishModule } from './spanish-conjugations';
 import { portugueseModule } from './portuguese-conjugations';
+import { greekModule } from './greek-conjugations';
 
-export { italianModule, spanishModule, portugueseModule };
+export { italianModule, spanishModule, portugueseModule, greekModule };
 
-export const LANGUAGE_REGISTRY: LanguageModule[] = [italianModule, spanishModule, portugueseModule];
+export const LANGUAGE_REGISTRY: LanguageModule[] = [
+	italianModule,
+	spanishModule,
+	portugueseModule,
+	greekModule
+];
 
 export function getLanguage(id: string): LanguageModule | undefined {
 	return LANGUAGE_REGISTRY.find((l) => l.id === id);

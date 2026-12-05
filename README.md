@@ -14,7 +14,7 @@ A collection of small browser tools built with SvelteKit 2, Svelte 5 and TypeScr
 | `/timelines`           | Timelines           | European elections and EU milestones on a timeline.                               |
 | `/volt`                | Volt                | Current and former elected representatives of Volt Europa.                        |
 | `/rank-vote`           | Rank Vote           | Ranked-choice ballots for small groups, shared by link.                           |
-| `/verb-conjugator`     | Verb Conjugator     | Italian, Spanish and Portuguese conjugation drills with spaced recall.            |
+| `/verb-conjugator`     | Verb Conjugator     | Italian, Spanish, Portuguese and Greek conjugation drills with spaced recall.     |
 | `/decision-tree`       | Decision Tree       | Walk a question tree one answer at a time, with shareable paths.                  |
 | `/company-trends`      | Company Trends      | Animated log-log revenue vs operating margin for 43 companies since 2000, in EUR. |
 | `/symbolic-regression` | Symbolic Regression | Fit interpretable equations to a CSV, with a Pareto front of accuracy vs size.    |
