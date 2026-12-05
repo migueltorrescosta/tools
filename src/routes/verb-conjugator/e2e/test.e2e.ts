@@ -248,3 +248,16 @@ test('Verb conjugator - Greek card takes a Greek answer, tonos included', async 
 	await expect(historyRows(page)).toHaveCount(2);
 	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'correct');
 });
+
+test('Verb conjugator - phones show the languages as flags on one row', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await seedSingleCardSet(page);
+	const names = ['Italiano', 'Español', 'Português', 'Ελληνικά'];
+	const tops: number[] = [];
+	for (const name of names) {
+		const radio = page.getByRole('radio', { name });
+		await expect(radio).toHaveCount(1);
+		tops.push((await radio.locator('..').boundingBox())!.y);
+	}
+	expect(new Set(tops).size).toBe(1);
+});

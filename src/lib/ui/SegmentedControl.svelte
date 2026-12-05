@@ -15,6 +15,7 @@
 		options,
 		value = $bindable(),
 		hideLegend = false,
+		iconsOnlyNarrow = false,
 		info,
 		name = `seg-${uid}`
 	}: {
@@ -29,13 +30,15 @@
 		}[];
 		value: T;
 		hideLegend?: boolean;
+		/** On phones show only each option's icon; the label stays as the radio's accessible name. */
+		iconsOnlyNarrow?: boolean;
 		/** An ⓘ after the legend (outside it, so the group's name stays the legend). */
 		info?: InfoTopic;
 		name?: string;
 	} = $props();
 </script>
 
-<fieldset class="ui-segmented">
+<fieldset class="ui-segmented" class:icons-narrow={iconsOnlyNarrow}>
 	<legend class:sr-only={hideLegend} class:with-info={info && !hideLegend}>{legend}</legend>
 	{#if info && !hideLegend}<Info topic={info} />{/if}
 	<div class="ui-options">
@@ -53,7 +56,9 @@
 					bind:group={value}
 				/>
 				{#if option.icon}<span class="ui-seg-icon" aria-hidden="true">{option.icon}</span>{/if}
-				{option.label}
+				<!-- Only wrapped when it can be hidden: elsewhere the label stays a bare text node -->
+				{#if iconsOnlyNarrow}<span class="ui-seg-text">{option.label}</span
+					>{:else}{option.label}{/if}
 			</label>
 		{/each}
 	</div>
@@ -111,6 +116,21 @@
 	@media (max-width: 40rem) {
 		label {
 			padding: 0 var(--sp-2);
+		}
+
+		/* Visually hidden, still read out: the label names the radio */
+		.icons-narrow .ui-seg-text {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		.icons-narrow .ui-seg-icon {
+			margin-right: 0;
+			font-size: var(--text-lg);
 		}
 	}
 
