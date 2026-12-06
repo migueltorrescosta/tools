@@ -1,5 +1,6 @@
 import { aiIndustry } from './contexts/ai-industry';
 import { euInternational } from './contexts/eu-international';
+import { health } from './contexts/health';
 import { internetStandards } from './contexts/internet-standards';
 import { money } from './contexts/money';
 import { portugal } from './contexts/portugal';
@@ -14,7 +15,8 @@ export const CONTEXTS: Context[] = [
 	portugal,
 	aiIndustry,
 	money,
-	internetStandards
+	internetStandards,
+	health
 ];
 
 /** Whether the part holds every one of these institutions. */
