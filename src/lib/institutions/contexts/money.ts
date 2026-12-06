@@ -1796,7 +1796,7 @@ export const money: Context = {
 			to: 'cgd',
 			kind: 'oversees',
 			label: 'plans the resolution of',
-			sources: [SRM_REG]
+			sources: [SRM_REG, 'https://www.srb.europa.eu/en/content/banks-under-srbs-remit']
 		},
 		{
 			from: 'ssm',
