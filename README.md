@@ -4,26 +4,7 @@ A collection of small browser tools built with SvelteKit 2, Svelte 5 and TypeScr
 
 ## Tools
 
-| Route                  | Tool                | What it does                                                                      |
-| ---------------------- | ------------------- | --------------------------------------------------------------------------------- |
-| `/jwt`                 | JWT Parser          | Decode, encode and verify JSON Web Tokens.                                        |
-| `/format`              | Format Checker      | Validate JSON, YAML, XML, Markdown and plain text with located errors.            |
-| `/cipher`              | Encrypter/Decrypter | AES-GCM, AES-CBC, RSA-OAEP, Base64, Hex and ROT13.                                |
-| `/wordle`              | Wordle Solver       | Suggest the next guess from the colour feedback.                                  |
-| `/split`               | Asset Splitting     | Fair division of assets among several people.                                     |
-| `/timelines`           | Timelines           | European elections and EU milestones on a timeline.                               |
-| `/volt`                | Volt                | Current and former elected representatives of Volt Europa.                        |
-| `/rank-vote`           | Rank Vote           | Ranked-choice ballots for small groups, shared by link.                           |
-| `/verb-conjugator`     | Verb Conjugator     | Italian, Spanish, Portuguese and Greek conjugation drills with spaced recall.     |
-| `/decision-tree`       | Decision Tree       | Walk a question tree one answer at a time, with shareable paths.                  |
-| `/company-trends`      | Company Trends      | Animated log-log revenue vs operating margin for 43 companies since 2000, in EUR. |
-| `/symbolic-regression` | Symbolic Regression | Fit interpretable equations to a CSV, with a Pareto front of accuracy vs size.    |
-| `/ancilla-mzi`         | Ancilla vs MZI      | Noisy ancilla-assisted interferometry against a fairly counted MZI.               |
-| `/information-pricing` | Information Pricing | Expected opportunity loss and the value of information for a simulated decision.  |
-| `/chaos-game`          | Chaos Game          | The chaos game with rules, weights, affine maps and challenges to copy.           |
-| `/atlast-sensitivity`  | AtLAST Sensitivity  | On-source time or sensitivity for the AtLAST telescope, across the band.          |
-
-The index page is generated from `src/lib/routes.ts`. Add new tools there.
+Every tool is listed, with a one-line description, on the index page at https://tools.mptc.uk, generated from `routes` in `src/lib/routes.ts` (add new tools there; `src/lib/routes.spec.ts` fails when a route directory is missing from it). Some tools have notes in `docs/<tool>.md`.
 
 ## Setup
 
@@ -48,7 +29,7 @@ pnpm test:e2e          # Playwright, one suite per route under src/routes/<route
 
 `pnpm test:unit:watch` reruns the unit specs on change. `pnpm test` runs the unit and e2e suites together. Set `CI=1` for e2e runs so Playwright starts its own dev server instead of reusing whatever already listens on port 5173.
 
-CI: `.github/workflows/ci.yml` runs check, lint, unit and e2e on every pull request and on pushes to `main`.
+CI: `.github/workflows/ci.yml` runs check, lint, unit, build and e2e on every pull request. Cloudflare Workers Builds deploys `main`.
 
 ## Layout
 

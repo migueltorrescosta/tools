@@ -15,12 +15,12 @@ pnpm test:e2e
 
 - `check` runs svelte-check (TypeScript type checking, strict mode).
 - `lint` runs Prettier and ESLint.
-- CI (`.github/workflows/ci.yml`) runs these four on every pull request, drafts included, and on every push, plus `pnpm run build` for the Worker bundle (about 12 minutes). Push to a PR branch only once the gates pass locally on that commit; marking a draft ready starts nothing. Its final `ci` job is the single check the ruleset requires. CI does not deploy.
-- `test:e2e` runs Playwright against `pnpm dev` on port 5173. Every route has a suite in `src/routes/<route>/e2e/`; the index has one in `src/routes/e2e/`. Set `CI=1` so Playwright starts its own server instead of reusing whatever already listens on 5173.
+- CI (`.github/workflows/ci.yml`) runs check, lint, unit, `pnpm run build` and e2e on every `pull_request` event (drafts included: open, push, reopen), about 12 minutes; marking a draft ready starts nothing, and pushes to main run nothing. Push to a PR branch only once the gates pass locally on that commit. Its final `ci` job is the single check the ruleset requires. CI does not deploy: Cloudflare Workers Builds deploys `main`.
+- `test:e2e` runs Playwright against `pnpm dev` on port 5173. Every route has a suite in `src/routes/<route>/e2e/`; the index has one in `src/routes/e2e/`. Set `CI=1` so Playwright starts its own server instead of reusing whatever already listens on 5173, and `PW_PORT` to run on another port when 5173 is taken.
 
 ## Structure
 
-- `src/routes/` — SvelteKit pages (format, verb-conjugator, split, implicit-association, wordle, decision-tree, timelines, rank-vote, jwt, volt, cipher, company-trends, symbolic-regression, ancilla-mzi, scientific-derivations, institutions, information-pricing, deconvolution, chaos-game, atlast-sensitivity)
+- `src/routes/<tool>/` — one SvelteKit page per tool, registered in `routes` in `src/lib/routes.ts` (index page; enforced by `src/lib/routes.spec.ts`).
 - `src/lib/` — tool logic lives in `src/lib/<tool>/` or `src/lib/<tool>.ts`; a route may keep route-only helpers in `src/routes/<tool>/lib/`; specs sit next to the module they test. Bundled data is in `src/lib/data/`.
 - `static/` — static assets
 - Math: TeX rendered with KaTeX through `renderTex` (`src/lib/tex.ts`) inside `Tex` (`src/lib/ui`). Ancilla vs MZI renders its TeX (`src/routes/ancilla-mzi/lib/equations.ts`) while the page prerenders (`+page.server.ts` load), so it ships KaTeX CSS and fonts but no KaTeX JS; Symbolic Regression, Scientific Derivations and Information Pricing render at runtime.
