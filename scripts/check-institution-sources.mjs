@@ -58,8 +58,8 @@ function collect(file) {
 const files = readdirSync(CONTEXTS)
 	.filter((f) => f.endsWith('.ts'))
 	.filter((f) => only.length === 0 || only.includes(f.replace(/\.ts$/, '')));
-const uses = files.flatMap(collect);
-const urls = [...new Set(uses.map((u) => u.url))];
+const uses = Map.groupBy(files.flatMap(collect), (u) => u.url);
+const urls = [...uses.keys()];
 
 let cache = {};
 try {
@@ -82,8 +82,9 @@ function classify(code) {
 
 async function check(url) {
 	let last;
+	let wait;
 	for (let attempt = 0; attempt <= RETRIES; attempt++) {
-		if (attempt > 0) await sleep(last.wait ?? 2000 * 2 ** attempt);
+		if (attempt > 0) await sleep(wait ?? 2000 * 2 ** attempt);
 		try {
 			const res = await fetch(url, {
 				headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/pdf,*/*' },
@@ -93,11 +94,8 @@ async function check(url) {
 			await res.body?.cancel();
 			const status = classify(res.status);
 			const retryAfter = Number(res.headers.get('retry-after'));
-			last = {
-				status,
-				code: res.status,
-				wait: retryAfter > 0 ? Math.min(retryAfter, 60) * 1000 : undefined
-			};
+			wait = retryAfter > 0 ? Math.min(retryAfter, 60) * 1000 : undefined;
+			last = { status, code: res.status };
 			const { pathname } = new URL(url);
 			const landed = new URL(res.url);
 			if (status === 'ok' && pathname.length > 1 && landed.pathname === '/') {
@@ -106,11 +104,11 @@ async function check(url) {
 			if (res.status !== 429 && res.status < 500) break;
 		} catch (err) {
 			const cause = err.cause?.code ?? err.name;
+			wait = undefined;
 			last = { status: cause === 'ENOTFOUND' ? 'dead' : 'error', code: cause };
 			if (cause === 'ENOTFOUND') break;
 		}
 	}
-	delete last.wait;
 	return { ...last, checked: new Date().toISOString() };
 }
 
@@ -160,8 +158,7 @@ console.log(
 for (const url of urls) {
 	const r = cache[url];
 	if (r.status === 'ok' && !r.movedTo && !r.browser) continue;
-	const where = uses.filter((u) => u.url === url).map((u) => u.where);
 	const browser = r.browser ? ` (browser: ${r.browser.code} ${r.browser.title ?? ''})` : '';
 	console.log(`\n${r.status} ${r.code}${r.movedTo ? ` -> ${r.movedTo}` : ''} ${url}${browser}`);
-	for (const w of where) console.log(`  ${w}`);
+	for (const { where } of uses.get(url)) console.log(`  ${where}`);
 }
