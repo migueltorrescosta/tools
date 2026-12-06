@@ -5,7 +5,7 @@ export const portugal: Context = {
 	title: 'Portugal',
 	summary:
 		'The Portuguese state: sovereign organs, courts, borders and migration, work and social security, tax, research funding, regulators and local government.',
-	asOf: '2026-11-15',
+	asOf: '2026-12-06',
 	institutions: [
 		{
 			id: 'president-of-the-republic',
@@ -38,7 +38,7 @@ export const portugal: Context = {
 			],
 			overlaps: [],
 			sources: [
-				'https://rr.pt/noticia/politica/2026/03/09/antonio-jose-seguro-toma-posse-como-presidente-da-republica/462253/',
+				'https://portugal.gov.pt/gc25/comunicacao/noticias/primeiro-ministro-deseja-maior-sucesso-a-antonio-jose-seguro-no-inicio-do-mandato-presidencial',
 				'https://www.presidencia.pt/',
 				'https://www.parlamento.pt/Legislacao/Paginas/ConstituicaoRepublicaPortuguesa.aspx'
 			]
@@ -98,7 +98,7 @@ export const portugal: Context = {
 			overlaps: [],
 			sources: [
 				'https://www.portugal.gov.pt/pt/gc25',
-				'https://en.wikipedia.org/wiki/XXV_Constitutional_Government_of_Portugal'
+				'https://portugal.gov.pt/pt/gc25/comunicacao/noticias/xxv-governo-constitucional-tomou-posse'
 			]
 		},
 		{
@@ -193,7 +193,7 @@ export const portugal: Context = {
 			accountableTo: ['portugal-government'],
 			overlaps: [],
 			sources: [
-				'https://eco.sapo.pt/2026/02/23/novo-ministro-da-administracao-interna-ja-tomou-posse/',
+				'https://portugal.gov.pt/pt/gc25/comunicacao/noticias/ministro-da-administracao-interna-toma-posse',
 				'https://www.portugal.gov.pt/pt/gc25/area-de-governo/administracao-interna'
 			]
 		},
@@ -243,7 +243,7 @@ export const portugal: Context = {
 			overlaps: [],
 			sources: [
 				'https://www.portugal.gov.pt/pt/gc25/area-de-governo/educacao-ciencia-e-inovacao',
-				'https://cms.law/en/prt/news-information/new-legal-framework-for-the-national-science-technology-and-innovation-system-decree-law-no.-210-2026-of-3-november'
+				'https://files.diariodarepublica.pt/1s/2026/11/21300/0006500096.pdf'
 			]
 		},
 		{
@@ -292,7 +292,7 @@ export const portugal: Context = {
 			accountableTo: ['portugal-government'],
 			overlaps: [],
 			sources: [
-				'https://eco.sapo.pt/2025/07/31/governo-cria-agencia-para-a-reforma-tecnologica-e-o-cargo-de-diretor-de-sistemas-do-estado/',
+				'https://www.arte.gov.pt/wp-content/uploads/2026/04/Decreto-Lei-Atribuicoes.pdf',
 				'https://www.portugal.gov.pt/pt/gc25'
 			]
 		},
@@ -323,7 +323,9 @@ export const portugal: Context = {
 			overlaps: [],
 			sources: [
 				'https://www.tribunalconstitucional.pt/',
-				'https://observador.pt/2026/05/03/seguro-promulga-lei-da-nacionalidade-mas-critica-nao-ter-tido-maior-consenso/',
+				'https://www.tribunalconstitucional.pt/tc/apresentacao.html',
+				'https://www.tribunalconstitucional.pt/tc/acordaos/20251134.html',
+				'https://www.tribunalconstitucional.pt/tc/acordaos/20260409.html',
 				'https://www.parlamento.pt/Legislacao/Paginas/ConstituicaoRepublicaPortuguesa.aspx'
 			]
 		},
@@ -455,7 +457,7 @@ export const portugal: Context = {
 			overlaps: [],
 			sources: [
 				'https://tca-norte.tribunais.org.pt/',
-				'https://www.tcasul.pt/',
+				'https://tca-sul.tribunais.org.pt/',
 				'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2002-34580675'
 			]
 		},
@@ -486,7 +488,7 @@ export const portugal: Context = {
 			sources: [
 				'https://tribunais.org.pt/',
 				'https://diariodarepublica.pt/dr/legislacao-consolidada/lei/2002-34580675',
-				'https://observador.pt/2026/07/23/governo-quer-redistribuir-processos-da-aima-por-tribunais-de-todo-o-pais-apos-chumbar-proposta-igual-da-il-em-fevereiro/'
+				'https://portugal.gov.pt/pt/gc25/comunicacao/comunicados/reforma-da-justica-administrativa-e-fiscal-aprovada-pelo-parlamento-na-generalidade'
 			]
 		},
 		{
@@ -611,7 +613,8 @@ export const portugal: Context = {
 			],
 			sources: [
 				'https://www.ministeriopublico.pt/',
-				'https://www.ministeriopublico.pt/pagina/procuradoria-geral-da-republica'
+				'https://www.ministeriopublico.pt/pagina/procuradoria-geral-da-republica',
+				'https://ministeriopublico.pt/colocacaodemagistrados/amadeu-francisco-ribeiro-guerra-nomeacao-para-o-cargo-de-procurador-geral-da'
 			]
 		},
 		{
@@ -692,6 +695,7 @@ export const portugal: Context = {
 			],
 			sources: [
 				'https://www.provedor-jus.pt/',
+				'https://www.provedor-jus.pt/en/who-we-are/the-ombudsperson/',
 				'https://www.parlamento.pt/Legislacao/Paginas/ConstituicaoRepublicaPortuguesa.aspx'
 			]
 		},
@@ -721,7 +725,7 @@ export const portugal: Context = {
 			overlaps: [
 				{
 					with: 'psp-unef',
-					note: 'Since Aug 2025 removals, readmission and returns moved from AIMA to PSP/UNEF (AIMA abolished its UARR unit Oct 2025). AIMA keeps permits and asylum; UNEF checks stays and enforces.'
+					note: 'Since Aug 2025 removals, readmission and returns moved from AIMA to PSP/UNEF (AIMA abolished its UARR unit with effect from 1 Dec 2025). AIMA keeps permits and asylum; UNEF checks stays and enforces.'
 				},
 				{
 					with: 'irn',
@@ -736,7 +740,7 @@ export const portugal: Context = {
 				'https://aima.gov.pt/',
 				'https://diariodarepublica.pt/dr/detalhe/decreto-lei/41-2023-213498802',
 				'https://diariodarepublica.pt/dr/detalhe/deliberacao/1543-2025-985743531',
-				'https://rr.pt/noticia/pais/2026/06/01/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo/472965/'
+				'https://www.sabado.pt/portugal/amp/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo'
 			]
 		},
 		{
@@ -905,7 +909,7 @@ export const portugal: Context = {
 			],
 			sources: [
 				'https://irn.justica.gov.pt/',
-				'https://observador.pt/2026/05/03/seguro-promulga-lei-da-nacionalidade-mas-critica-nao-ter-tido-maior-consenso/',
+				'https://diariodarepublica.pt/dr/detalhe/lei-organica/1-2026-1123539996',
 				'https://diariodarepublica.pt/dr/detalhe/decreto-lei/41-2023-213498802'
 			]
 		},
@@ -936,7 +940,10 @@ export const portugal: Context = {
 					note: 'Unemployment benefit is paid by Segurança Social (ISS) but requires IEFP registration; the claim is filed with ISS, job-search obligations are monitored by IEFP.'
 				}
 			],
-			sources: ['https://www.iefp.pt/']
+			sources: [
+				'https://www.iefp.pt/',
+				'https://diariodarepublica.pt/dr/legislacao-consolidada/decreto-lei/2012-868778861'
+			]
 		},
 		{
 			id: 'iss',
@@ -975,7 +982,7 @@ export const portugal: Context = {
 			sources: [
 				'https://files.diariodarepublica.pt/1s/2026/02/04000/0002300033.pdf',
 				'https://www.seg-social.pt/',
-				'https://rr.pt/noticia/pais/2026/06/01/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo/472965/'
+				'https://www.sabado.pt/portugal/amp/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo'
 			]
 		},
 		{
@@ -1048,7 +1055,10 @@ export const portugal: Context = {
 			obligations: ['Labour Code (collective bargaining)'],
 			accountableTo: ['ministry-labour-social-security'],
 			overlaps: [],
-			sources: ['https://www.dgert.gov.pt/']
+			sources: [
+				'https://www.dgert.gov.pt/',
+				'https://www.dgert.gov.pt/dgert-assume-novas-competencias-no-sistema-nacional-de-qualificacoes'
+			]
 		},
 		{
 			id: 'cite',
@@ -1117,7 +1127,7 @@ export const portugal: Context = {
 			accountableTo: ['ministry-state-reform'],
 			overlaps: [],
 			sources: [
-				'https://eco.sapo.pt/2025/07/31/governo-cria-agencia-para-a-reforma-tecnologica-e-o-cargo-de-diretor-de-sistemas-do-estado/',
+				'https://www.arte.gov.pt/wp-content/uploads/2026/04/Decreto-Lei-Atribuicoes.pdf',
 				'https://www.arte.gov.pt/',
 				'https://www.gov.pt/'
 			]
@@ -1178,7 +1188,7 @@ export const portugal: Context = {
 			seat: 'Lisbon',
 			url: 'https://www.fct.pt/',
 			summary:
-				'Created by Decree-Law 132/2025 merging FCT and ANI; in operation since Jan 2026 with separate science and innovation funding streams.',
+				'Created by Decree-Law 132/2025 (24 Dec 2025) merging FCT and ANI; in operation since 1 Jan 2026 under a five-year programme contract with the State.',
 			responsibilities: [
 				'Research grants, PhD and researcher funding (ex-FCT)',
 				'Business innovation and tech-transfer support (ex-ANI)',
@@ -1195,7 +1205,7 @@ export const portugal: Context = {
 			sources: [
 				'https://www.fct.pt/en/nomeacao-do-conselho-de-administracao-da-ai2-agencia-para-a-investigacao-e-inovacao/',
 				'https://portugal.gov.pt/gc25/comunicacao/comunicados/dominios-estrategicos-e-alocacao-orcamental-da-ai2-definidos-ate-outubro-apos-debate-alargado',
-				'https://cms.law/en/prt/news-information/new-legal-framework-for-the-national-science-technology-and-innovation-system-decree-law-no.-210-2026-of-3-november'
+				'https://files.diariodarepublica.pt/1s/2026/11/21300/0006500096.pdf'
 			]
 		},
 		{
@@ -1280,7 +1290,7 @@ export const portugal: Context = {
 			seat: 'Lisbon',
 			url: 'https://recuperarportugal.gov.pt/',
 			summary:
-				"Portugal's ~EUR 22bn NextGenerationEU plan; execution deadline Aug 2026, payments continuing into 2027.",
+				"Portugal's ~EUR 22bn NextGenerationEU plan; milestones due by 31 Aug 2026 and final EU payments by 31 Dec 2026.",
 			responsibilities: [
 				'Reforms and investments in health, housing, digital, climate',
 				'Milestone-based EU payments'
@@ -1290,6 +1300,7 @@ export const portugal: Context = {
 			overlaps: [],
 			sources: [
 				'https://recuperarportugal.gov.pt/',
+				'https://cyprus.representation.ec.europa.eu/news/commission-provides-guidance-implementation-nextgenerationeu-road-2026-2025-06-04_en',
 				'https://portugal.gov.pt/gc25/governo/comunicados-do-conselho-de-ministros/comunicado-do-conselho-de-ministros-de-1-de-outubro-de-2026'
 			]
 		},
@@ -1440,7 +1451,7 @@ export const portugal: Context = {
 			seat: 'Lisbon',
 			url: 'https://www.anacom.pt/',
 			summary:
-				'Telecoms and postal regulator; designated (Sept 2025) as AI Act market surveillance authority and single point of contact; DSA coordinator.',
+				'Telecoms and postal regulator; announced (Sept 2025) as AI Act market surveillance authority and single point of contact, with the national designation pending; DSA coordinator.',
 			responsibilities: [
 				'Electronic communications and postal regulation',
 				'AI Act market surveillance and single contact point (designation announced, implementing law pending)',
@@ -1461,8 +1472,9 @@ export const portugal: Context = {
 			],
 			sources: [
 				'https://www.anacom.pt/',
-				'https://econews.pt/?p=45370',
-				'https://cms.law/en/int/expert-guides/ai-regulation-scanner/portugal'
+				'https://digital-strategy.ec.europa.eu/en/policies/market-surveillance-authorities-under-ai-act',
+				'https://diariodarepublica.pt/dr/detalhe/lei/12-a-2026-1086140524',
+				'https://lisbonpubliclaw.pt/en/blog/quem-protege-os-direitos-fundamentais-de-sistemas-de-ia-de-risco-elevado-em-portugal/'
 			]
 		},
 		{
@@ -1577,7 +1589,8 @@ export const portugal: Context = {
 			founded: '1976',
 			seat: '~3,259 parishes',
 			url: 'https://www.anafre.pt/',
-			summary: 'Lowest tier of local government; 2025 law restored many parishes merged in 2013.',
+			summary:
+				'Lowest tier of local government; Lei 25-A/2025 restored 302 parishes merged in 2013.',
 			responsibilities: [
 				'Certificates (atestados de residência)',
 				'Local maintenance and green spaces',
@@ -1586,7 +1599,10 @@ export const portugal: Context = {
 			obligations: ['Lei 75/2013', 'Lei 39/2021 (creation/restoration of parishes)'],
 			accountableTo: ['Local electorate', 'municipalities'],
 			overlaps: [],
-			sources: ['https://www.anafre.pt/']
+			sources: [
+				'https://www.anafre.pt/',
+				'https://diariodarepublica.pt/dr/detalhe/lei/25-a-2025-910933580'
+			]
 		},
 		{
 			id: 'ccdrs',
@@ -1802,7 +1818,7 @@ export const portugal: Context = {
 			seat: 'Luxembourg',
 			url: 'https://www.eppo.europa.eu',
 			summary:
-				'Independent EU prosecutor investigating and prosecuting crimes against the EU budget in 24 member states.',
+				'Independent EU prosecutor investigating and prosecuting crimes against the EU budget in 25 member states.',
 			responsibilities: [
 				'Investigates and prosecutes EU-budget fraud, VAT fraud over €10m, corruption',
 				'Brings cases before national courts',
@@ -1810,7 +1826,7 @@ export const portugal: Context = {
 			],
 			obligations: [
 				'Regulation (EU) 2017/1939 (enhanced cooperation)',
-				'Hungary, Ireland, Denmark do not participate (Hungary began joining in 2026)',
+				'Ireland and Denmark do not participate (Hungary joined on 2 Aug 2026)',
 				'Annual report to Parliament, Council, Commission'
 			],
 			accountableTo: [
@@ -1821,7 +1837,8 @@ export const portugal: Context = {
 			overlaps: [],
 			sources: [
 				'https://www.eppo.europa.eu/about/background_en',
-				'https://eucrim.eu/news/andres-ritter-succeeds-laura-kovesi-as-european-chief-prosecutor/'
+				'https://www.eppo.europa.eu/en/media/news/andres-ritter-appointed-next-european-chief-prosecutor',
+				'https://www.eppo.europa.eu/about/members/hungary_en'
 			]
 		},
 		{
@@ -1995,9 +2012,9 @@ export const portugal: Context = {
 			kind: 'appeals-to',
 			label: 'requests preventive review',
 			detail:
-				'The President can send bills to the TC before promulgation; used for the nationality law decrees in 2025.',
+				'The President can send bills to the TC before promulgation; used in 2025 for the Foreigners Law amendment (Acórdão 785/2025). The 2025-2026 nationality decrees were sent by groups of deputies instead.',
 			sources: [
-				'https://observador.pt/2026/05/03/seguro-promulga-lei-da-nacionalidade-mas-critica-nao-ter-tido-maior-consenso/',
+				'https://www.tribunalconstitucional.pt/tc/acordaos/20250785.html',
 				'https://www.parlamento.pt/Legislacao/Paginas/ConstituicaoRepublicaPortuguesa.aspx'
 			]
 		},
@@ -2080,8 +2097,9 @@ export const portugal: Context = {
 			to: 'cnpd',
 			kind: 'appoints',
 			label: 'elects members',
-			detail: 'CNPD sits with the AR; most members are elected by it.',
-			sources: ['https://www.cnpd.pt/']
+			detail:
+				'CNPD sits with the AR, which elects its president and two other members; the judicial and prosecution councils designate others.',
+			sources: ['https://www.cnpd.pt/', 'https://www.cnpd.pt/cnpd/o-que-somos-e-quem-somos/']
 		},
 		{
 			from: 'portugal-government',
@@ -2311,7 +2329,8 @@ export const portugal: Context = {
 			label: 'tutela (supervision)',
 			detail: 'The ministry holds ministerial supervision (tutela/superintendência) over the body.',
 			sources: [
-				'https://eco.sapo.pt/2025/07/31/governo-cria-agencia-para-a-reforma-tecnologica-e-o-cargo-de-diretor-de-sistemas-do-estado/'
+				'https://www.gov.pt/entidades/agencia-para-a-reforma-tecnologica-do-estado-ip',
+				'https://www.arte.gov.pt/wp-content/uploads/2026/04/Decreto-Lei-Atribuicoes.pdf'
 			]
 		},
 		{
@@ -2550,9 +2569,9 @@ export const portugal: Context = {
 			kind: 'appeals-to',
 			label: 'challenges and urgent actions',
 			detail:
-				'Residents sue AIMA in administrative courts over delays (intimações); the government plans to spread these cases beyond Lisbon.',
+				'Residents sue AIMA in administrative courts over delays (intimações); a government bill to spread these cases beyond Lisbon passed its first reading in the AR in Sept 2026.',
 			sources: [
-				'https://observador.pt/2026/07/23/governo-quer-redistribuir-processos-da-aima-por-tribunais-de-todo-o-pais-apos-chumbar-proposta-igual-da-il-em-fevereiro/'
+				'https://portugal.gov.pt/pt/gc25/comunicacao/comunicados/reforma-da-justica-administrativa-e-fiscal-aprovada-pelo-parlamento-na-generalidade'
 			]
 		},
 		{
@@ -2686,8 +2705,8 @@ export const portugal: Context = {
 			detail:
 				"ANACOM is announced as AI Act market surveillance authority and single contact point, and is Digital Services Coordinator, cooperating with the Commission's AI Office.",
 			sources: [
-				'https://econews.pt/?p=45370',
-				'https://cms.law/en/int/expert-guides/ai-regulation-scanner/portugal'
+				'https://digital-strategy.ec.europa.eu/en/policies/market-surveillance-authorities-under-ai-act',
+				'https://diariodarepublica.pt/dr/detalhe/lei/12-a-2026-1086140524'
 			]
 		},
 		{
@@ -2890,7 +2909,7 @@ export const portugal: Context = {
 			label: 'asylum reception handover',
 			detail: 'Asylum-seeker reception is being transferred from AIMA to Segurança Social.',
 			sources: [
-				'https://rr.pt/noticia/pais/2026/06/01/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo/472965/'
+				'https://www.sabado.pt/portugal/amp/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo'
 			]
 		},
 		{

@@ -5,7 +5,7 @@ export const aiIndustry: Context = {
 	title: 'AI industry',
 	summary:
 		'Who makes AI chips, who runs the data centres, who builds the models, who pays for them and who regulates them.',
-	asOf: '2026-11-15',
+	asOf: '2026-12-06',
 	institutions: [
 		{
 			id: 'asml',
@@ -36,7 +36,7 @@ export const aiIndustry: Context = {
 			],
 			sources: [
 				'https://www.asml.com/en/company/about-asml',
-				'https://www.trendforce.com/news/2026/08/25/news-u-s-may-push-near-total-asml-china-ban-on-duv-sales-and-servicing-amid-chinas-domestic-lithography-push/'
+				'https://investor.asml.com/news-releases/news-release-details/asml-mistral-ai-enter-strategic-partnership'
 			]
 		},
 		{
@@ -133,7 +133,7 @@ export const aiIndustry: Context = {
 			],
 			sources: [
 				'https://www.samsung.com/semiconductor/',
-				'https://www.euronews.com/2026/09/08/mistral-ai-raises-record-3-billion-in-samsung-led-funding-round'
+				'https://news.samsung.com/global/samsung-and-mistral-ai-announce-strategic-partnership-for-intelligence-driven-semiconductor-infrastructure'
 			]
 		},
 		{
@@ -165,7 +165,6 @@ export const aiIndustry: Context = {
 			],
 			sources: [
 				'https://www.intc.com/',
-				'https://www.theregister.com/2025/08/25/intel_gets_trumped/',
 				'https://www.intc.com/news-events/press-releases/detail/1748/intel-and-trump-administration-reach-historic-agreement-to'
 			]
 		},
@@ -306,7 +305,7 @@ export const aiIndustry: Context = {
 			overlaps: [],
 			sources: [
 				'https://openai.com/index/openai-and-broadcom-announce-strategic-collaboration/',
-				'https://www.hpcwire.com/off-the-wire/anthropic-signs-google-broadcom-deal-to-add-multi-gigawatt-tpu-capacity/'
+				'https://www.sec.gov/Archives/edgar/data/1730168/000119312526144028/d87999d8k.htm'
 			]
 		},
 		{
@@ -359,7 +358,7 @@ export const aiIndustry: Context = {
 					note: 'Same tool categories under a different (Japanese) export regime.'
 				}
 			],
-			sources: ['https://www.appliedmaterials.com/us/en/corporate.html']
+			sources: ['https://www.appliedmaterials.com/us/en/about.html']
 		},
 		{
 			id: 'lam-research',
@@ -464,7 +463,7 @@ export const aiIndustry: Context = {
 			],
 			sources: [
 				'https://www.huawei.com/en/corporate-information',
-				'https://www.trendforce.com/news/2026/04/29/news-huawei-ascend-cambricon-and-hygon-completed-day-0-adaptation-to-deepseek-v4/'
+				'https://techwireasia.com/2026/04/deepseek-v4-huawei-ai-chips/'
 			]
 		},
 		{
@@ -599,7 +598,7 @@ export const aiIndustry: Context = {
 			overlaps: [],
 			sources: [
 				'https://deepmind.google/about/',
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
+				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing'
 			]
 		},
 		{
@@ -616,7 +615,8 @@ export const aiIndustry: Context = {
 			accountableTo: ['Shareholders'],
 			overlaps: [],
 			sources: [
-				'https://www.tomshardware.com/tech-industry/oracle-rebuts-incorrect-reporting-on-stargate-expansion'
+				'https://openai.com/index/five-new-stargate-sites/',
+				'https://www.sec.gov/Archives/edgar/data/1341439/000119312525152035/d136779d8k.htm'
 			]
 		},
 		{
@@ -638,7 +638,8 @@ export const aiIndustry: Context = {
 				}
 			],
 			sources: [
-				'https://datacenterknowledge.com/investing/nvidia-invests-2b-more-in-coreweave-for-5-gw-data-center-push'
+				'https://nvidianews.nvidia.com/news/nvidia-and-coreweave-strengthen-collaboration-to-accelerate-buildout-of-ai-factories',
+				'https://www.sec.gov/Archives/edgar/data/1769628/000176962825000047/crwv-20250909.htm'
 			]
 		},
 		{
@@ -690,7 +691,7 @@ export const aiIndustry: Context = {
 			overlaps: [],
 			sources: [
 				'https://openai.com/index/built-to-benefit-everyone/',
-				'https://www.mediapost.com/publications/article/410233/openai-restructures-microsoft-takes-27-stake-in.html'
+				'https://openai.com/our-structure/'
 			]
 		},
 		{
@@ -702,7 +703,7 @@ export const aiIndustry: Context = {
 			seat: 'San Francisco',
 			url: 'https://openai.com',
 			summary:
-				'Maker of ChatGPT; public benefit corporation valued at ~US$1.25tn (Nov 2026 first close); confidential IPO filing (S-1) submitted Jun 2026.',
+				'Maker of ChatGPT; public benefit corporation reportedly valued at ~US$1.25tn (Nov 2026 first close); confidential IPO filing (S-1) submitted Jun 2026.',
 			responsibilities: [
 				'Develops GPT models and ChatGPT',
 				'Stargate compute build-out (~30 GW in commitments)'
@@ -735,11 +736,11 @@ export const aiIndustry: Context = {
 			seat: 'San Francisco',
 			url: 'https://www.anthropic.com',
 			summary:
-				'Maker of Claude; public benefit corporation valued at US$965bn (May 2026); filed its public IPO prospectus (S-1) on 26 Oct 2026.',
+				'Maker of Claude; public benefit corporation valued at US$965bn (May 2026); filed its S-1 on 26 Oct 2026 and listed on Nasdaq (ANT) on 19 Nov 2026.',
 			responsibilities: ['Develops Claude models', 'Multi-chip strategy: Trainium, TPU, Nvidia'],
 			obligations: [
 				'Delaware PBC law; Long-Term Benefit Trust',
-				'US securities law (SEC registration statement filed; IPO pending)',
+				'US securities law (SEC reporting; Nasdaq listing since Nov 2026)',
 				'EU AI Act GPAI code of practice',
 				'CAISI and UK AISI testing agreements'
 			],
@@ -753,7 +754,8 @@ export const aiIndustry: Context = {
 			sources: [
 				'https://www.anthropic.com/company',
 				'https://www.anthropic.com/news/series-h',
-				'https://www.kuow.org/npr-news/2026-10-26/ai-giant-anthropic-files-for-an-ipo-that-could-break-records'
+				'https://www.anthropic.com/news/s1-sec',
+				'https://www.anthropic.com/news/ipo-close'
 			]
 		},
 		{
@@ -765,7 +767,7 @@ export const aiIndustry: Context = {
 			seat: 'Starbase (TX)',
 			url: 'https://x.ai',
 			summary:
-				'xAI (Grok, Colossus) merged into SpaceX in Feb 2026 at ~US$1.25tn; SpaceX listed on Nasdaq (SPCX) in June 2026 at ~US$1.77tn.',
+				'xAI (Grok, Colossus) merged into SpaceX in Feb 2026 (reported at ~US$1.25tn); SpaceX listed on Nasdaq (SPCX) in June 2026 at US$135 a share (~US$1.77tn implied).',
 			responsibilities: [
 				'Develops Grok models',
 				'Runs Colossus supercomputers in Memphis',
@@ -779,9 +781,9 @@ export const aiIndustry: Context = {
 			accountableTo: ['Shareholders (Musk ~82% of votes)'],
 			overlaps: [],
 			sources: [
-				'https://euronews.com/2026/06/12/spacex-makes-its-nasdaq-debut-after-the-largest-public-offering-in-history',
-				'https://fortune.com/2026/02/02/elon-musk-spacex-xai-ipo-trillion',
-				'https://nairametrics.com/2026/02/03/musks-spacex-merges-xai-in-deal-valued-at-1-25-trillion/'
+				'https://www.sec.gov/Archives/edgar/data/1181412/000162828026042639/spaceexplorationtechnologi.htm',
+				'https://www.spacex.com/updates/xai-acquisition-2026',
+				'https://fortune.com/2026/02/02/elon-musk-spacex-xai-ipo-trillion'
 			]
 		},
 		{
@@ -798,7 +800,8 @@ export const aiIndustry: Context = {
 			accountableTo: ['Shareholders (ASML ~11%)'],
 			overlaps: [],
 			sources: [
-				'https://www.euronews.com/2026/09/08/mistral-ai-raises-record-3-billion-in-samsung-led-funding-round'
+				'https://mistral.ai/news/mistral-makes-sovereign-open-weight-ai-to-frontier/',
+				'https://news.samsung.com/global/samsung-and-mistral-ai-announce-strategic-partnership-for-intelligence-driven-semiconductor-infrastructure'
 			]
 		},
 		{
@@ -810,13 +813,13 @@ export const aiIndustry: Context = {
 			seat: 'Hangzhou',
 			url: 'https://www.deepseek.com',
 			summary:
-				'Chinese open-weight lab funded by hedge fund High-Flyer; V4 (Apr 2026) adapted to Huawei Ascend.',
+				'Chinese open-weight lab funded by hedge fund High-Flyer; V4 (Apr 2026) supported on Huawei Ascend at launch.',
 			responsibilities: ['Open-weight models (V3, R1, V4)', 'Co-optimises with Chinese chips'],
 			obligations: ['China generative AI measures (CAC filing)', 'Data security law'],
 			accountableTo: ['High-Flyer; CAC'],
 			overlaps: [],
 			sources: [
-				'https://thenextweb.com/news/deepseek-v4-pro-flash-launch-open-source',
+				'https://api-docs.deepseek.com/news/news260424',
 				'https://techwireasia.com/2026/04/deepseek-v4-huawei-ai-chips/'
 			]
 		},
@@ -887,8 +890,7 @@ export const aiIndustry: Context = {
 			overlaps: [],
 			sources: [
 				'https://group.softbank/system/files/pdf/ir/financials/financial_reports/financial-report_q2fy2026_01_en.pdf',
-				'https://group.softbank/en/news/press',
-				'https://finance.yahoo.com/markets/stocks/articles/openai-closes-122bn-funding-round-093126735.html'
+				'https://group.softbank/en/news/press/20261001'
 			]
 		},
 		{
@@ -912,7 +914,11 @@ export const aiIndustry: Context = {
 					note: 'Gulf sovereign funds compete for the same AI infrastructure deals.'
 				}
 			],
-			sources: ['https://www.mgx.ae/en/news']
+			sources: [
+				'https://www.mgx.ae/news-insights/abu-dhabi-launches-comprehensive-global-investment-strategy-artificial-intelligence',
+				'https://www.mgx.ae/news-insights/blackrock-global-infrastructure-partners-microsoft-and-mgx-launch-new-ai-partnership',
+				'https://www.mgx.ae/news-insights/his-highness-sheikh-tahnoon-bin-zayed-al-nahyan-chairs-mgxs-first-board-meeting-2026'
+			]
 		},
 		{
 			id: 'pif',
@@ -947,7 +953,8 @@ export const aiIndustry: Context = {
 			accountableTo: ['pif'],
 			overlaps: [],
 			sources: [
-				'https://www.thenationalnews.com/future/technology/2025/11/20/uae-ai-nvidia-chips-us/'
+				'https://www.pif.gov.sa/en/news-and-insights/press-releases/2025/hrh-crown-prince-launches-humain-as-global-ai-powerhouse/',
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
 			]
 		},
 		{
@@ -982,7 +989,8 @@ export const aiIndustry: Context = {
 			accountableTo: ['uae-government'],
 			overlaps: [],
 			sources: [
-				'https://gulfnews.com/business/economy/g42-gets-us-approval-for-advanced-ai-chip-exports-1.500353606'
+				'https://www.mediaoffice.abudhabi/en/technology/global-tech-alliance-launches-stargate-uae/',
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
 			]
 		},
 		{
@@ -993,14 +1001,13 @@ export const aiIndustry: Context = {
 			level: 'national',
 			founded: '2014',
 			seat: 'Beijing',
-			summary: 'State chip fund; Phase III (2024) holds RMB344bn for chips, tools and HBM.',
+			summary:
+				'State chip fund; Phase III (May 2024) has RMB344bn of registered capital for chips, tools and HBM.',
 			responsibilities: ['Equity in SMIC, tool makers, memory'],
 			obligations: ['Chinese state-asset rules'],
 			accountableTo: ['china-government (MIIT, MOF)'],
 			overlaps: [],
-			sources: [
-				'https://www.reuters.com/technology/china-sets-up-475-bln-state-fund-boost-semiconductor-industry-2024-05-27/'
-			]
+			sources: ['https://www1.hkexnews.hk/listedco/listconews/sehk/2024/0527/2024052700901.pdf']
 		},
 		{
 			id: 'united-states-government',
@@ -1125,7 +1132,9 @@ export const aiIndustry: Context = {
 				}
 			],
 			sources: [
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
+				'https://www.nist.gov/caisi',
+				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing',
+				'https://www.nist.gov/news-events/news/2025/09/caisi-evaluation-deepseek-ai-models-finds-shortcomings-and-risks'
 			]
 		},
 		{
@@ -1151,7 +1160,8 @@ export const aiIndustry: Context = {
 				}
 			],
 			sources: [
-				'https://www.spglobal.com/energy/en/news-research/latest-news/metals/110926-china-extends-rare-earth-export-suspension-to-january-2027'
+				'https://www.mofcom.gov.cn/zwgk/zcfb/art/2026/art_91466027f465467985942a639a9485f4.html',
+				'https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-strikes-deal-on-economic-and-trade-relations-with-china/'
 			]
 		},
 		{
@@ -1178,7 +1188,7 @@ export const aiIndustry: Context = {
 			],
 			sources: [
 				'https://www.government.nl/topics/export-controls-of-strategic-goods',
-				'https://bits-chips.com/article/dutch-minister-pushes-back-on-us-bid-to-tighten-china-chip-controls/'
+				'https://zoek.officielebekendmakingen.nl/ah-tk-20252026-1903.html'
 			]
 		},
 		{
@@ -1214,7 +1224,11 @@ export const aiIndustry: Context = {
 					note: 'Overlapping tool export controls aligned since 2023.'
 				}
 			],
-			sources: ['https://www.theregister.com/2026/02/27/rapidus_funding/']
+			sources: [
+				'https://www.meti.go.jp/english',
+				'https://www.rapidus.inc/en/news_topics/information/rapidus-secures-267-6-billion-yen-in-funding-from-japan-government-and-private-sector-companies/',
+				'https://www.meti.go.jp/policy/mono_info_service/joho/laws/semiconductor/semiconductor_plan/nintei_tokuteihandoutai_keikaku06-2.pdf'
+			]
 		},
 		{
 			id: 'rapidus',
@@ -1231,7 +1245,8 @@ export const aiIndustry: Context = {
 			accountableTo: ['japan-government'],
 			overlaps: [],
 			sources: [
-				'https://english.adnkronos.com/2026/02/27/rapidus-gets-267-6-b-yen-in-public-private-funds/'
+				'https://www.rapidus.inc/en/news_topics/information/rapidus-secures-267-6-billion-yen-in-funding-from-japan-government-and-private-sector-companies/',
+				'https://www.ipa.go.jp/pressrelease/2026/press20260605-3.html'
 			]
 		},
 		{
@@ -1287,7 +1302,10 @@ export const aiIndustry: Context = {
 					note: 'Overlapping national testing remits; coordinated via MoU and joint tests.'
 				}
 			],
-			sources: ['https://www.aisi.gov.uk/']
+			sources: [
+				'https://www.aisi.gov.uk/about',
+				'https://www.gov.uk/government/news/tackling-ai-security-risks-to-unleash-growth-and-deliver-plan-for-change'
+			]
 		},
 		{
 			id: 'european-union',
@@ -1329,7 +1347,7 @@ export const aiIndustry: Context = {
 			overlaps: [],
 			sources: [
 				'https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai',
-				'https://www.addleshawgoddard.com/en/insights/insights-briefings/2026/technology/eu-ai-act-ai-omnibus-formally-adopted/'
+				'https://eur-lex.europa.eu/eli/reg/2026/1744/oj'
 			]
 		},
 		{
@@ -1369,14 +1387,14 @@ export const aiIndustry: Context = {
 			summary: 'EU supercomputing body running AI Factories and the AI Gigafactories tender.',
 			responsibilities: [
 				'19 AI Factories',
-				'AI gigafactory call (extended: lot 2 closes 3 Dec 2026, lot 1 on 4 Feb 2027)'
+				'AI gigafactory call (extended: lot 2 closes 30 Dec 2026, lot 1 on 4 Feb 2027)'
 			],
 			obligations: ['Council Regulation (EU) 2021/1173 as amended'],
 			accountableTo: ['european-commission', 'Participating states'],
 			overlaps: [],
 			sources: [
 				'https://www.eurohpc-ju.europa.eu/call-tenders-selection-artificial-intelligence-gigafactory-consortia-and-establishment-ai_en',
-				'https://eurohpc-ju.europa.eu/'
+				'https://digital-strategy.ec.europa.eu/en/policies/ai-factories'
 			]
 		},
 		{
@@ -1394,7 +1412,8 @@ export const aiIndustry: Context = {
 			accountableTo: ['Federal Supreme Council'],
 			overlaps: [],
 			sources: [
-				'https://www.thenationalnews.com/future/technology/2025/11/20/uae-ai-nvidia-chips-us/'
+				'https://www.mediaoffice.abudhabi/en/technology/global-tech-alliance-launches-stargate-uae/',
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
 			]
 		},
 		{
@@ -1405,12 +1424,15 @@ export const aiIndustry: Context = {
 			founded: '1932',
 			seat: 'Riyadh',
 			url: 'https://www.my.gov.sa',
-			summary: 'Funds Humain via PIF; US Strategic AI Partnership (2025).',
+			summary: 'Funds Humain via PIF; US Strategic AI Partnership (Nov 2025).',
 			responsibilities: ['Vision 2030 AI build-out'],
 			obligations: ['US chip export conditions'],
 			accountableTo: ['King'],
 			overlaps: [],
-			sources: ['https://www.pif.gov.sa/']
+			sources: [
+				'https://www.pif.gov.sa/',
+				'https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-solidifies-economic-and-defense-partnership-with-the-kingdom-of-saudi-arabia/'
+			]
 		},
 		{
 			id: 'oecd',
@@ -1555,9 +1577,11 @@ export const aiIndustry: Context = {
 			kind: 'supplies',
 			label: 'DUV only (licensed)',
 			detail:
-				'SMIC can buy only older DUV tools under Dutch licences; no EUV ever shipped to China.',
+				'Chinese fabs such as SMIC can get only DUV below NXT:2000i (NXT:1970i/1980i need a Dutch licence since Sep 2024); ASML says it has never shipped an EUV machine to China.',
 			sources: [
-				'https://www.trendforce.com/news/2026/08/25/news-u-s-may-push-near-total-asml-china-ban-on-duv-sales-and-servicing-amid-chinas-domestic-lithography-push/'
+				'https://www.asml.com/en/news/press-releases/2023/statement-regarding-export-control-regulations-dutch-government',
+				'https://www.asml.com/en/news/press-releases/2024/dutch-governments-updated-export-license-requirement',
+				'https://techcrunch.com/2026/06/19/the-us-says-asmls-top-chip-tool-may-be-in-china-asml-says-it-isnt/'
 			]
 		},
 		{
@@ -1566,7 +1590,7 @@ export const aiIndustry: Context = {
 			kind: 'supplies',
 			label: 'Fab tools',
 			detail: 'Deposition, etch and inspection tools for all TSMC fabs.',
-			sources: ['https://www.appliedmaterials.com/us/en/corporate.html']
+			sources: ['https://www.appliedmaterials.com/us/en/about.html']
 		},
 		{
 			from: 'lam-research',
@@ -1697,8 +1721,11 @@ export const aiIndustry: Context = {
 			to: 'deepseek',
 			kind: 'supplies',
 			label: 'Ascend compute',
-			detail: 'DeepSeek V4 (Apr 2026) adapted to and partly trained on Huawei Ascend.',
-			sources: ['https://techwireasia.com/2026/04/deepseek-v4-huawei-ai-chips/']
+			detail: 'Huawei said its Ascend supernodes support DeepSeek V4 from its release (Apr 2026).',
+			sources: [
+				'https://api-docs.deepseek.com/news/news260424',
+				'https://techwireasia.com/2026/04/deepseek-v4-huawei-ai-chips/'
+			]
 		},
 		{
 			from: 'intel',
@@ -1724,7 +1751,8 @@ export const aiIndustry: Context = {
 			to: 'oracle',
 			kind: 'supplies',
 			label: 'Stargate GPUs',
-			detail: 'Oracle ordered ~400,000 GB200 chips (~US$40bn) for Abilene.',
+			detail:
+				'Oracle reportedly ordered ~400,000 GB200 chips (~US$40bn) for Abilene (FT, May 2025).',
 			sources: [
 				'https://www.techspot.com/news/108047-oracle-orders-400000-nvidia-chips-power-massive-stargate.html'
 			]
@@ -1736,7 +1764,7 @@ export const aiIndustry: Context = {
 			label: 'GPUs',
 			detail: 'CoreWeave runs Nvidia-only fleets.',
 			sources: [
-				'https://datacenterknowledge.com/investing/nvidia-invests-2b-more-in-coreweave-for-5-gw-data-center-push'
+				'https://nvidianews.nvidia.com/news/nvidia-and-coreweave-strengthen-collaboration-to-accelerate-buildout-of-ai-factories'
 			]
 		},
 		{
@@ -1753,11 +1781,12 @@ export const aiIndustry: Context = {
 			kind: 'partners',
 			label: 'Stargate 4.5 GW',
 			detail:
-				'Jul 2025: 4.5 GW of added Stargate capacity at ~US$30bn a year (WSJ later reported ~US$300bn over five years); Abilene ~1.2 GW due Q4 2026; extra Abilene expansion dropped.',
+				'Jul 2025: 4.5 GW of added Stargate capacity, over US$300bn over five years (OpenAI, Sep 2025); Abilene to reach ~1.2 GW by end-2026; a further Abilene expansion was reportedly dropped (Mar 2026).',
 			sources: [
 				'https://openai.com/index/stargate-advances-with-partnership-with-oracle/',
-				'https://www.tomshardware.com/tech-industry/oracle-rebuts-incorrect-reporting-on-stargate-expansion',
-				'https://epoch.ai/blog/openai-stargate-where-the-us-sites-stand'
+				'https://openai.com/index/five-new-stargate-sites/',
+				'https://crusoe.ai/resources/newsroom/crusoe-announces-new-900-mw-ai-factory-campus-in-abilene-texas-to-support-microsoft-ai-infrastructure',
+				'https://www.tomshardware.com/tech-industry/oracle-rebuts-incorrect-reporting-on-stargate-expansion'
 			]
 		},
 		{
@@ -1788,6 +1817,7 @@ export const aiIndustry: Context = {
 			detail:
 				"Sept 2025 LOI for 10 GW of Nvidia systems; Huang said Feb 2026 it was 'never a commitment'.",
 			sources: [
+				'https://nvidianews.nvidia.com/news/openai-and-nvidia-announce-strategic-partnership-to-deploy-10gw-of-nvidia-systems',
 				'https://fortune.com/2026/02/02/jensen-huang-nvidia-ceo-on-openai-investment-never-a-commitment/'
 			]
 		},
@@ -1815,9 +1845,9 @@ export const aiIndustry: Context = {
 			to: 'openai',
 			kind: 'partners',
 			label: 'Compute contracts',
-			detail: 'Contracts totalling ~US$22bn (2025).',
+			detail: 'Contracts totalling ~US$22.4bn (Mar, May and Sep 2025).',
 			sources: [
-				'https://letsdatascience.com/news/coreweave-diversifies-revenue-with-multibillion-ai-contracts-03e02ae5'
+				'https://investors.coreweave.com/news/news-details/2025/CoreWeave-Expands-Agreement-with-OpenAI-by-up-to-6-5B/default.aspx'
 			]
 		},
 		{
@@ -1849,7 +1879,7 @@ export const aiIndustry: Context = {
 			sources: [
 				'https://www.anthropic.com/news/expanding-our-use-of-google-cloud-tpus-and-services',
 				'https://www.anthropic.com/news/google-broadcom-partnership-compute',
-				'https://www.hpcwire.com/off-the-wire/anthropic-signs-google-broadcom-deal-to-add-multi-gigawatt-tpu-capacity/'
+				'https://www.sec.gov/Archives/edgar/data/1730168/000119312526144028/d87999d8k.htm'
 			]
 		},
 		{
@@ -1861,7 +1891,7 @@ export const aiIndustry: Context = {
 				"Broadcom supplies the 3.5 GW TPU expansion, contingent on Anthropic's commercial success.",
 			sources: [
 				'https://www.anthropic.com/news/google-broadcom-partnership-compute',
-				'https://www.hpcwire.com/off-the-wire/anthropic-signs-google-broadcom-deal-to-add-multi-gigawatt-tpu-capacity/'
+				'https://www.sec.gov/Archives/edgar/data/1730168/000119312526144028/d87999d8k.htm'
 			]
 		},
 		{
@@ -1901,9 +1931,9 @@ export const aiIndustry: Context = {
 			to: 'safe-superintelligence',
 			kind: 'partners',
 			label: 'TPU compute',
-			detail: 'SSI runs research primarily on Google Cloud TPUs (Apr 2025).',
+			detail: 'SSI partnered with Google Cloud to use TPUs for its research (Apr 2025).',
 			sources: [
-				'https://aimagazine.com/news/safe-superintelligence-sutskever-nvidia-and-a-us-32bn-ai-b'
+				'https://cloud.google.com/blog/topics/startups/why-global-startups-are-gathering-at-google-cloud-next25'
 			]
 		},
 		{
@@ -1913,7 +1943,8 @@ export const aiIndustry: Context = {
 			label: 'Stargate UAE',
 			detail: '1 GW cluster with OpenAI, Oracle, Nvidia, Cisco, SoftBank; first 200 MW in 2026.',
 			sources: [
-				'https://www.thenationalnews.com/future/technology/2025/11/20/uae-ai-nvidia-chips-us/'
+				'https://openai.com/index/introducing-stargate-uae',
+				'https://www.mediaoffice.abudhabi/en/technology/global-tech-alliance-launches-stargate-uae/'
 			]
 		},
 		{
@@ -1921,9 +1952,10 @@ export const aiIndustry: Context = {
 			to: 'spacex-xai',
 			kind: 'partners',
 			label: '500 MW data centre',
-			detail: 'Nov 2025 plan for xAI-Humain 500 MW Saudi data centre.',
+			detail:
+				'Nov 2025 plan for an xAI-Humain network of Saudi data centres anchored by a 500 MW+ flagship.',
 			sources: [
-				'https://www.thenationalnews.com/future/technology/2025/11/20/uae-ai-nvidia-chips-us/'
+				'https://www.humain.com/en/news/humain-and-xai-partner-to-build-next-generation-ai-compute-power-and-deploy-grok-in-the-kingdom-to-support-the-most-ai-enabled-nation-objectives'
 			]
 		},
 		{
@@ -1934,7 +1966,7 @@ export const aiIndustry: Context = {
 			detail: 'Foundation appoints the PBC board and holds ~26% plus warrants (Oct 2025).',
 			sources: [
 				'https://openai.com/index/built-to-benefit-everyone/',
-				'https://www.mediapost.com/publications/article/410233/openai-restructures-microsoft-takes-27-stake-in.html'
+				'https://openai.com/our-structure/'
 			]
 		},
 		{
@@ -1957,7 +1989,7 @@ export const aiIndustry: Context = {
 				'US$34.6bn to 2025 plus US$30bn follow-on (tranches Apr, Jul, Oct 2026); ~13% as of 1 Oct 2026.',
 			sources: [
 				'https://group.softbank/system/files/pdf/ir/financials/financial_reports/financial-report_q2fy2026_01_en.pdf',
-				'https://finance.yahoo.com/markets/stocks/articles/openai-closes-122bn-funding-round-093126735.html'
+				'https://group.softbank/en/news/press/20261001'
 			]
 		},
 		{
@@ -1965,9 +1997,11 @@ export const aiIndustry: Context = {
 			to: 'openai',
 			kind: 'invests-in',
 			label: 'US$50bn (Mar 2026)',
-			detail: 'US$50bn in the US$122bn round (US$15bn upfront); ~US$35bn contingent on IPO or AGI.',
+			detail:
+				'US$50bn in the US$122bn round: US$15bn upfront and US$35bn when certain conditions are met.',
 			sources: [
-				'https://finance.yahoo.com/markets/stocks/articles/openai-closes-122bn-funding-round-093126735.html'
+				'https://openai.com/index/accelerating-the-next-phase-ai/',
+				'https://press.aboutamazon.com/2026/2/openai-and-amazon-announce-strategic-partnership'
 			]
 		},
 		{
@@ -1975,10 +2009,8 @@ export const aiIndustry: Context = {
 			to: 'openai',
 			kind: 'invests-in',
 			label: 'US$30bn (Mar 2026)',
-			detail: 'US$30bn in the Mar 2026 round, largely as compute rather than cash.',
-			sources: [
-				'https://finance.yahoo.com/markets/stocks/articles/openai-closes-122bn-funding-round-093126735.html'
-			]
+			detail: 'US$30bn in the Mar 2026 round, one of its three anchor investors.',
+			sources: ['https://openai.com/index/accelerating-the-next-phase-ai/']
 		},
 		{
 			from: 'mgx',
@@ -1987,7 +2019,8 @@ export const aiIndustry: Context = {
 			label: 'Round co-lead',
 			detail: 'MGX co-led the Mar 2026 US$122bn round; Stargate equity partner.',
 			sources: [
-				'https://finance.yahoo.com/markets/stocks/articles/openai-closes-122bn-funding-round-093126735.html'
+				'https://openai.com/index/accelerating-the-next-phase-ai/',
+				'https://openai.com/index/announcing-the-stargate-project/'
 			]
 		},
 		{
@@ -1996,7 +2029,7 @@ export const aiIndustry: Context = {
 			kind: 'invests-in',
 			label: 'US$13bn + up to 20bn',
 			detail:
-				'US$8bn (2023-24) + US$5bn (Apr 2026) + up to US$20bn on milestones; stake est. mid-teens %.',
+				'US$8bn (2023-24) + US$5bn (Apr 2026) + up to US$20bn more in future; stake est. mid-teens %.',
 			sources: ['https://www.anthropic.com/news/anthropic-amazon-compute']
 		},
 		{
@@ -2049,26 +2082,28 @@ export const aiIndustry: Context = {
 			kind: 'invests-in',
 			label: 'xAI rounds',
 			detail: 'Nvidia invested in xAI Series E (US$20bn, Jan 2026), now SpaceX stock.',
-			sources: [
-				'https://pulse2.com/spacex-acquires-xai-in-deal-reportedly-valuing-combined-company-at-1-25-trillion'
-			]
+			sources: ['https://spacexsi.com/news/series-e']
 		},
 		{
 			from: 'mgx',
 			to: 'spacex-xai',
 			kind: 'invests-in',
 			label: 'xAI rounds',
-			detail: "MGX backed xAI's 2025 rounds.",
-			sources: ['https://www.mgx.ae/en/news']
+			detail: "MGX backed xAI's rounds, including the US$20bn Series E (Jan 2026).",
+			sources: [
+				'https://www.mgx.ae/news-insights/his-highness-sheikh-tahnoon-bin-zayed-al-nahyan-chairs-mgxs-first-board-meeting-2026'
+			]
 		},
 		{
 			from: 'nvidia',
 			to: 'coreweave',
 			kind: 'invests-in',
 			label: '~US$2bn+, #2 holder',
-			detail: 'Jan 2026: US$2bn at US$87.20/share; plus US$6.3bn capacity backstop to 2032.',
+			detail:
+				'Jan 2026: US$2bn at US$87.20/share; separately, a Sep 2025 US$6.3bn order obliges Nvidia to buy unsold capacity through Apr 2032.',
 			sources: [
-				'https://datacenterknowledge.com/investing/nvidia-invests-2b-more-in-coreweave-for-5-gw-data-center-push'
+				'https://nvidianews.nvidia.com/news/nvidia-and-coreweave-strengthen-collaboration-to-accelerate-buildout-of-ai-factories',
+				'https://www.sec.gov/Archives/edgar/data/1769628/000176962825000047/crwv-20250909.htm'
 			]
 		},
 		{
@@ -2086,8 +2121,10 @@ export const aiIndustry: Context = {
 			to: 'intel',
 			kind: 'invests-in',
 			label: 'US$2bn',
-			detail: 'Aug 2025 purchase at US$23/share.',
-			sources: ['https://www.theregister.com/2025/08/25/intel_gets_trumped/']
+			detail: '18 Aug 2025 purchase of common stock at US$23/share.',
+			sources: [
+				'https://www.intc.com/news-events/press-releases/detail/1746/softbank-group-and-intel-corporation-sign-2b-investment'
+			]
 		},
 		{
 			from: 'united-states-government',
@@ -2095,9 +2132,8 @@ export const aiIndustry: Context = {
 			kind: 'invests-in',
 			label: '~9.9% equity',
 			detail:
-				'Aug 2025: US$8.9bn of CHIPS grants and Secure Enclave funds converted to 433m shares; warrant for 5% more.',
+				'Aug 2025: US$8.9bn of unpaid CHIPS grants (US$5.7bn) and Secure Enclave funds (US$3.2bn) converted to 433.3m shares at US$20.47; 5-year warrant for 5% more at US$20, exercisable only if Intel drops below 51% of its foundry.',
 			sources: [
-				'https://www.theregister.com/2025/08/25/intel_gets_trumped/',
 				'https://www.intc.com/news-events/press-releases/detail/1748/intel-and-trump-administration-reach-historic-agreement-to'
 			]
 		},
@@ -2119,7 +2155,7 @@ export const aiIndustry: Context = {
 			label: '~11%, EUR1.3bn',
 			detail: 'ASML led Sept 2025 Series C (EUR1.7bn at EUR11.7bn).',
 			sources: [
-				'https://www.asml.com/en/news/press-releases/2025/asml-mistral-ai-enter-strategic-partnership'
+				'https://investor.asml.com/news-releases/news-release-details/asml-mistral-ai-enter-strategic-partnership'
 			]
 		},
 		{
@@ -2129,7 +2165,8 @@ export const aiIndustry: Context = {
 			label: 'Led EUR3bn round',
 			detail: 'Sept 2026 Series D at >EUR21bn led by Samsung.',
 			sources: [
-				'https://www.euronews.com/2026/09/08/mistral-ai-raises-record-3-billion-in-samsung-led-funding-round'
+				'https://mistral.ai/news/mistral-makes-sovereign-open-weight-ai-to-frontier/',
+				'https://news.samsung.com/global/samsung-and-mistral-ai-announce-strategic-partnership-for-intelligence-driven-semiconductor-infrastructure'
 			]
 		},
 		{
@@ -2179,7 +2216,10 @@ export const aiIndustry: Context = {
 			kind: 'funds',
 			label: 'State capital',
 			detail: 'MGX founded by Mubadala and G42, chaired by Sheikh Tahnoon.',
-			sources: ['https://www.mgx.ae/en/news']
+			sources: [
+				'https://www.mgx.ae/news-insights/abu-dhabi-launches-comprehensive-global-investment-strategy-artificial-intelligence',
+				'https://www.mgx.ae/our-board'
+			]
 		},
 		{
 			from: 'china-big-fund',
@@ -2187,19 +2227,15 @@ export const aiIndustry: Context = {
 			kind: 'invests-in',
 			label: 'State equity',
 			detail: 'Big Fund I/II are major SMIC shareholders; Phase III RMB344bn (2024).',
-			sources: [
-				'https://www.reuters.com/technology/china-sets-up-475-bln-state-fund-boost-semiconductor-industry-2024-05-27/'
-			]
+			sources: ['https://www1.hkexnews.hk/listedco/listconews/sehk/2024/0527/2024052700901.pdf']
 		},
 		{
 			from: 'china-government',
 			to: 'china-big-fund',
 			kind: 'funds',
 			label: 'Finance ministry capital',
-			detail: 'MOF and state banks capitalise the Big Fund.',
-			sources: [
-				'https://www.reuters.com/technology/china-sets-up-475-bln-state-fund-boost-semiconductor-industry-2024-05-27/'
-			]
+			detail: 'MOF and the big state banks are among its 19 founding shareholders.',
+			sources: ['https://www1.hkexnews.hk/listedco/listconews/sehk/2024/0527/2024052700901.pdf']
 		},
 		{
 			from: 'taiwan-government',
@@ -2207,7 +2243,7 @@ export const aiIndustry: Context = {
 			kind: 'invests-in',
 			label: '6.38% via NDF',
 			detail:
-				"National Development Fund held 6.38% at 31 Dec 2025, TSMC's largest named holder (the ADR custodian account holds 20.49%).",
+				"National Development Fund held 6.38% at 31 Dec 2025, TSMC's largest named holder (the ADR depositary account holds 20.49%).",
 			sources: [
 				'https://investor.tsmc.com/static/annualReports/2025/english/pdf/2025_tsmc_ar_e_ch4.pdf'
 			]
@@ -2218,12 +2254,12 @@ export const aiIndustry: Context = {
 			kind: 'funds',
 			label: 'JPY2.35tn R&D aid; golden share',
 			detail:
-				'METI R&D grants (JPY631.5bn added Apr 2026) and IPA equity (JPY100bn Feb 2026, JPY150bn Jun 2026) with a golden share.',
+				'METI R&D grants via NEDO (JPY631.5bn approved for FY2026, ~JPY2.35tn in total) and IPA equity (JPY100bn Feb 2026, JPY150bn Jun 2026); the state holds a golden share (reported).',
 			sources: [
-				'https://www.argusmedia.com/de/news-and-insights/latest-market-news/2835708-japan-adds-funding-for-rapidus-semiconductor-project',
-				'https://www.design-reuse.com/news/202530620-rapidus-completes-150-billion-yen-funding-round-from-japan-government/',
-				'https://www.theregister.com/2026/02/27/rapidus_funding/',
-				'https://english.adnkronos.com/2026/02/27/rapidus-gets-267-6-b-yen-in-public-private-funds/'
+				'https://www.ipa.go.jp/pressrelease/2025/press20260227.html',
+				'https://www.ipa.go.jp/pressrelease/2026/press20260605-3.html',
+				'https://www.rapidus.inc/en/news_topics/information/rapidus-secures-267-6-billion-yen-in-funding-from-japan-government-and-private-sector-companies/',
+				'https://eetimes.itmedia.co.jp/ee/spv/2604/13/news082_2.html'
 			]
 		},
 		{
@@ -2234,8 +2270,9 @@ export const aiIndustry: Context = {
 			detail:
 				'Up to JPY1.055tn for TSMC/JASM Kumamoto fabs after METI revised the plans on 16 Oct 2026 (fab 1 JPY409.5bn, fab 2 3nm JPY645.15bn; previously JPY1.208tn).',
 			sources: [
-				'https://cloudnews.tech/japan-approves-tsmcs-3nm-kumamoto-fab-trims-the-subsidies/',
-				'https://www.meti.go.jp/english/policy/0704_001.pdf'
+				'https://www.meti.go.jp/policy/mono_info_service/joho/laws/semiconductor/semiconductor_plan/nintei_tokuteihandoutai_keikaku_01-2.pdf',
+				'https://www.meti.go.jp/policy/mono_info_service/joho/laws/semiconductor/semiconductor_plan/nintei_tokuteihandoutai_keikaku06-2.pdf',
+				'https://eetimes.itmedia.co.jp/ee/articles/2610/19/news041.html'
 			]
 		},
 		{
@@ -2243,9 +2280,11 @@ export const aiIndustry: Context = {
 			to: 'tsmc',
 			kind: 'funds',
 			label: 'US$6.6bn grant',
-			detail: 'CHIPS award for three Arizona fabs (Nov 2024); TSMC pledged US$165bn US investment.',
+			detail:
+				'CHIPS award for three Arizona fabs (Nov 2024); TSMC raised its US investment pledge to US$165bn (Mar 2025).',
 			sources: [
-				'https://www.commerce.gov/news/press-releases/2024/11/biden-harris-administration-announces-chips-incentives-award-tsmc-arizona'
+				'https://www.commerce.gov/news/press-releases/2024/11/biden-harris-administration-announces-chips-incentives-award-tsmc-arizona',
+				'https://pr.tsmc.com/english/news/3210'
 			]
 		},
 		{
@@ -2292,7 +2331,7 @@ export const aiIndustry: Context = {
 			kind: 'implements',
 			label: 'AI Factories/Gigafactories',
 			detail:
-				'Runs tender (opened 30 Jul 2026) for up to seven gigafactories (EUR10bn public, EUR20bn private target); awards early 2027.',
+				'Runs tender (opened 30 Jul 2026) for up to seven gigafactories (up to EUR10bn public, at least EUR20bn private); awards early 2027.',
 			sources: [
 				'https://www.eurohpc-ju.europa.eu/call-tenders-selection-artificial-intelligence-gigafactory-consortia-and-establishment-ai_en'
 			]
@@ -2312,9 +2351,7 @@ export const aiIndustry: Context = {
 			label: 'K-Chips tax credits',
 			detail:
 				'Facility-investment tax credit of 20% for large and mid-sized firms (15% before the 2025 amendment; 30% for SMEs).',
-			sources: [
-				'https://investmentpolicy.unctad.org/investment-policy-monitor/measures/5335/korea-republic-of-raises-corporate-tax-credit-for-semiconductor-sector'
-			]
+			sources: ['https://www.korea.kr/news/policyNewsView.do?newsId=148939772']
 		},
 		{
 			from: 'south-korea-government',
@@ -2322,9 +2359,7 @@ export const aiIndustry: Context = {
 			kind: 'funds',
 			label: 'K-Chips tax credits',
 			detail: 'Same credits; Yongin cluster infrastructure support.',
-			sources: [
-				'https://investmentpolicy.unctad.org/investment-policy-monitor/measures/5335/korea-republic-of-raises-corporate-tax-credit-for-semiconductor-sector'
-			]
+			sources: ['https://www.korea.kr/news/policyNewsView.do?newsId=148939772']
 		},
 		{
 			from: 'uk-government',
@@ -2332,8 +2367,11 @@ export const aiIndustry: Context = {
 			kind: 'funds',
 			label: 'Core budget',
 			detail:
-				'DSIT funds AISI (GBP66m per financial year plus long-term commitments; its predecessor taskforce started with GBP100m in 2023).',
-			sources: ['https://www.aisi.gov.uk/']
+				'DSIT funds AISI (GBP66m per financial year plus long-term commitments; its predecessor, the Foundation Model Taskforce, started with GBP100m in 2023).',
+			sources: [
+				'https://www.aisi.gov.uk/about',
+				'https://www.gov.uk/government/news/initial-100-million-for-expert-taskforce-to-help-uk-build-and-adopt-next-generation-of-safe-ai'
+			]
 		},
 		{
 			from: 'us-bis',
@@ -2342,7 +2380,10 @@ export const aiIndustry: Context = {
 			label: 'China licences',
 			detail:
 				'H200 to China case-by-case since 15 Jan 2026 (50% shipment-ratio cap, certifications, US third-party testing); the 25% duty is a separate proclamation.',
-			sources: ['https://www.govinfo.gov/content/pkg/FR-2026-01-15/html/2026-00789.htm']
+			sources: [
+				'https://www.govinfo.gov/content/pkg/FR-2026-01-15/html/2026-00789.htm',
+				'https://www.whitehouse.gov/presidential-actions/2026/01/adjusting-imports-of-semiconductors-semiconductor-manufacturing-equipment-and-their-derivative-products-into-the-united-states/'
+			]
 		},
 		{
 			from: 'us-bis',
@@ -2359,7 +2400,9 @@ export const aiIndustry: Context = {
 			label: 'Entity List',
 			detail:
 				'Huawei on Entity List since 2019; Ascend use worldwide flagged by BIS guidance (May 2025).',
-			sources: ['https://www.bis.gov/']
+			sources: [
+				'https://www.bis.gov/press-release/department-commerce-announces-rescission-biden-era-artificial-intelligence-diffusion-rule-strengthens'
+			]
 		},
 		{
 			from: 'us-bis',
@@ -2385,7 +2428,7 @@ export const aiIndustry: Context = {
 			detail:
 				'19 Nov 2025: approval for up to 35,000 GB300-equivalents, conditioned on security and reporting requirements.',
 			sources: [
-				'https://commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
 			]
 		},
 		{
@@ -2396,7 +2439,7 @@ export const aiIndustry: Context = {
 			detail:
 				'19 Nov 2025: approval for up to 35,000 GB300-equivalents, with security and reporting conditions.',
 			sources: [
-				'https://commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
 			]
 		},
 		{
@@ -2413,10 +2456,11 @@ export const aiIndustry: Context = {
 			kind: 'regulates',
 			label: 'Export licences',
 			detail:
-				'Licences for EUV, NXT:2000i and newer DUV (since 1 Sep 2023), NXT:1970i/1980i (since 7 Sep 2024) and their servicing to China.',
+				'Licences for EUV (already licensed before 2023), NXT:2000i and newer DUV (since 1 Sep 2023), NXT:1970i/1980i (since 7 Sep 2024) and their servicing to China.',
 			sources: [
 				'https://www.government.nl/latest/news/2024/09/06/the-netherlands-expands-export-control-measure-advanced-semiconductor-manufacturing-equipment',
-				'https://bits-chips.com/article/dutch-minister-pushes-back-on-us-bid-to-tighten-china-chip-controls/'
+				'https://www.asml.com/en/news/press-releases/2024/dutch-governments-updated-export-license-requirement',
+				'https://zoek.officielebekendmakingen.nl/ah-tk-20252026-1903.html'
 			]
 		},
 		{
@@ -2425,9 +2469,7 @@ export const aiIndustry: Context = {
 			kind: 'regulates',
 			label: 'Tool export controls',
 			detail: 'METI licensing of 23 tool categories since 23 Jul 2023 (FEFTA).',
-			sources: [
-				'https://www.csis.org/analysis/csis-translation-updated-japanese-export-controls-high-performance-semiconductor'
-			]
+			sources: ['https://www.meti.go.jp/policy/anpo/law_document/shourei/20230523_gaiyo.pdf']
 		},
 		{
 			from: 'taiwan-government',
@@ -2442,8 +2484,10 @@ export const aiIndustry: Context = {
 			to: 'nvidia',
 			kind: 'regulates',
 			label: 'Customs/antitrust curbs',
-			detail: 'SAMR antitrust probe (2025) and customs blocking H200 imports (Jan 2026).',
+			detail:
+				'SAMR antitrust probe (opened Dec 2024; preliminary violation finding Sep 2025) and customs reportedly blocking H200 imports (Jan 2026).',
 			sources: [
+				'https://www.samr.gov.cn/xw/zj/art/2025/art_66b8363c3a194ba0a394a843d6cf3fd1.html',
 				'https://www.networkworld.com/article/4117031/yea-or-nay-will-nvidia-h200-chips-go-to-china.html'
 			]
 		},
@@ -2453,9 +2497,10 @@ export const aiIndustry: Context = {
 			kind: 'regulates',
 			label: 'Rare-earth controls',
 			detail:
-				'Oct 2025 controls suspended under truce; pause on five elements extended to 10 Jan 2027; April 2025 controls on seven still in force.',
+				'Oct 2025 controls suspended under truce; pause on five elements extended to 10 Jan 2027 (MOFCOM Announcement 2026 No. 58); April 2025 controls on seven still in force.',
 			sources: [
-				'https://www.spglobal.com/energy/en/news-research/latest-news/metals/110926-china-extends-rare-earth-export-suspension-to-january-2027'
+				'https://www.mofcom.gov.cn/zwgk/zcfb/art/2026/art_91466027f465467985942a639a9485f4.html',
+				'https://www.whitehouse.gov/fact-sheets/2025/11/fact-sheet-president-donald-j-trump-strikes-deal-on-economic-and-trade-relations-with-china/'
 			]
 		},
 		{
@@ -2530,7 +2575,8 @@ export const aiIndustry: Context = {
 			label: 'Pre-deployment tests',
 			detail: 'Voluntary testing agreements (first signed Aug 2024), renegotiated 2025-26.',
 			sources: [
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
+				'https://www.nist.gov/news-events/news/2024/08/us-ai-safety-institute-signs-agreements-regarding-ai-safety-research',
+				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing'
 			]
 		},
 		{
@@ -2540,7 +2586,8 @@ export const aiIndustry: Context = {
 			label: 'Pre-deployment tests',
 			detail: 'Voluntary testing agreement.',
 			sources: [
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
+				'https://www.nist.gov/news-events/news/2024/08/us-ai-safety-institute-signs-agreements-regarding-ai-safety-research',
+				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing'
 			]
 		},
 		{
@@ -2550,8 +2597,7 @@ export const aiIndustry: Context = {
 			label: 'Pre-deployment tests',
 			detail: 'Agreement announced 5 May 2026.',
 			sources: [
-				'https://www.nist.gov/node/1911491',
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
+				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing'
 			]
 		},
 		{
@@ -2561,8 +2607,7 @@ export const aiIndustry: Context = {
 			label: 'Pre-deployment tests',
 			detail: 'Agreement announced 5 May 2026.',
 			sources: [
-				'https://www.nist.gov/node/1911491',
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
+				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing'
 			]
 		},
 		{
@@ -2571,9 +2616,7 @@ export const aiIndustry: Context = {
 			kind: 'part-of',
 			label: 'NIST centre',
 			detail: 'CAISI sits in NIST, Commerce.',
-			sources: [
-				'https://digitalpolicyalert.org/event/39699-center-for-ai-standards-and-innovation-signed-frontier-ai-national-security-testing-agreements-with-google-deepmind-microsoft-and-xai'
-			]
+			sources: ['https://www.nist.gov/caisi']
 		},
 		{
 			from: 'nist',
@@ -2589,7 +2632,9 @@ export const aiIndustry: Context = {
 			kind: 'oversees',
 			label: 'Pre-deployment tests',
 			detail: 'AISI tests Claude models before release.',
-			sources: ['https://www.aisi.gov.uk/']
+			sources: [
+				'https://www.aisi.gov.uk/blog/pre-deployment-evaluation-of-anthropics-upgraded-claude-3-5-sonnet'
+			]
 		},
 		{
 			from: 'uk-aisi',
@@ -2597,7 +2642,7 @@ export const aiIndustry: Context = {
 			kind: 'oversees',
 			label: 'Pre-deployment tests',
 			detail: 'AISI tests OpenAI models before release.',
-			sources: ['https://www.aisi.gov.uk/']
+			sources: ['https://www.aisi.gov.uk/blog/pre-deployment-evaluation-of-openais-o1-model']
 		},
 		{
 			from: 'uk-aisi',
@@ -2747,7 +2792,7 @@ export const aiIndustry: Context = {
 			kind: 'oversees',
 			label: 'Sheikh Tahnoon chairs',
 			detail: 'Sheikh Tahnoon chairs.',
-			sources: ['https://www.g42.ai']
+			sources: ['https://www.mgx.ae/our-board']
 		},
 		{
 			from: 'openai',
@@ -2756,9 +2801,7 @@ export const aiIndustry: Context = {
 			label: 'Frontier models',
 			detail:
 				'Lead rivals in enterprise and coding; Anthropic run-rate revenue >US$30bn (Apr 2026).',
-			sources: [
-				'https://www.hpcwire.com/off-the-wire/anthropic-signs-google-broadcom-deal-to-add-multi-gigawatt-tpu-capacity/'
-			]
+			sources: ['https://www.anthropic.com/news/google-broadcom-partnership-compute']
 		},
 		{
 			from: 'openai',
