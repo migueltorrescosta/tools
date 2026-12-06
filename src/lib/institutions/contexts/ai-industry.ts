@@ -992,8 +992,7 @@ export const aiIndustry: Context = {
 			overlaps: [],
 			sources: [
 				'https://www.mediaoffice.abudhabi/en/technology/global-tech-alliance-launches-stargate-uae/',
-				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports',
-				'https://www.govinfo.gov/content/pkg/FR-2026-07-14/html/2026-14132.htm'
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
 			]
 		},
 		{
@@ -2440,7 +2439,7 @@ export const aiIndustry: Context = {
 			from: 'us-bis',
 			to: 'g42',
 			kind: 'regulates',
-			label: 'licence-free chips until Apr 2027',
+			label: 'Licence-free chips to Apr 2027',
 			detail:
 				'19 Nov 2025: approval for up to 35,000 GB300-equivalents, conditioned on security and reporting requirements. A rule effective 10 Jul 2026 lets G42 and Core42 receive advanced AI chips without a licence until 6 Apr 2027 unless BIS extends it.',
 			sources: [
@@ -2633,7 +2632,7 @@ export const aiIndustry: Context = {
 			kind: 'part-of',
 			label: 'NIST centre',
 			detail: 'CAISSI sits in NIST, Commerce.',
-			sources: ['https://www.nist.gov/caisi']
+			sources: ['https://www.nist.gov/caissi']
 		},
 		{
 			from: 'nist',
