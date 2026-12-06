@@ -94,7 +94,7 @@ export const routes: ToolRoute[] = [
 	{
 		path: '/institutions',
 		name: 'Institutions',
-		description: 'Who does what across the EU, Portugal, AI, money, the internet and health.',
+		description: 'Who does what: EU, Portugal, AI, money, internet, health.',
 		group: 'Data and politics'
 	},
 	{

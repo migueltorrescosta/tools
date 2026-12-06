@@ -9,7 +9,6 @@ const SSM_REG = 'https://eur-lex.europa.eu/eli/reg/2013/1024/oj';
 const SSM = 'https://www.bankingsupervision.europa.eu/about/thessm/html/index.en.html';
 const SRM_REG = 'https://eur-lex.europa.eu/eli/reg/2014/806/oj';
 const SRF = 'https://www.srb.europa.eu/en/single-resolution-fund';
-const BRRD = 'https://eur-lex.europa.eu/eli/dir/2014/59/oj';
 const DGSD = 'https://eur-lex.europa.eu/eli/dir/2014/49/oj';
 const ESM_TREATY = 'https://www.esm.europa.eu/legal-documents/esm-treaty';
 const ESRB_REG = 'https://eur-lex.europa.eu/eli/reg/2010/1092/oj';
@@ -1088,7 +1087,7 @@ export const money: Context = {
 					note: 'The SRF funds resolutions since 2016; the national fund keeps earlier cases.'
 				}
 			],
-			sources: ['https://www.fundoderesolucao.pt', BRRD]
+			sources: ['https://www.fundoderesolucao.pt', 'https://eur-lex.europa.eu/eli/dir/2014/59/oj']
 		},
 		{
 			id: 'fgd',
