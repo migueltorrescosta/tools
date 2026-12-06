@@ -29,7 +29,7 @@ export const health: Context = {
 			seat: 'Geneva',
 			url: 'https://www.who.int',
 			summary:
-				'UN specialised agency for global health; the US says its exit took effect 22 Jan 2026 (WHO referred it to its governing bodies).',
+				'UN specialised agency for global health; the US says its exit took effect 22 Jan 2026, but the May 2026 Assembly still counts it as a member in arrears.',
 			responsibilities: [
 				'International Health Regulations: declares public health emergencies of international concern',
 				'Sets norms and guidelines; prequalifies medicines and vaccines',
@@ -54,6 +54,7 @@ export const health: Context = {
 			sources: [
 				'https://www.who.int/about',
 				'https://www.who.int/news/item/24-01-2026-who-statement-on-notification-of-withdrawal-of-the-united-states',
+				'https://apps.who.int/gb/ebwha/pdf_files/WHA79/A79_R2-en.pdf',
 				'https://www.who.int/news/item/19-09-2025-amended-international-health-regulations-enter-into-force'
 			]
 		},
