@@ -5,7 +5,7 @@ export const euInternational: Context = {
 	title: 'EU and international',
 	summary:
 		"The EU's institutions, agencies and funding programmes, the Council of Europe, the UN system and the international courts.",
-	asOf: '2026-11-15',
+	asOf: '2026-12-06',
 	institutions: [
 		{
 			id: 'european-union',
@@ -509,7 +509,8 @@ export const euInternational: Context = {
 			sources: [
 				'https://www.eppo.europa.eu/about/background_en',
 				'https://www.eppo.europa.eu/about/members_en',
-				'https://eucrim.eu/news/andres-ritter-succeeds-laura-kovesi-as-european-chief-prosecutor/'
+				'https://www.eppo.europa.eu/about/members/hungary_en',
+				'https://www.eppo.europa.eu/media/news/andres-ritter-appointed-next-european-chief-prosecutor-2026-03-10_en'
 			]
 		},
 		{
@@ -729,7 +730,10 @@ export const euInternational: Context = {
 					note: 'ITU deals with global telecom standards and cyber capacity; ENISA with EU cybersecurity policy.'
 				}
 			],
-			sources: ['https://www.enisa.europa.eu/about-enisa/who-we-are']
+			sources: [
+				'https://www.enisa.europa.eu/about-enisa/who-we-are',
+				'https://commission.europa.eu/news-and-media/news/new-measures-strengthen-cybersecurity-resilience-and-capabilities-2026-01-20_en'
+			]
 		},
 		{
 			id: 'eu-ai-office',
@@ -765,7 +769,6 @@ export const euInternational: Context = {
 			],
 			sources: [
 				'https://digital-strategy.ec.europa.eu/en/policies/ai-office',
-				'https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/',
 				'https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng'
 			]
 		},
@@ -906,7 +909,7 @@ export const euInternational: Context = {
 			],
 			sources: [
 				'https://research-and-innovation.ec.europa.eu/funding/funding-opportunities/funding-programmes-and-open-calls/horizon-europe_en',
-				'https://sciencebusiness.net/planning-fp10/fp10-meets-competitiveness-fund-we-can-have-both-says-commissioner',
+				'https://european-research-area.ec.europa.eu/news/ec-presents-proposal-next-framework-programme',
 				'https://commission.europa.eu/strategy-and-policy/eu-budget/long-term-eu-budget/eu-budget-2028-2034_en'
 			]
 		},
@@ -1186,7 +1189,8 @@ export const euInternational: Context = {
 			],
 			sources: [
 				'https://home-affairs.ec.europa.eu/policies/schengen/schengen-area_en',
-				'https://home-affairs.ec.europa.eu/policies/schengen/smart-borders/entry-exit-system_en'
+				'https://home-affairs.ec.europa.eu/policies/schengen/smart-borders/entry-exit-system_en',
+				'https://home-affairs.ec.europa.eu/news/main-differences-between-ees-and-etias-what-travellers-need-know-2026-04-28_en'
 			]
 		},
 		{
@@ -1530,7 +1534,8 @@ export const euInternational: Context = {
 			founded: '1948',
 			seat: 'Geneva',
 			url: 'https://www.who.int',
-			summary: 'UN specialised agency for global health; US exit took effect 22 Jan 2026.',
+			summary:
+				'UN specialised agency for global health; the US says its exit took effect 22 Jan 2026 (WHO referred it to its governing bodies).',
 			responsibilities: [
 				'International Health Regulations (amended 2024)',
 				'Pandemic Agreement adopted May 2025',
@@ -1546,6 +1551,7 @@ export const euInternational: Context = {
 			],
 			sources: [
 				'https://www.who.int/about',
+				'https://www.who.int/news/item/24-01-2026-who-statement-on-notification-of-withdrawal-of-the-united-states',
 				'https://www.who.int/news/item/20-05-2025-world-health-assembly-adopts-historic-pandemic-agreement-to-make-the-world-more-equitable-and-safer-from-future-pandemics'
 			]
 		},
@@ -1651,7 +1657,7 @@ export const euInternational: Context = {
 			level: 'global',
 			founded: '1944',
 			seat: 'Washington, D.C.',
-			url: 'https://www.imf.org',
+			url: 'https://www.imf.org/en/Home',
 			summary:
 				'Bretton Woods institution for monetary cooperation, surveillance and balance-of-payments lending.',
 			responsibilities: [
@@ -1758,7 +1764,8 @@ export const euInternational: Context = {
 				'https://www.icc-cpi.int/about/the-court',
 				'https://asp.icc-cpi.int/states-parties',
 				'https://treaties.un.org/doc/Publication/CN/2026/CN.264.2026-Eng.pdf',
-				'https://www.hrw.org/news/2026/04/24/hungarys-road-back-to-the-rule-of-law-runs-through-the-icc'
+				'https://www.icc-cpi.int/news/statement-presidency-assembly-states-parties-withdrawals-rome-statute-burkina-faso-mali-and',
+				'https://www.icc-cpi.int/news/international-criminal-court-welcomes-decision-hungary-remain-state-party-rome-statute'
 			]
 		},
 		{
@@ -1889,7 +1896,9 @@ export const euInternational: Context = {
 			overlaps: [],
 			sources: [
 				'https://www.whitehouse.gov/presidential-actions/2026/01/withdrawing-the-united-states-from-international-organizations-conventions-and-treaties-that-are-contrary-to-the-interests-of-the-united-states/',
-				'https://www.aljazeera.com/news/2026/1/8/trump-to-withdraw-us-from-dozens-of-un-international-organisations'
+				'https://www.whitehouse.gov/presidential-actions/2025/02/withdrawing-the-united-states-from-and-ending-funding-to-certain-united-nations-organizations-and-reviewing-united-states-support-to-all-international-organizations/',
+				'https://www.state.gov/releases/office-of-the-spokesperson/2026/01/termination-of-u-s-membership-in-the-world-health-organization-who-joint-statement-by-secretary-of-state-rubio-and-secretary-of-health-and-human-services-kennedy',
+				'https://www.state.gov/releases/office-of-the-spokesperson/2025/07/the-united-states-withdraws-from-the-united-nations-educational-scientific-and-cultural-organization-unesco'
 			]
 		}
 	],
@@ -1955,7 +1964,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -1965,7 +1975,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -1975,7 +1986,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -1985,7 +1997,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -1995,7 +2008,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2005,7 +2019,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2015,7 +2030,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2025,7 +2041,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2035,7 +2052,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2045,7 +2063,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2055,7 +2074,8 @@ export const euInternational: Context = {
 			to: 'european-union',
 			kind: 'part-of',
 			label: 'EU body/agency',
-			detail: 'Decentralised EU agency or body established under EU law.',
+			detail:
+				'EU body or agency set up under the Treaties or EU law; not one of the seven institutions.',
 			sources: [
 				'https://european-union.europa.eu/institutions-law-budget/institutions-and-bodies/types-institutions-and-bodies_en'
 			]
@@ -2168,7 +2188,8 @@ export const euInternational: Context = {
 			detail:
 				'Parliament and Council jointly appoint the European Chief Prosecutor (Andrés Ritter, from 1 Nov 2026).',
 			sources: [
-				'https://eucrim.eu/news/andres-ritter-succeeds-laura-kovesi-as-european-chief-prosecutor/'
+				'https://www.consilium.europa.eu/en/press/press-releases/2026/03/09/eppo-council-confirms-andres-ritter-as-the-new-european-chief-prosecutor/',
+				'https://www.eppo.europa.eu/media/news/andres-ritter-appointed-next-european-chief-prosecutor-2026-03-10_en'
 			]
 		},
 		{
@@ -2177,7 +2198,7 @@ export const euInternational: Context = {
 			kind: 'appoints',
 			label: 'co-appoints Chief Prosecutor',
 			detail: 'Parliament approved Ritter on 10 March 2026.',
-			sources: ['https://www.europarl.europa.eu/news/en/press-room/20251201IPR31709/']
+			sources: ['https://www.europarl.europa.eu/doceo/document/TA-10-2026-0062_EN.html']
 		},
 		{
 			from: 'european-parliament',
@@ -2271,7 +2292,9 @@ export const euInternational: Context = {
 			kind: 'oversees',
 			label: 'data protection supervision',
 			detail: "EDPS supervises Europol's processing of personal data.",
-			sources: ['https://www.edps.europa.eu/data-protection/our-role-supervisor/europol_en']
+			sources: [
+				'https://www.edps.europa.eu/data-protection/our-role-supervisor/supervision-europol_en'
+			]
 		},
 		{
 			from: 'european-parliament',
@@ -2921,9 +2944,11 @@ export const euInternational: Context = {
 			to: 'united-nations',
 			kind: 'funds',
 			label: 'largest assessed contributor (22%)',
-			detail: 'The US pays 22% of the regular budget but has withheld and cut voluntary funding.',
+			detail:
+				'The US is assessed at the 22% ceiling of the regular budget (2025-2027 scale); a Jan 2026 memorandum ordered it out of 31 UN entities.',
 			sources: [
-				'https://www.aljazeera.com/news/2026/1/8/trump-to-withdraw-us-from-dozens-of-un-international-organisations'
+				'https://digitallibrary.un.org/record/4071844/files/A_RES_79_249-EN.pdf',
+				'https://www.whitehouse.gov/presidential-actions/2026/01/withdrawing-the-united-states-from-international-organizations-conventions-and-treaties-that-are-contrary-to-the-interests-of-the-united-states/'
 			]
 		},
 		{
@@ -2931,8 +2956,12 @@ export const euInternational: Context = {
 			to: 'who',
 			kind: 'competes',
 			label: 'withdrew Jan 2026',
-			detail: 'US membership ended 22 Jan 2026 after a one-year notice.',
-			sources: ['https://www.arabnews.pk/node/2630423']
+			detail:
+				'The US says its membership ended 22 Jan 2026 after a one-year notice; WHO left the withdrawal to its governing bodies, citing unpaid 2024-25 dues.',
+			sources: [
+				'https://www.state.gov/releases/office-of-the-spokesperson/2026/01/termination-of-u-s-membership-in-the-world-health-organization-who-joint-statement-by-secretary-of-state-rubio-and-secretary-of-health-and-human-services-kennedy',
+				'https://www.who.int/news/item/24-01-2026-who-statement-on-notification-of-withdrawal-of-the-united-states'
+			]
 		},
 		{
 			from: 'united-states-government',
@@ -2958,7 +2987,10 @@ export const euInternational: Context = {
 			kind: 'member-of',
 			label: 'largest shareholder, veto',
 			detail: 'About 16.5% of votes; major decisions need 85%.',
-			sources: ['https://www.imf.org/en/About']
+			sources: [
+				'https://www.imf.org/en/about/executive-board/members-quotas',
+				'https://www.congress.gov/crs_external_products/IF/PDF/IF10676/IF10676.11.pdf'
+			]
 		},
 		{
 			from: 'united-states-government',
