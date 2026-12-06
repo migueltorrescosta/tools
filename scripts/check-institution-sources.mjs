@@ -7,7 +7,7 @@
 // and network errors (honouring Retry-After), and a generic User-Agent.
 //
 // Results are cached as JSON keyed by URL, so a rerun only fetches what is new or, with
-// --recheck, what did not come back ok. Statuses:
+// --recheck, what did not come back ok (delete the cache to start over). Statuses:
 //   ok       2xx after redirects (`movedTo` set when it landed on a site root: maybe a soft 404)
 //   blocked  401, 403, 429, 451, 999: a bot wall, not proof the page is gone; open it in a browser
 //   dead     404, 410, or the host no longer resolves
@@ -16,7 +16,7 @@
 // --browser then opens every blocked or error URL in headless Chromium (Playwright) and
 // records what a real browser gets; a page that loads there counts as ok.
 //
-// Usage: node scripts/check-institution-sources.mjs [--cache <file>] [--recheck] [--refresh]
+// Usage: node scripts/check-institution-sources.mjs [--cache <file>] [--recheck]
 //                                                   [--browser] [--context <id>]...
 // Prints a report of everything not ok; the cache defaults to node_modules/.cache/.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -30,11 +30,9 @@ const TIMEOUT_MS = 30_000;
 const RETRIES = 3;
 
 const args = process.argv.slice(2);
-const option = (name, fallback) => {
-	const i = args.indexOf(name);
-	return i === -1 ? fallback : args[i + 1];
-};
-const cacheFile = option('--cache', 'node_modules/.cache/institution-sources.json');
+const cacheFile = args.includes('--cache')
+	? args[args.indexOf('--cache') + 1]
+	: 'node_modules/.cache/institution-sources.json';
 const only = args.flatMap((a, i) => (args[i - 1] === '--context' ? [a] : []));
 
 /** Every URL in a context file, with where it is used: `<context>:<line> <owner>`. */
@@ -70,10 +68,7 @@ try {
 	// no cache yet
 }
 const todo = urls.filter(
-	(url) =>
-		args.includes('--refresh') ||
-		!cache[url] ||
-		(args.includes('--recheck') && cache[url].status !== 'ok')
+	(url) => !cache[url] || (args.includes('--recheck') && cache[url].status !== 'ok')
 );
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
