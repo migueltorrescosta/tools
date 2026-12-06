@@ -1,5 +1,6 @@
 import { aiIndustry } from './contexts/ai-industry';
 import { euInternational } from './contexts/eu-international';
+import { internetStandards } from './contexts/internet-standards';
 import { money } from './contexts/money';
 import { portugal } from './contexts/portugal';
 import type { Context, Part } from './types';
@@ -8,7 +9,13 @@ export type { Context, Part, Relation, Route } from './types';
 export { relationId } from './types';
 
 /** Every context the tool offers, in dropdown order. */
-export const CONTEXTS: Context[] = [euInternational, portugal, aiIndustry, money];
+export const CONTEXTS: Context[] = [
+	euInternational,
+	portugal,
+	aiIndustry,
+	money,
+	internetStandards
+];
 
 /** Whether the part holds every one of these institutions. */
 export function holds(part: Part, ids: string[]): boolean {
