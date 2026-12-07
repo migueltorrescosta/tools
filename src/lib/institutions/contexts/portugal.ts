@@ -2307,9 +2307,9 @@ export const portugal: Context = {
 			from: 'ministry-economy-cohesion',
 			to: 'ai2',
 			kind: 'oversees',
-			label: 'joint tutela (innovation)',
+			label: 'joint tutela',
 			detail:
-				'The Economy minister shares tutela over AI2 with the Education and Finance ministers; he and the Education minister installed its board in May 2026.',
+				'Shares tutela over AI2 with the Education and Finance ministers; with the Education minister, swore in its board on 4 May 2026.',
 			sources: [
 				'https://ani.pt/wp-content/uploads/2026/09/ANI-RC-2025.pdf',
 				'https://portugal.gov.pt/gc25/comunicacao/noticias/agencia-para-a-investigacao-e-inovacao-inicia-novo-ciclo-na-ciencia-e-inovacao'
@@ -2321,7 +2321,7 @@ export const portugal: Context = {
 			kind: 'oversees',
 			label: 'shareholder function',
 			detail:
-				'Finance, Economy and Education ministers jointly hold the shareholder function and tutela over AI2, a public business entity (E.P.E.), and approve its accounts.',
+				'Holds the shareholder function and tutela over AI2, a public business entity (E.P.E.), jointly with the Economy and Education ministers.',
 			sources: ['https://ani.pt/wp-content/uploads/2026/09/ANI-RC-2025.pdf']
 		},
 		{

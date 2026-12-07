@@ -1119,7 +1119,7 @@ export const aiIndustry: Context = {
 			seat: 'Gaithersburg',
 			url: 'https://www.nist.gov/caissi',
 			summary:
-				'Former US AI Safety Institute, renamed CAISI in Jun 2025 and CAISSI after the Sep 2026 order to say "Super Intelligence"; tests frontier models pre-deployment.',
+				'Former US AI Safety Institute; CAISI from Jun 2025, CAISSI after the Sep 2026 "Super Intelligence" order; tests frontier models pre-deployment.',
 			responsibilities: [
 				'Voluntary pre-deployment testing of all major US labs',
 				'Evaluates foreign (e.g. DeepSeek) models',
