@@ -846,13 +846,14 @@ export const aiIndustry: Context = {
 			founded: '2023',
 			seat: 'Beijing',
 			url: 'https://www.moonshot.ai',
-			summary: 'Chinese lab behind Kimi; valued ~US$35bn (Jul 2026), reportedly higher since.',
+			summary:
+				'Chinese lab behind Kimi; reportedly valued ~US$50bn in its last private round (Oct 2026), Hong Kong IPO planned for early 2027.',
 			responsibilities: ['Kimi open-weight models'],
 			obligations: ['China CAC rules'],
 			accountableTo: ['Shareholders (Alibaba, Meituan, Tencent)'],
 			overlaps: [],
 			sources: [
-				'https://www.yicaiglobal.com/news/moonshot-ais-latest-fundraiser-lifts-valuation-to-usd35-billion-amid-kimis-silicon-valley-buzz'
+				'https://news.bgov.com/capital-markets/moonshot-said-to-eye-early-2027-ipo-after-value-hits-50-billion'
 			]
 		},
 		{
@@ -865,14 +866,15 @@ export const aiIndustry: Context = {
 			seat: 'Palo Alto / Tel Aviv',
 			url: 'https://ssi.inc',
 			summary:
-				"Ilya Sutskever's research lab; last confirmed valuation US$32bn (Apr 2025); runs on Google TPUs.",
+				"Ilya Sutskever's research lab; last confirmed valuation US$32bn (Apr 2025); trains on Google TPUs and, since Jul 2026, Nvidia Vera Rubin.",
 			responsibilities: ['Superintelligence research, no product'],
 			obligations: ['US corporate law'],
 			accountableTo: ['Shareholders'],
 			overlaps: [],
 			sources: [
 				'https://ssi.inc',
-				'https://aimagazine.com/news/safe-superintelligence-sutskever-nvidia-and-a-us-32bn-ai-b'
+				'https://aimagazine.com/news/safe-superintelligence-sutskever-nvidia-and-a-us-32bn-ai-b',
+				'https://nvidianews.nvidia.com/news/ilya-sutskevers-safe-superintelligence-inc-and-nvidia-announce-long-term-strategic-partnership'
 			]
 		},
 		{
@@ -1100,8 +1102,8 @@ export const aiIndustry: Context = {
 			founded: '1901',
 			seat: 'Gaithersburg',
 			url: 'https://www.nist.gov',
-			summary: 'Commerce standards agency; houses CAISI and the AI Risk Management Framework.',
-			responsibilities: ['AI RMF and standards', 'Hosts CAISI and CHIPS office'],
+			summary: 'Commerce standards agency; houses CAISSI and the AI Risk Management Framework.',
+			responsibilities: ['AI RMF and standards', 'Hosts CAISSI and CHIPS office'],
 			obligations: ['NIST Organic Act'],
 			accountableTo: ['united-states-government (Commerce)'],
 			overlaps: [],
@@ -1109,15 +1111,15 @@ export const aiIndustry: Context = {
 		},
 		{
 			id: 'caisi',
-			name: 'Center for AI Standards and Innovation',
-			acronym: 'CAISI',
+			name: 'Center for Advancing Innovation and Standards for Super Intelligence',
+			acronym: 'CAISSI',
 			kind: 'agency',
 			level: 'national',
 			founded: '2023',
 			seat: 'Gaithersburg',
-			url: 'https://www.nist.gov/caisi',
+			url: 'https://www.nist.gov/caissi',
 			summary:
-				'Former US AI Safety Institute (renamed Jun 2025); tests frontier models pre-deployment.',
+				'Former US AI Safety Institute; CAISI from Jun 2025, CAISSI after the Sep 2026 "Super Intelligence" order; tests frontier models pre-deployment.',
 			responsibilities: [
 				'Voluntary pre-deployment testing of all major US labs',
 				'Evaluates foreign (e.g. DeepSeek) models',
@@ -1132,7 +1134,8 @@ export const aiIndustry: Context = {
 				}
 			],
 			sources: [
-				'https://www.nist.gov/caisi',
+				'https://www.nist.gov/caissi',
+				'https://www.whitehouse.gov/presidential-actions/2026/09/inaugurating-the-era-of-super-intelligence/',
 				'https://web.archive.org/web/20260508044139/https://www.nist.gov/news-events/news/2026/05/caisi-signs-agreements-regarding-frontier-ai-national-security-testing',
 				'https://www.nist.gov/news-events/news/2025/09/caisi-evaluation-deepseek-ai-models-finds-shortcomings-and-risks'
 			]
@@ -2174,10 +2177,11 @@ export const aiIndustry: Context = {
 			to: 'moonshot-ai',
 			kind: 'invests-in',
 			label: 'Major shareholder',
-			detail: "Alibaba led Moonshot's ~US$1bn round in Feb 2024; Moonshot at ~US$35bn (Jul 2026).",
+			detail:
+				"Alibaba led Moonshot's ~US$1bn round in Feb 2024; Moonshot reportedly at ~US$50bn (Oct 2026).",
 			sources: [
 				'https://www.business-standard.com/world-news/alibaba-leads-largest-financing-deal-to-mint-2-5-billion-china-ai-firm-124022701330_1.html',
-				'https://www.yicaiglobal.com/news/moonshot-ais-latest-fundraiser-lifts-valuation-to-usd35-billion-amid-kimis-silicon-valley-buzz'
+				'https://news.bgov.com/capital-markets/moonshot-said-to-eye-early-2027-ipo-after-value-hits-50-billion'
 			]
 		},
 		{
@@ -2188,6 +2192,17 @@ export const aiIndustry: Context = {
 			detail: "Nvidia and Alphabet invested in SSI's Apr 2025 round at US$32bn.",
 			sources: [
 				'https://aimagazine.com/news/safe-superintelligence-sutskever-nvidia-and-a-us-32bn-ai-b'
+			]
+		},
+		{
+			from: 'nvidia',
+			to: 'safe-superintelligence',
+			kind: 'supplies',
+			label: 'Vera Rubin compute',
+			detail:
+				'27 Jul 2026 long-term partnership: SSI gets Nvidia Vera Rubin systems, about ten times its compute, and Nvidia made a further undisclosed investment.',
+			sources: [
+				'https://nvidianews.nvidia.com/news/ilya-sutskevers-safe-superintelligence-inc-and-nvidia-announce-long-term-strategic-partnership'
 			]
 		},
 		{
@@ -2424,11 +2439,12 @@ export const aiIndustry: Context = {
 			from: 'us-bis',
 			to: 'g42',
 			kind: 'regulates',
-			label: 'Export licence',
+			label: 'Licence-free chips to Apr 2027',
 			detail:
-				'19 Nov 2025: approval for up to 35,000 GB300-equivalents, conditioned on security and reporting requirements.',
+				'19 Nov 2025: approval for up to 35,000 GB300-equivalents, conditioned on security and reporting requirements. A rule effective 10 Jul 2026 lets G42 and Core42 receive advanced AI chips without a licence until 6 Apr 2027 unless BIS extends it.',
 			sources: [
-				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports'
+				'https://www.commerce.gov/news/press-releases/2025/11/statement-uae-and-saudi-chip-exports',
+				'https://www.govinfo.gov/content/pkg/FR-2026-07-14/html/2026-14132.htm'
 			]
 		},
 		{
@@ -2615,8 +2631,8 @@ export const aiIndustry: Context = {
 			to: 'nist',
 			kind: 'part-of',
 			label: 'NIST centre',
-			detail: 'CAISI sits in NIST, Commerce.',
-			sources: ['https://www.nist.gov/caisi']
+			detail: 'CAISSI sits in NIST, Commerce.',
+			sources: ['https://www.nist.gov/caissi']
 		},
 		{
 			from: 'nist',

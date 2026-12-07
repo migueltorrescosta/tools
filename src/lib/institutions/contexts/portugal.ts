@@ -710,7 +710,7 @@ export const portugal: Context = {
 			seat: 'Lisbon',
 			url: 'https://aima.gov.pt/',
 			summary:
-				'Administrative migration agency created on 29 Oct 2023 when SEF was abolished; handles residence permits and asylum decisions. President Pedro Portugal Gaspar; board member César Teixeira designated successor in Oct 2026 (appointment pending).',
+				'Administrative migration agency created on 29 Oct 2023 when SEF was abolished; handles residence permits and asylum decisions. President César Teixeira since 1 Nov 2026, succeeding Pedro Portugal Gaspar.',
 			responsibilities: [
 				'Residence permits, renewals and family reunification',
 				'Asylum and international protection decisions',
@@ -740,6 +740,7 @@ export const portugal: Context = {
 				'https://aima.gov.pt/',
 				'https://diariodarepublica.pt/dr/detalhe/decreto-lei/41-2023-213498802',
 				'https://diariodarepublica.pt/dr/detalhe/deliberacao/1543-2025-985743531',
+				'https://diariodarepublica.pt/dr/detalhe/resolucao-conselho-ministros/214-2026-1190825215',
 				'https://www.sabado.pt/portugal/amp/seguranca-social-vai-ser-unica-responsavel-pelo-acolhimento-de-requerentes-de-asilo'
 			]
 		},
@@ -1200,9 +1201,15 @@ export const portugal: Context = {
 				'Decree-Law 210/2026 (SNCTI regime)',
 				'EU state-aid (RDI framework)'
 			],
-			accountableTo: ['ministry-education-science-innovation'],
+			accountableTo: [
+				'ministry-education-science-innovation',
+				'ministry-economy-cohesion',
+				'ministry-finance'
+			],
 			overlaps: [],
 			sources: [
+				'https://ani.pt/wp-content/uploads/2026/09/ANI-RC-2025.pdf',
+				'https://portugal.gov.pt/gc25/comunicacao/noticias/agencia-para-a-investigacao-e-inovacao-inicia-novo-ciclo-na-ciencia-e-inovacao',
 				'https://www.fct.pt/en/nomeacao-do-conselho-de-administracao-da-ai2-agencia-para-a-investigacao-e-inovacao/',
 				'https://portugal.gov.pt/gc25/comunicacao/comunicados/dominios-estrategicos-e-alocacao-orcamental-da-ai2-definidos-ate-outubro-apos-debate-alargado',
 				'https://files.diariodarepublica.pt/1s/2026/11/21300/0006500096.pdf'
@@ -2295,6 +2302,27 @@ export const portugal: Context = {
 			sources: [
 				'https://portugal.gov.pt/gc25/comunicacao/comunicados/dominios-estrategicos-e-alocacao-orcamental-da-ai2-definidos-ate-outubro-apos-debate-alargado'
 			]
+		},
+		{
+			from: 'ministry-economy-cohesion',
+			to: 'ai2',
+			kind: 'oversees',
+			label: 'joint tutela',
+			detail:
+				'Shares tutela over AI2 with the Education and Finance ministers; with the Education minister, swore in its board on 4 May 2026.',
+			sources: [
+				'https://ani.pt/wp-content/uploads/2026/09/ANI-RC-2025.pdf',
+				'https://portugal.gov.pt/gc25/comunicacao/noticias/agencia-para-a-investigacao-e-inovacao-inicia-novo-ciclo-na-ciencia-e-inovacao'
+			]
+		},
+		{
+			from: 'ministry-finance',
+			to: 'ai2',
+			kind: 'oversees',
+			label: 'shareholder function',
+			detail:
+				'Holds the shareholder function and tutela over AI2, a public business entity (E.P.E.), jointly with the Economy and Education ministers.',
+			sources: ['https://ani.pt/wp-content/uploads/2026/09/ANI-RC-2025.pdf']
 		},
 		{
 			from: 'ministry-economy-cohesion',

@@ -1535,7 +1535,7 @@ export const euInternational: Context = {
 			seat: 'Geneva',
 			url: 'https://www.who.int',
 			summary:
-				'UN specialised agency for global health; the US says its exit took effect 22 Jan 2026 (WHO referred it to its governing bodies).',
+				'UN specialised agency for global health; the US says its exit took effect 22 Jan 2026, but the May 2026 Assembly still counts it as a member in arrears.',
 			responsibilities: [
 				'International Health Regulations (amended 2024)',
 				'Pandemic Agreement adopted May 2025',
@@ -1552,6 +1552,7 @@ export const euInternational: Context = {
 			sources: [
 				'https://www.who.int/about',
 				'https://www.who.int/news/item/24-01-2026-who-statement-on-notification-of-withdrawal-of-the-united-states',
+				'https://apps.who.int/gb/ebwha/pdf_files/WHA79/A79_R2-en.pdf',
 				'https://www.who.int/news/item/20-05-2025-world-health-assembly-adopts-historic-pandemic-agreement-to-make-the-world-more-equitable-and-safer-from-future-pandemics'
 			]
 		},
@@ -1889,7 +1890,7 @@ export const euInternational: Context = {
 			responsibilities: [
 				'Permanent UNSC member with veto',
 				'Largest IMF/World Bank shareholder',
-				'Left WHO (Jan 2026), leaving UNESCO (end 2026), UN Human Rights Council; Jan 2026 memo exits 66 bodies'
+				'Says it left WHO (Jan 2026; WHO disputes it), leaving UNESCO (end 2026), UN Human Rights Council; Jan 2026 memo exits 66 bodies'
 			],
 			obligations: ['US Constitution; treaty commitments'],
 			accountableTo: ['US voters, Congress'],
@@ -2955,12 +2956,13 @@ export const euInternational: Context = {
 			from: 'united-states-government',
 			to: 'who',
 			kind: 'competes',
-			label: 'withdrew Jan 2026',
+			label: 'says it left (Jan 2026)',
 			detail:
-				'The US says its membership ended 22 Jan 2026 after a one-year notice; WHO left the withdrawal to its governing bodies, citing unpaid 2024-25 dues.',
+				'The US says its membership ended 22 Jan 2026 after a one-year notice. WHO disputes that the exit is complete: resolution WHA79.2 (22 May 2026) still lists the US among members in arrears and suspends its vote from the 2027 Assembly unless it pays.',
 			sources: [
 				'https://www.state.gov/releases/office-of-the-spokesperson/2026/01/termination-of-u-s-membership-in-the-world-health-organization-who-joint-statement-by-secretary-of-state-rubio-and-secretary-of-health-and-human-services-kennedy',
-				'https://www.who.int/news/item/24-01-2026-who-statement-on-notification-of-withdrawal-of-the-united-states'
+				'https://www.who.int/news/item/24-01-2026-who-statement-on-notification-of-withdrawal-of-the-united-states',
+				'https://apps.who.int/gb/ebwha/pdf_files/WHA79/A79_R2-en.pdf'
 			]
 		},
 		{
