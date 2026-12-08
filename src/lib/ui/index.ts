@@ -9,6 +9,7 @@ export { default as Fold } from './Fold.svelte';
 export { default as Info } from './Info.svelte';
 export { default as Legend } from './Legend.svelte';
 export { default as Maximizable } from './Maximizable.svelte';
+export { default as NumberInput } from './NumberInput.svelte';
 export { default as Output } from './Output.svelte';
 export { default as PageHeader } from './PageHeader.svelte';
 export { default as Panel } from './Panel.svelte';
