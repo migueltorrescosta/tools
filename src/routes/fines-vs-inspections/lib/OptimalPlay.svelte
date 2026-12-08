@@ -3,11 +3,11 @@
 	on the unpaid side, for a risk-neutral or loss-averse player who misreads the dots with chance ε.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { belief, optimalPlay } from '#lib/fines-vs-inspections/model.js';
 	import type { ParamSet } from '#lib/fines-vs-inspections/types.js';
 	import { dataColour } from '#lib/plot.js';
-	import { Answer, Legend, NumberInput, Panel } from '#lib/ui/index.js';
+	import { Alert, Answer, Legend, NumberInput, Panel } from '#lib/ui/index.js';
 	import Chart from './Chart.svelte';
 	import EqFold from './EqFold.svelte';
 	import { num, pct } from './format';
@@ -16,8 +16,15 @@
 	let {
 		sets,
 		R: initialR,
-		temptingShare
-	}: { sets: readonly ParamSet[]; R: number; temptingShare: number } = $props();
+		temptingShare,
+		tail
+	}: {
+		sets: readonly ParamSet[];
+		R: number;
+		temptingShare: number;
+		/** The page's closing lines, when this is its last box. */
+		tail?: Snippet;
+	} = $props();
 
 	// Starts from the simulation's R; changing it here explores without touching the simulation.
 	let R = $state(untrack(() => initialR));
@@ -56,7 +63,7 @@
 			/>
 		</div>
 		{#if !ok}
-			<p class="problem" role="status">Use R above 0, ε from 0 to 0.5 and λ above 0.</p>
+			<Alert tone="warning">Use R above 0, ε from 0 to 0.5 and λ above 0.</Alert>
 		{:else}
 			<Answer headline="Lying pays in {paying} of {sets.length} sets" data-testid="optimal-answer">
 				{lambda === 1 ? 'A risk-neutral player' : `A player with loss aversion ${num(lambda)}`} who misreads
@@ -99,6 +106,7 @@
 			<EqFold keys={['belief', 'threshold', 'score']} summary="belief, threshold and points" />
 		{/if}
 	</div>
+	{@render tail?.()}
 </Panel>
 
 <style>
@@ -123,9 +131,5 @@
 		fill: none;
 		stroke: var(--success);
 		stroke-width: 2;
-	}
-	.problem {
-		color: var(--danger);
-		margin: 0;
 	}
 </style>

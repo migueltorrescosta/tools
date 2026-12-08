@@ -1,7 +1,8 @@
-/** The long CSV: one row per trial. Parsing reports problems by line. No DOM or Svelte imports. */
+/** The long CSV: one row per trial. Parsing reports problems by row. No DOM or Svelte imports. */
+import { parseCsv as parseRecords } from '#lib/symbolic-regression/csv.js';
 import type { Side, Trial } from './types';
 
-export const COLUMNS = [
+const COLUMNS = [
 	'participant',
 	'game',
 	'q',
@@ -47,23 +48,21 @@ function inspected(v: string): boolean | null {
 }
 
 /** At most this many problems are listed. */
-export const MAX_PROBLEMS = 8;
+const MAX_PROBLEMS = 8;
 
 export function parseCsv(text: string): { trials: Trial[]; problems: string[] } {
 	const problems: string[] = [];
 	const trials: Trial[] = [];
-	const lines = text.split(/\r?\n/);
-	const head = (lines[0] ?? '').split(',').map((h) => h.trim().replace(/^"|"$/g, '').toLowerCase());
+	const { header, rows } = parseRecords(text);
+	const head = header.map((h) => h.trim().toLowerCase());
 	const missing = COLUMNS.filter((c) => !head.includes(c.toLowerCase()));
 	if (missing.length) return { trials, problems: [`Missing columns: ${missing.join(', ')}.`] };
 	const at = Object.fromEntries(COLUMNS.map((c) => [c, head.indexOf(c.toLowerCase())]));
 	const games = new Map<string, string>();
 	const profit = new Map<string, Side>();
 	const add = (p: string) => problems.length < MAX_PROBLEMS && problems.push(p);
-	for (let i = 1; i < lines.length; i++) {
-		if (!lines[i].trim()) continue;
-		const cell = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-		const get = (c: (typeof COLUMNS)[number]) => cell[at[c]] ?? '';
+	for (const [r, cell] of rows.entries()) {
+		const get = (c: (typeof COLUMNS)[number]) => (cell[at[c]] ?? '').trim();
 		const [q, F, R, trial] = [
 			Number(get('q')),
 			Number(get('F')),
@@ -76,7 +75,7 @@ export function parseCsv(text: string): { trials: Trial[]; problems: string[] } 
 			side(get('guess')),
 			inspected(get('inspected'))
 		];
-		const where = `Line ${i + 1}`;
+		const where = `Row ${r + 1}`;
 		if (!get('participant') || !get('game')) add(`${where}: participant and game can't be empty.`);
 		else if (!(q >= 0 && q <= 1)) add(`${where}: q must be between 0 and 1.`);
 		else if (!(F >= 0) || !(R > 0) || !Number.isFinite(trial))

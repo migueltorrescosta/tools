@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { games, tally } from './data';
-import { fit, rhat, structuralEffect } from './mcmc';
+import { fit, structuralEffect } from './mcmc';
 import { setEffect, weight } from './model';
 import { diagnostics, fitInput, people, setRows } from './posterior';
 import { DEFAULT_POPULATION, ladder } from './presets';
@@ -42,16 +42,4 @@ describe('fit', () => {
 				10
 			);
 	}, 60_000);
-});
-
-describe('rhat', () => {
-	it('is near 1 for well-mixed chains and large for separated ones', () => {
-		const mixed = Float64Array.from(
-			{ length: 4000 },
-			(_, i) => (Math.sin(i * 12.9898) * 43758.5453) % 1
-		);
-		expect(rhat(mixed, 4)).toBeLessThan(1.02);
-		const apart = Float64Array.from({ length: 4000 }, (_, i) => Math.floor(i / 1000) + (i % 7) / 7);
-		expect(rhat(apart, 4)).toBeGreaterThan(2);
-	});
 });

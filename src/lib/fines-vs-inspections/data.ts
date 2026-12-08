@@ -115,14 +115,11 @@ export interface Rate {
 /** Trials by participant, game and trial number, whatever order the CSV had. */
 const inOrder = (trials: readonly Trial[]): Trial[] =>
 	[...trials].sort(
-		(a, b) =>
-			a.participant.localeCompare(b.participant) ||
-			a.game.localeCompare(b.game) ||
-			a.trial - b.trial
+		(a, b) => cmp(a.participant, b.participant) || cmp(a.game, b.game) || a.trial - b.trial
 	);
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export const AFTER = ['fined', 'cleared', 'trusted'] as const;
-export type After = (typeof AFTER)[number];
+type After = 'fined' | 'cleared' | 'trusted';
 
 /**
  * Profit-side answers on a tempting trial, split by what happened on the trial before:

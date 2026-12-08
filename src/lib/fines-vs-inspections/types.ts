@@ -65,7 +65,6 @@ export interface Trial {
 export interface TruePerson {
 	participant: string;
 	set: string;
-	alpha: number;
 	eps: number;
 	/** Mean lie probability in the baseline game and in the enforcement game. */
 	kappaBaseline: number;

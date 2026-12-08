@@ -119,7 +119,6 @@ export function simulate(pop: Population, sets: readonly ParamSet[]): Simulation
 		people.push({
 			participant: person.id,
 			set: set.label,
-			alpha: person.alpha,
 			eps: person.eps,
 			kappaBaseline,
 			kappaSet

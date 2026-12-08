@@ -1,5 +1,6 @@
 <!-- What a simulated run shows: lying per set, learning, reactions to fines, scores and people. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { afterOutcome, games, learningCurves, tally } from '#lib/fines-vs-inspections/data.js';
 	import { expectedScore, optimalPlay } from '#lib/fines-vs-inspections/model.js';
 	import {
@@ -17,8 +18,15 @@
 	let {
 		result,
 		sets,
-		population
-	}: { result: SimulationResult; sets: readonly ParamSet[]; population: Population } = $props();
+		population,
+		tail
+	}: {
+		result: SimulationResult;
+		sets: readonly ParamSet[];
+		population: Population;
+		/** The page's closing lines, when this is its last box. */
+		tail?: Snippet;
+	} = $props();
 
 	const BLOCK = 20;
 	const cells = $derived(tally(result.trials));
@@ -82,12 +90,9 @@
 	});
 
 	const enforcement = $derived(rows.filter((r) => r.label !== BASELINE));
-	const best = $derived(
-		enforcement.reduce<Row | null>((b, r) => (!b || r.observed < b.observed ? r : b), null)
-	);
-	const worst = $derived(
-		enforcement.reduce<Row | null>((b, r) => (!b || r.observed > b.observed ? r : b), null)
-	);
+	const byLying = $derived([...enforcement].sort((a, b) => a.observed - b.observed));
+	const best = $derived(byLying[0]);
+	const worst = $derived(byLying.at(-1));
 	const base = $derived(rows.find((r) => r.label === BASELINE));
 	const colour = (label: string) =>
 		label === BASELINE ? 'var(--text-muted)' : dataColour(sets.findIndex((s) => s.label === label));
@@ -198,11 +203,11 @@
 			<figcaption>Each person: baseline against their set (true κ)</figcaption>
 			<Chart
 				label="Each person's true lie probability in the baseline game against their set"
+				diagonal
 				x={{ domain: [0, 1], title: 'κ in the baseline game', format: (v) => pct(v) }}
 				y={{ domain: [0, 1], title: 'κ in their set', format: (v) => pct(v) }}
 			>
 				{#snippet children({ sx, sy })}
-					<line x1={sx(0)} y1={sy(0)} x2={sx(1)} y2={sy(1)} class="diag" />
 					{#each result.people as p (p.participant)}
 						<circle
 							cx={sx(p.kappaBaseline)}
@@ -226,6 +231,7 @@
 			summary="reactions, points and regret"
 		/>
 	</div>
+	{@render tail?.()}
 </Panel>
 
 <style>
@@ -242,9 +248,5 @@
 	figcaption {
 		font-weight: 600;
 		font-size: var(--text-sm);
-	}
-	.diag {
-		stroke: var(--border-strong);
-		stroke-dasharray: 4 4;
 	}
 </style>

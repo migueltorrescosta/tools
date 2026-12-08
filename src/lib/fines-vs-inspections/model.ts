@@ -73,7 +73,7 @@ export function expectedScore(
 	o: { q: number; F: number; R: number; eps: number; temptingShare: number }
 ): number {
 	const t = o.temptingShare;
-	const lie = (1 - o.q) * o.R - o.q * o.F;
+	const lie = lieValue(o.q, o.R, o.F);
 	return (
 		(1 - t) * ((1 - o.eps) * aPaid + o.eps * aUnpaid) * o.R +
 		t * ((1 - o.eps) * aUnpaid + o.eps * aPaid) * lie

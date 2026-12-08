@@ -7,9 +7,9 @@ import { quantileSorted } from '#lib/stats.js';
 import { binomial } from '#lib/variates.js';
 import type { Cell, GameInfo } from './data';
 import type { Draws, FitInput } from './mcmc';
-import { rhat, ess } from './mcmc';
-import { expectedScore, optimalPlay, sigmoid } from './model';
-import { BASELINE } from './types';
+import { byChain } from './mcmc';
+import { effectiveSize, splitRhat } from '#lib/deconvolution/bayes.js';
+import { expectedScore, optimalPlay, pPaid, sigmoid } from './model';
 
 /** Indexes the cells of kept participants; the baseline game (q = 0) is set 0. */
 export function fitInput(
@@ -65,7 +65,6 @@ export function personSets(input: FitInput): number[] {
 }
 
 export interface PersonRow {
-	[key: string]: unknown;
 	participant: string;
 	set: string;
 	kappaBaseline: Summary;
@@ -112,8 +111,7 @@ export function typicalKappa(mu: number, sigma: number, d: number): number {
 	return m;
 }
 
-export interface SetRow {
-	[key: string]: unknown;
+interface SetRow {
 	label: string;
 	q: number;
 	F: number;
@@ -135,13 +133,15 @@ export function setRows(d: Draws, input: FitInput): SetRow[] {
 	});
 }
 
-/** Per draw, how many people have κ above x, in the baseline game or in their own set. */
+/**
+ * Per draw, how many people have κ above x: everyone in the baseline game, everyone in their
+ * own set, or only the people in set number `where`.
+ */
 export function countAbove(
 	d: Draws,
 	input: FitInput,
 	x: number,
-	game: 'baseline' | 'set',
-	set?: number
+	where: 'baseline' | 'own' | number
 ): Int32Array {
 	const sets = personSets(input);
 	const D = count(d);
@@ -150,8 +150,9 @@ export function countAbove(
 	for (let k = 0; k < D; k++) {
 		let c = 0;
 		for (let i = 0; i < d.people; i++) {
-			if (set !== undefined && sets[i] !== set) continue;
-			const eta = d.alpha[k * d.people + i] + (game === 'set' ? d.effect[k * d.sets + sets[i]] : 0);
+			if (typeof where === 'number' && sets[i] !== where) continue;
+			const eta =
+				d.alpha[k * d.people + i] + (where === 'baseline' ? 0 : d.effect[k * d.sets + sets[i]]);
 			if (eta > threshold) c++;
 		}
 		out[k] = c;
@@ -175,19 +176,14 @@ export function expectedScores(d: Draws, input: FitInput, info: readonly GameInf
 	return input.sets.map((s, j) => {
 		const members = j === 0 ? sets.map((_, i) => i) : sets.flatMap((v, i) => (v === j ? [i] : []));
 		if (!members.length) return { mean: NaN, lo: NaN, hi: NaN };
+		const game = { q: s.q, F: s.F, R: s.R, temptingShare: share.get(s.label) ?? 0.5 };
 		const xs = new Float64Array(D);
 		for (let k = 0; k < D; k++) {
 			let tot = 0;
 			for (const i of members) {
 				const kappa = sigmoid(d.alpha[k * d.people + i] + d.effect[k * d.sets + j]);
 				const eps = sigmoid(d.errorLogit[k * d.people + i]);
-				tot += expectedScore(1, kappa, {
-					q: s.q,
-					F: s.F,
-					R: s.R,
-					eps,
-					temptingShare: share.get(s.label) ?? 0.5
-				});
+				tot += expectedScore(1, kappa, { ...game, eps });
 			}
 			xs[k] = tot / members.length;
 		}
@@ -195,7 +191,7 @@ export function expectedScores(d: Draws, input: FitInput, info: readonly GameInf
 	});
 }
 
-export interface CheckRow {
+interface CheckRow {
 	participant: string;
 	set: string;
 	observed: number;
@@ -214,7 +210,7 @@ export function predictiveCheck(d: Draws, input: FitInput, seed = 7): CheckRow[]
 			for (let k = 0; k < D; k++) {
 				const kappa = sigmoid(d.alpha[k * d.people + c.person] + d.effect[k * d.sets + c.set]);
 				const eps = sigmoid(d.errorLogit[k * d.people + c.person]);
-				xs[k] = binomial(c.tempting, eps + (1 - eps) * kappa)(prng);
+				xs[k] = binomial(c.tempting, pPaid(false, eps, kappa))(prng);
 			}
 			return {
 				participant: input.people[c.person],
@@ -249,7 +245,7 @@ export function regret(
 	});
 }
 
-export interface Diagnostics {
+interface Diagnostics {
 	worstRhat: number;
 	minEss: number;
 	ok: boolean;
@@ -262,11 +258,9 @@ export function diagnostics(d: Draws): Diagnostics {
 	for (let s = 1; s < d.sets; s++)
 		scalars.push(Float64Array.from({ length: D }, (_, k) => d.effect[k * d.sets + s]));
 	if (d.mode === 'structural') scalars.push(d.beta, d.gamma, d.delta);
-	const r = scalars.map((x) => rhat(x, d.chains));
-	const e = scalars.map((x) => ess(x, d.chains));
+	const r = scalars.map((x) => splitRhat(byChain(x, d.chains)));
+	const e = scalars.map((x) => effectiveSize(byChain(x, d.chains)));
 	const worstRhat = Math.max(...r);
 	const minEss = Math.min(...e);
 	return { worstRhat, minEss, ok: worstRhat < 1.05 && minEss > 100 };
 }
-
-export const isBaseline = (label: string, q: number) => label === BASELINE || q === 0;

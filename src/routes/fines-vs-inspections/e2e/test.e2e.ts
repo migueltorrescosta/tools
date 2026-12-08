@@ -85,6 +85,7 @@ test('fits a pasted CSV and reports problems in it', async ({ page }) => {
 	await page.getByRole('button', { name: /Estimate/ }).click();
 	await page.getByText('My CSV', { exact: true }).click();
 	await page.getByTestId('csv').fill('participant,game\np1,x');
+	await page.getByTestId('csv').blur();
 	await expect(page.getByText(/Missing columns: q/)).toBeVisible();
 	await expect(page.getByTestId('run')).toBeDisabled();
 	const head = 'participant,game,q,F,R,trial,profit_side,correct_side,guess,inspected';
@@ -103,6 +104,7 @@ test('fits a pasted CSV and reports problems in it', async ({ page }) => {
 				);
 			}
 	await page.getByTestId('csv').fill([head, ...rows].join('\n'));
+	await page.getByTestId('csv').blur();
 	await page.getByTestId('run').click();
 	await expect(page.getByTestId('fit-answer')).toContainText('S deters most', { timeout: 60_000 });
 });

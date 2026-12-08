@@ -19,9 +19,9 @@
 	import {
 		Alert,
 		Button,
+		Field,
 		NumberInput,
 		PageHeader,
-		Panel,
 		References,
 		RunControls,
 		SegmentedControl,
@@ -41,7 +41,13 @@
 	// ---- Simulate ----
 	let population = $state<Population>({ ...DEFAULT_POPULATION });
 	let sets = $state<ParamSet[]>(ladder(DEFAULT_POPULATION.R));
-	let sim = $state.raw<SimulationResult | null>(null);
+	/** The last run, with the sets and population it ran with (edits after it don't change it). */
+	interface SimRun {
+		result: SimulationResult;
+		sets: ParamSet[];
+		population: Population;
+	}
+	let sim = $state.raw<SimRun | null>(null);
 	let simKey = $state('');
 	const key = $derived(JSON.stringify({ population, sets }));
 	const simStale = $derived(sim !== null && key !== simKey);
@@ -95,7 +101,8 @@
 	});
 
 	function runSimulation() {
-		sim = simulate($state.snapshot(population), $state.snapshot(sets));
+		const run = { sets: $state.snapshot(sets), population: $state.snapshot(population) };
+		sim = { ...run, result: simulate(run.population, run.sets) };
 		simKey = key;
 	}
 
@@ -106,7 +113,7 @@
 	let downloadUrl = $state('');
 	$effect(() => {
 		if (!sim) return;
-		const url = URL.createObjectURL(new Blob([toCsv(sim.trials)], { type: 'text/csv' }));
+		const url = URL.createObjectURL(new Blob([toCsv(sim.result.trials)], { type: 'text/csv' }));
 		downloadUrl = url;
 		return () => URL.revokeObjectURL(url);
 	});
@@ -133,10 +140,9 @@
 	let fitted = $state.raw<FitView | null>(null);
 
 	const parsed = $derived(source === 'csv' ? parseCsv(csvText) : null);
-	const fitProblems = $derived.by(() => {
+	/** Problems with the Advanced settings, which open that line. */
+	const settingProblems = $derived.by(() => {
 		const out: string[] = [];
-		if (source === 'simulation' && !sim) out.push('Run a simulation first, or paste a CSV.');
-		if (source === 'csv') out.push(...(parsed?.problems ?? []));
 		if (!(exclusion > 0 && exclusion <= 100))
 			out.push('Use an exclusion threshold above 0% and at most 100%.');
 		const o = fitOptions;
@@ -150,17 +156,17 @@
 			out.push('Use at least 100 warm-up steps and 50 draws.');
 		return out;
 	});
+	const fitProblems = $derived([
+		...(source === 'simulation' && !sim ? ['Run a simulation first, or paste a CSV.'] : []),
+		...(parsed?.problems ?? []),
+		...settingProblems
+	]);
 	$effect(() => {
-		if (
-			fitProblems.some(
-				(p) => p.includes('sampler') || p.includes('warm-up') || p.includes('exclusion')
-			)
-		)
-			fitAdvanced = true;
+		if (settingProblems.length) fitAdvanced = true;
 	});
 
 	async function runFit() {
-		const trials = source === 'simulation' ? sim?.trials : parsed?.trials;
+		const trials = source === 'simulation' ? sim?.result.trials : parsed?.trials;
 		if (!trials) return;
 		const cells = tally(trials);
 		const info = games(cells);
@@ -176,10 +182,10 @@
 		const truth =
 			source === 'simulation' && sim
 				? {
-						people: sim.people,
+						people: sim.result.people,
 						kappa: new Map([
 							[BASELINE, truthKappa(BASELINE, sim)],
-							...sets.map((s) => [s.label, truthKappa(s.label, sim!)] as const)
+							...sim.sets.map((s) => [s.label, truthKappa(s.label, sim!)] as const)
 						])
 					}
 				: undefined;
@@ -206,16 +212,17 @@
 	 * The simulated typical κ of a set: exact for weighted EV (the population average the fit
 	 * estimates); the learner has no closed form, so the mean over that set's people.
 	 */
-	function truthKappa(label: string, run: SimulationResult): number {
-		const p = population;
-		const set = sets.find((s) => s.label === label);
+	function truthKappa(label: string, run: SimRun): number {
+		const p = run.population;
+		const set = run.sets.find((s) => s.label === label);
 		if (p.behaviour === 'weighted') {
 			const d = set
 				? setEffect(weight(set.q, set.gamma, set.delta), p.R, set.F, p.beta, set.moralShift)
 				: 0;
 			return typicalKappa(p.muAlpha, p.sigmaAlpha, d);
 		}
-		const own = set ? run.people.filter((x) => x.set === label) : run.people;
+		const people = run.result.people;
+		const own = set ? people.filter((x) => x.set === label) : people;
 		return mean(own.map((x) => (set ? x.kappaSet : x.kappaBaseline)));
 	}
 
@@ -242,6 +249,11 @@
 	);
 </script>
 
+{#snippet method()}
+	<HowItWorks />
+	<References references={REFERENCES} />
+{/snippet}
+
 <div class="container fvi" data-hydrated={hydrated || undefined}>
 	<PageHeader path="/fines-vs-inspections" />
 
@@ -262,18 +274,20 @@
 		>
 			{#snippet preset()}
 				<div class="preset">
-					<label class="field">
-						<span>Parameter sets</span>
-						<select
-							class="control"
-							value={isLadder ? 'ladder' : 'custom'}
-							onchange={(e) => usePreset(e.currentTarget.value)}
-							data-testid="preset"
-						>
-							<option value="ladder">Equal-value ladder</option>
-							<option value="custom" disabled>Custom</option>
-						</select>
-					</label>
+					<Field label="Parameter sets">
+						{#snippet children(props)}
+							<select
+								class="control"
+								value={isLadder ? 'ladder' : 'custom'}
+								onchange={(e) => usePreset(e.currentTarget.value)}
+								data-testid="preset"
+								{...props}
+							>
+								<option value="ladder">Equal-value ladder</option>
+								<option value="custom" disabled>Custom</option>
+							</select>
+						{/snippet}
+					</Field>
 					<SegmentedControl
 						legend="Behaviour"
 						options={behaviours}
@@ -345,15 +359,20 @@
 				{/if}
 			{/snippet}
 			<div class="status" role="status" data-testid="sim-status">
-				{#if sim}{sim.trials.length.toLocaleString('en')} trials simulated.{/if}
+				{#if sim}{sim.result.trials.length.toLocaleString('en')} trials simulated.{/if}
 				{#if simStale}<span class="stale">Out of date, run again.</span>{/if}
 			</div>
 			{#each populationProblems as p, i (i)}<Alert tone="warning" live={false}>{p}</Alert>{/each}
 		</RunControls>
 
-		<SetsEditor bind:sets {population} problems={setProblems} />
+		<SetsEditor bind:sets {population} problems={setProblems} tail={sim ? undefined : method} />
 
-		{#if sim}<SimResults result={sim} {sets} {population} />{/if}
+		{#if sim}<SimResults
+				result={sim.result}
+				sets={sim.sets}
+				population={sim.population}
+				tail={method}
+			/>{/if}
 	{:else if step === 1}
 		<RunControls
 			title="Estimate"
@@ -375,21 +394,27 @@
 						bind:value={source}
 					/>
 					{#if source === 'csv'}
-						<label class="field wide">
-							<span>Trials, one row each</span>
-							<textarea
-								class="control csv"
-								rows="5"
-								bind:value={csvText}
-								spellcheck="false"
-								placeholder="participant,game,q,F,R,trial,profit_side,correct_side,guess,inspected"
-								data-testid="csv"
-							></textarea>
-						</label>
-						<label class="field">
-							<span>Or upload a file</span>
-							<input type="file" accept=".csv,text/csv" onchange={readFile} />
-						</label>
+						<div class="wide">
+							<Field label="Trials, one row each">
+								{#snippet children(props)}
+									<textarea
+										class="control csv"
+										rows="5"
+										value={csvText}
+										onchange={(e) => (csvText = e.currentTarget.value)}
+										spellcheck="false"
+										placeholder="participant,game,q,F,R,trial,profit_side,correct_side,guess,inspected"
+										data-testid="csv"
+										{...props}
+									></textarea>
+								{/snippet}
+							</Field>
+						</div>
+						<Field label="Or upload a file">
+							{#snippet children(props)}
+								<input type="file" accept=".csv,text/csv" onchange={readFile} {...props} />
+							{/snippet}
+						</Field>
 					{/if}
 				</div>
 			{/snippet}
@@ -429,23 +454,17 @@
 					</span>
 				{/if}
 			</div>
-			{#if source === 'csv' || !sim}
-				{#each fitProblems as p, i (i)}<Alert tone="warning" live={false}>{p}</Alert>{/each}
-			{/if}
+			{#each fitProblems as p, i (i)}<Alert tone="warning" live={false}>{p}</Alert>{/each}
 			{#if fitError}<Alert tone="danger">{fitError}</Alert>{/if}
+			{#if !fitted}{@render method()}{/if}
 		</RunControls>
 
 		{#if fitted}
-			<FitResults {...fitted} />
+			<FitResults {...fitted} tail={method} />
 		{/if}
 	{:else}
-		<OptimalPlay {sets} R={population.R} temptingShare={population.temptingShare} />
+		<OptimalPlay {sets} R={population.R} temptingShare={population.temptingShare} tail={method} />
 	{/if}
-
-	<Panel>
-		<HowItWorks />
-		<References references={REFERENCES} />
-	</Panel>
 </div>
 
 <style>
@@ -458,11 +477,6 @@
 		flex-wrap: wrap;
 		gap: var(--sp-2) var(--sp-4);
 		align-items: flex-end;
-	}
-	.field {
-		display: grid;
-		gap: 4px;
-		font-size: var(--text-sm);
 	}
 	.wide {
 		flex: 1 1 100%;

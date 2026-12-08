@@ -33,7 +33,7 @@ describe('csv', () => {
 		expect(parseCsv('participant,game\np1,S').problems[0]).toMatch(/Missing columns: q/);
 		const bad =
 			'participant,game,q,F,R,trial,profit_side,correct_side,guess,inspected\np1,S,2,1,1,1,left,left,left,trusted';
-		expect(parseCsv(bad).problems).toEqual(['Line 2: q must be between 0 and 1.']);
+		expect(parseCsv(bad).problems).toEqual(['Row 1: q must be between 0 and 1.']);
 	});
 	it('accepts L, R and true/false', () => {
 		const t =

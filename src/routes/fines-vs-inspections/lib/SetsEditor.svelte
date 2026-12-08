@@ -3,7 +3,8 @@
 	import { lieValue, weight } from '#lib/fines-vs-inspections/model.js';
 	import { DEFAULT_SET_BEHAVIOUR } from '#lib/fines-vs-inspections/presets.js';
 	import { BASELINE, type ParamSet, type Population } from '#lib/fines-vs-inspections/types.js';
-	import { Button, NumberInput, Panel } from '#lib/ui/index.js';
+	import type { Snippet } from 'svelte';
+	import { Alert, Button, Field, NumberInput, Panel, ScrollEdges } from '#lib/ui/index.js';
 	import EqFold from './EqFold.svelte';
 	import { num } from './format';
 	import { HELP } from './help';
@@ -11,16 +12,21 @@
 	let {
 		sets = $bindable(),
 		population,
-		problems
-	}: { sets: ParamSet[]; population: Population; problems: string[] } = $props();
+		problems,
+		tail
+	}: {
+		sets: ParamSet[];
+		population: Population;
+		problems: string[];
+		/** The page's closing lines, when this is its last box. */
+		tail?: Snippet;
+	} = $props();
 
 	function add() {
-		const last = sets.at(-1);
-		const q = 0.5;
 		sets.push({
 			label: `Set ${sets.length + 1}`,
-			q,
-			F: last?.F ?? 10,
+			q: 0.5,
+			F: sets.at(-1)?.F ?? 10,
 			...DEFAULT_SET_BEHAVIOUR
 		});
 	}
@@ -28,7 +34,7 @@
 </script>
 
 <Panel title="Parameter sets" info={HELP.sets}>
-	<div class="scroll">
+	<ScrollEdges>
 		<table class="sets" data-testid="sets">
 			<thead>
 				<tr>
@@ -46,14 +52,18 @@
 				{#each sets as set, i (i)}
 					{@const w = weight(set.q, set.gamma, set.delta)}
 					<tr>
-						<td
-							><input
-								class="control label"
-								aria-label="Label of set {i + 1}"
-								value={set.label}
-								oninput={(e) => (set.label = e.currentTarget.value)}
-							/></td
-						>
+						<td>
+							<Field label="Label of set {i + 1}" hideLabel>
+								{#snippet children(props)}
+									<input
+										class="control label"
+										value={set.label}
+										oninput={(e) => (set.label = e.currentTarget.value)}
+										{...props}
+									/>
+								{/snippet}
+							</Field>
+						</td>
 						<td
 							><NumberInput
 								hideLabel
@@ -112,27 +122,25 @@
 				{/each}
 			</tbody>
 		</table>
-	</div>
+	</ScrollEdges>
 	<div class="row">
 		<Button size="sm" onclick={add} data-testid="add-set">Add set</Button>
 		<span class="hint">Everyone plays a {BASELINE} game without inspection first.</span>
 	</div>
-	{#each problems as p, i (i)}<p class="problem" role="status">{p}</p>{/each}
+	{#each problems as p, i (i)}<Alert tone="warning" live={false}>{p}</Alert>{/each}
 	<EqFold
 		keys={learner
 			? ['payoff', 'lieValue', 'learner']
 			: ['payoff', 'lieValue', 'weight', 'weighted', 'isoDeterrence']}
 		summary={learner ? 'payoff, value of a lie, learning' : 'payoff, value of a lie, weighting'}
 	/>
+	{@render tail?.()}
 </Panel>
 
 <style>
-	.scroll {
-		overflow-x: auto;
-		/* Holds the absolutely placed sr-only header inside the scroll box. */
-		position: relative;
-	}
 	.sets {
+		/* The hidden labels (sr-only, absolutely placed) stay inside the scrolled table. */
+		position: relative;
 		border-collapse: collapse;
 		width: 100%;
 		font-size: var(--text-sm);
@@ -150,7 +158,7 @@
 	td :global(input.control) {
 		width: 6.5rem;
 	}
-	.label {
+	td :global(input.label) {
 		width: 8rem;
 	}
 	.out {
@@ -165,10 +173,5 @@
 		align-items: center;
 		gap: var(--sp-2);
 		margin: var(--sp-2) 0;
-	}
-	.problem {
-		color: var(--danger);
-		margin: 0;
-		font-size: var(--text-sm);
 	}
 </style>

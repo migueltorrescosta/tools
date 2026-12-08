@@ -2,11 +2,10 @@
 	import { DECISION_NODE, REWARD_NODE } from '#lib/information-pricing/dataflow.js';
 	import { decisionLabels, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Model } from '#lib/information-pricing/types.js';
-	import { Button, Field, Info, tooltip } from '#lib/ui/index.js';
+	import { Button, Field, Info, NumberInput, tooltip } from '#lib/ui/index.js';
 	import { declaredSymbols, errorAt, freshIds, type RowIds } from './editor';
 	import FormulaInput from './FormulaInput.svelte';
 	import { HELP } from './help';
-	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import SymbolInput from './SymbolInput.svelte';
 
 	let {

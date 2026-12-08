@@ -2,11 +2,10 @@
 	import { defaultParams, familyInfo } from '#lib/information-pricing/distributions.js';
 	import { MAX_SYMBOLS, type ModelError } from '#lib/information-pricing/model.js';
 	import type { Family, Model } from '#lib/information-pricing/types.js';
-	import { Button, Field, Info } from '#lib/ui/index.js';
+	import { Button, Field, Info, NumberInput } from '#lib/ui/index.js';
 	import AddInputMenu from './AddInputMenu.svelte';
 	import { declaredSymbols, errorAt, freeSymbol, freshIds, inputNode, type RowIds } from './editor';
 	import { HELP } from './help';
-	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import SymbolInput from './SymbolInput.svelte';
 
 	let {

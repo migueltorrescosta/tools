@@ -1,5 +1,6 @@
 <!-- What a fit shows: which set deters most, the weighted-EV parameters, the queries, and each person. -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { GameInfo } from '#lib/fines-vs-inspections/data.js';
 	import type { Draws, FitInput } from '#lib/fines-vs-inspections/mcmc.js';
 	import {
@@ -37,7 +38,8 @@
 		input,
 		info,
 		excludedCount,
-		truth
+		truth,
+		tail
 	}: {
 		descriptive: Draws;
 		structural: Draws;
@@ -46,6 +48,8 @@
 		excludedCount: number;
 		/** The simulated latents, when the data came from a simulation. */
 		truth?: { people: readonly TruePerson[]; kappa: ReadonlyMap<string, number> };
+		/** The page's closing lines, when this is its last box. */
+		tail?: Snippet;
 	} = $props();
 
 	const sets = $derived(setRows(descriptive, input));
@@ -75,9 +79,12 @@
 	const counts = $derived.by(() => {
 		const x = threshold / 100;
 		if (!(x > 0 && x < 1)) return null;
-		if (where === 'baseline') return countAbove(descriptive, input, x, 'baseline');
-		if (where === 'own') return countAbove(descriptive, input, x, 'set');
-		return countAbove(descriptive, input, x, 'set', Number(where));
+		return countAbove(
+			descriptive,
+			input,
+			x,
+			where === 'own' || where === 'baseline' ? where : Number(where)
+		);
 	});
 	const group = $derived(
 		where === 'own' || where === 'baseline'
@@ -108,7 +115,14 @@
 		checks.filter((c) => c.observed >= c.predicted.lo && c.observed <= c.predicted.hi).length /
 			checks.length
 	);
-	const diag = $derived([diagnostics(descriptive), diagnostics(structural)]);
+	const diag = $derived.by(() => {
+		const [a, b] = [diagnostics(descriptive), diagnostics(structural)];
+		return {
+			ok: a.ok && b.ok,
+			rhat: num(Math.max(a.worstRhat, b.worstRhat), 3),
+			ess: Math.round(Math.min(a.minEss, b.minEss))
+		};
+	});
 	const truePerson = $derived(new Map(truth?.people.map((p) => [p.participant, p]) ?? []));
 
 	interface ScoreRow {
@@ -303,7 +317,7 @@
 					{/snippet}
 				</Chart>
 			{:else}
-				<p class="problem">Enter a threshold between 0 and 100.</p>
+				<Alert tone="warning" live={false}>Enter a threshold between 0 and 100.</Alert>
 			{/if}
 			<EqFold keys={['countAbove']} summary="a count per draw" />
 		</section>
@@ -335,11 +349,11 @@
 				<figcaption>Recovery: each person's true κ in their set against the estimate</figcaption>
 				<Chart
 					label="True against estimated lie probability per person, with 90% intervals"
+					diagonal
 					x={{ domain: [0, 1], title: 'true κ in their set', format: (v) => pct(v) }}
 					y={{ domain: [0, 1], title: 'estimated κ', format: (v) => pct(v) }}
 				>
 					{#snippet children({ sx, sy })}
-						<line x1={sx(0)} y1={sy(0)} x2={sx(1)} y2={sy(1)} class="diag" />
 						{#each persons as p (p.participant)}
 							{@const t = truePerson.get(p.participant)}
 							{#if t}
@@ -365,11 +379,11 @@
 				<figcaption>Each person: baseline against their set (estimates)</figcaption>
 				<Chart
 					label="Estimated lie probability per person, baseline against their set"
+					diagonal
 					x={{ domain: [0, 1], title: 'κ in the baseline game', format: (v) => pct(v) }}
 					y={{ domain: [0, 1], title: 'κ in their set', format: (v) => pct(v) }}
 				>
 					{#snippet children({ sx, sy })}
-						<line x1={sx(0)} y1={sy(0)} x2={sx(1)} y2={sy(1)} class="diag" />
 						{#each persons as p (p.participant)}
 							<circle
 								cx={sx(p.kappaBaseline.mean)}
@@ -391,11 +405,11 @@
 			<figcaption>Predictive check: {pct(inside)} of people inside their 90% interval</figcaption>
 			<Chart
 				label="Observed against replayed profit-side answers on tempting trials, per person"
+				diagonal
 				x={{ domain: [0, 1], title: 'observed rate', format: (v) => pct(v) }}
 				y={{ domain: [0, 1], title: 'replayed rate (90%)', format: (v) => pct(v) }}
 			>
 				{#snippet children({ sx, sy })}
-					<line x1={sx(0)} y1={sy(0)} x2={sx(1)} y2={sy(1)} class="diag" />
 					{#each checks as c (c.participant)}
 						{@const ok = c.observed >= c.predicted.lo && c.observed <= c.predicted.hi}
 						<line
@@ -419,20 +433,10 @@
 		</figure>
 
 		<div class="diag-line" data-testid="diagnostics">
-			{#if diag.every((d) => d.ok)}
-				<Alert tone="success" live={false}>
-					Chains agree: worst R̂ {num(Math.max(diag[0].worstRhat, diag[1].worstRhat), 3)}, smallest
-					ESS
-					{Math.round(Math.min(diag[0].minEss, diag[1].minEss))}.
-				</Alert>
-			{:else}
-				<Alert tone="warning" live={false}>
-					Chains disagree (worst R̂ {num(Math.max(diag[0].worstRhat, diag[1].worstRhat), 3)},
-					smallest ESS
-					{Math.round(Math.min(diag[0].minEss, diag[1].minEss))}). Add warm-up or draws and run
-					again.
-				</Alert>
-			{/if}
+			<Alert tone={diag.ok ? 'success' : 'warning'} live={false}>
+				Chains {diag.ok ? 'agree' : 'disagree'}: worst R̂ {diag.rhat}, smallest ESS {diag.ess}.
+				{#if !diag.ok}Add warm-up or draws and run again.{/if}
+			</Alert>
 			{#if excludedCount}<p>{excludedCount} careless participants were left out.</p>{/if}
 			<EqFold keys={['rhat', 'exclusion']} summary="R̂ and exclusions" />
 		</div>
@@ -447,6 +451,7 @@
 			/>
 		</Fold>
 	</div>
+	{@render tail?.()}
 </Panel>
 
 <style>
@@ -477,13 +482,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--sp-2);
-	}
-	.diag {
-		stroke: var(--border-strong);
-		stroke-dasharray: 4 4;
-	}
-	.problem {
-		color: var(--danger);
 	}
 	.diag-line p {
 		margin: var(--sp-1) 0 0;

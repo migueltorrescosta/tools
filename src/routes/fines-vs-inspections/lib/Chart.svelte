@@ -12,7 +12,6 @@
 		domain: [number, number];
 		title: string;
 		log?: boolean;
-		ticks?: number[];
 		format?: (v: number) => string;
 	}
 
@@ -21,6 +20,7 @@
 		y,
 		label,
 		height = 260,
+		diagonal = false,
 		children
 	}: {
 		x: AxisSpec;
@@ -28,6 +28,8 @@
 		/** What the chart shows, for screen readers. */
 		label: string;
 		height?: number;
+		/** A dashed y = x line, for charts of one quantity against another. */
+		diagonal?: boolean;
 		children: Snippet<
 			[{ sx: Scale; sy: Scale; box: { left: number; right: number; top: number; bottom: number } }]
 		>;
@@ -43,7 +45,6 @@
 		return (v) => f(Math.log10(Math.max(v, a.domain[0] / 1e6)));
 	};
 	const ticks = (a: AxisSpec) => {
-		if (a.ticks) return a.ticks;
 		if (!a.log) return niceTicks(a.domain[0], a.domain[1], 5);
 		const out: number[] = [];
 		for (let e = Math.floor(Math.log10(a.domain[0])); e <= Math.ceil(Math.log10(a.domain[1])); e++)
@@ -81,6 +82,10 @@
 			title={y.title}
 			grid={[box.left, box.right]}
 		/>
+		{#if diagonal}
+			{@const end = Math.min(x.domain[1], y.domain[1])}
+			<line class="diag" x1={sx(x.domain[0])} y1={sy(y.domain[0])} x2={sx(end)} y2={sy(end)} />
+		{/if}
 		{@render children({ sx, sy, box })}
 	</svg>
 </div>
@@ -89,6 +94,10 @@
 	.frame {
 		max-width: 48rem;
 		min-width: 0;
+	}
+	.diag {
+		stroke: var(--border-strong);
+		stroke-dasharray: 4 4;
 	}
 	.chart {
 		width: 100%;

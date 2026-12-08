@@ -5,12 +5,11 @@
 		PartialAnalysis,
 		ValueOfInformation
 	} from '#lib/information-pricing/analysis/index.js';
-	import { Alert, Button, Fold, Info, Maximizable, Panel } from '#lib/ui/index.js';
+	import { Alert, Button, Fold, Info, Maximizable, NumberInput, Panel } from '#lib/ui/index.js';
 	import { dash, dataColour, inputColour, linear, linePath, money as makeMoney } from './format';
 	import { HELP } from './help';
 	import InputRow from './InputRow.svelte';
 	import LossPlots from './LossPlots.svelte';
-	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import Pending from './Pending.svelte';
 	import PolicyTree from './PolicyTree.svelte';
 	import VoiChart from './VoiChart.svelte';

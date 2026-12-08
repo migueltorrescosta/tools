@@ -42,6 +42,7 @@
 		Field,
 		Info,
 		Maximizable,
+		NumberInput,
 		PageHeader,
 		Panel,
 		References,
@@ -70,7 +71,6 @@
 	import InputsEditor from './lib/InputsEditor.svelte';
 	import { HELP } from './lib/help';
 	import IntermediatesEditor from './lib/IntermediatesEditor.svelte';
-	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import { REFERENCES } from './lib/references';
 	import Results from './lib/Results.svelte';
 
