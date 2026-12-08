@@ -166,15 +166,22 @@
 	});
 
 	async function runFit() {
+		if (running) return;
 		const trials = source === 'simulation' ? sim?.result.trials : parsed?.trials;
 		if (!trials) return;
 		const cells = tally(trials);
 		const info = games(cells);
 		fitError = '';
-		if (!info.some((g) => g.q === 0))
-			return void (fitError = 'The data needs a game without inspection (q = 0) as the baseline.');
+		if (info.filter((g) => g.q === 0).length !== 1)
+			return void (fitError =
+				'The data needs exactly one game without inspection (q = 0), the baseline.');
 		if (info.filter((g) => g.q > 0).length === 0)
 			return void (fitError = 'The data needs at least one game with inspection.');
+		const enforcement = new Map<string, number>();
+		for (const c of cells)
+			if (c.q > 0) enforcement.set(c.participant, (enforcement.get(c.participant) ?? 0) + 1);
+		if ([...enforcement.values()].some((k) => k > 1))
+			return void (fitError = 'Each participant can play only one game with inspection.');
 		const drop = excluded(cells, exclusion / 100);
 		const input = fitInput(cells, info, drop);
 		if (input.people.length < 2)
@@ -184,8 +191,8 @@
 				? {
 						people: sim.result.people,
 						kappa: new Map([
-							[BASELINE, truthKappa(BASELINE, sim)],
-							...sim.sets.map((s) => [s.label, truthKappa(s.label, sim!)] as const)
+							[BASELINE, truthKappa(BASELINE, sim, drop)],
+							...sim.sets.map((s) => [s.label, truthKappa(s.label, sim!, drop)] as const)
 						])
 					}
 				: undefined;
@@ -210,9 +217,9 @@
 
 	/**
 	 * The simulated typical κ of a set: exact for weighted EV (the population average the fit
-	 * estimates); the learner has no closed form, so the mean over that set's people.
+	 * estimates); the learner has no closed form, so the mean over that set's people the fit kept.
 	 */
-	function truthKappa(label: string, run: SimRun): number {
+	function truthKappa(label: string, run: SimRun, drop: ReadonlySet<string>): number {
 		const p = run.population;
 		const set = run.sets.find((s) => s.label === label);
 		if (p.behaviour === 'weighted') {
@@ -221,7 +228,7 @@
 				: 0;
 			return typicalKappa(p.muAlpha, p.sigmaAlpha, d);
 		}
-		const people = run.result.people;
+		const people = run.result.people.filter((x) => !drop.has(x.participant));
 		const own = set ? people.filter((x) => x.set === label) : people;
 		return mean(own.map((x) => (set ? x.kappaSet : x.kappaBaseline)));
 	}
@@ -355,7 +362,9 @@
 						download="fines-vs-inspections.csv"
 						data-testid="download-csv"><span aria-hidden="true">↓</span> Trials (CSV)</Button
 					>
-					<Button onclick={fitThisRun} data-testid="fit-this-run">Fit this run</Button>
+					<Button onclick={fitThisRun} disabled={running} data-testid="fit-this-run"
+						>Fit this run</Button
+					>
 				{/if}
 			{/snippet}
 			<div class="status" role="status" data-testid="sim-status">
@@ -460,7 +469,7 @@
 		</RunControls>
 
 		{#if fitted}
-			<FitResults {...fitted} tail={method} />
+			{#key fitted}<FitResults {...fitted} tail={method} />{/key}
 		{/if}
 	{:else}
 		<OptimalPlay {sets} R={population.R} temptingShare={population.temptingShare} tail={method} />

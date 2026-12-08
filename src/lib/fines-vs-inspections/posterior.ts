@@ -9,7 +9,7 @@ import type { Cell, GameInfo } from './data';
 import type { Draws, FitInput } from './mcmc';
 import { byChain } from './mcmc';
 import { effectiveSize, splitRhat } from '#lib/deconvolution/bayes.js';
-import { expectedScore, optimalPlay, pPaid, sigmoid } from './model';
+import { expectedScore, logit, optimalPlay, pPaid, sigmoid } from './model';
 
 /** Indexes the cells of kept participants; the baseline game (q = 0) is set 0. */
 export function fitInput(
@@ -146,7 +146,7 @@ export function countAbove(
 	const sets = personSets(input);
 	const D = count(d);
 	const out = new Int32Array(D);
-	const threshold = Math.log(x / (1 - x));
+	const threshold = logit(x);
 	for (let k = 0; k < D; k++) {
 		let c = 0;
 		for (let i = 0; i < d.people; i++) {

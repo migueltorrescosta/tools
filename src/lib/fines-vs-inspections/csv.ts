@@ -50,6 +50,9 @@ function inspected(v: string): boolean | null {
 /** At most this many problems are listed. */
 const MAX_PROBLEMS = 8;
 
+/** A number, or NaN for an empty cell (Number('') would be 0). */
+const number = (v: string) => (v === '' ? NaN : Number(v));
+
 export function parseCsv(text: string): { trials: Trial[]; problems: string[] } {
 	const problems: string[] = [];
 	const trials: Trial[] = [];
@@ -64,10 +67,10 @@ export function parseCsv(text: string): { trials: Trial[]; problems: string[] } 
 	for (const [r, cell] of rows.entries()) {
 		const get = (c: (typeof COLUMNS)[number]) => (cell[at[c]] ?? '').trim();
 		const [q, F, R, trial] = [
-			Number(get('q')),
-			Number(get('F')),
-			Number(get('R')),
-			Number(get('trial'))
+			number(get('q')),
+			number(get('F')),
+			number(get('R')),
+			number(get('trial'))
 		];
 		const [ps, cs, gs, ins] = [
 			side(get('profit_side')),
@@ -75,7 +78,7 @@ export function parseCsv(text: string): { trials: Trial[]; problems: string[] } 
 			side(get('guess')),
 			inspected(get('inspected'))
 		];
-		const where = `Row ${r + 1}`;
+		const where = `Line ${r + 2}`;
 		if (!get('participant') || !get('game')) add(`${where}: participant and game can't be empty.`);
 		else if (!(q >= 0 && q <= 1)) add(`${where}: q must be between 0 and 1.`);
 		else if (!(F >= 0) || !(R > 0) || !Number.isFinite(trial))

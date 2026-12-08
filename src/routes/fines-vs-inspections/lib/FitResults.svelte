@@ -410,7 +410,7 @@
 				y={{ domain: [0, 1], title: 'replayed rate (90%)', format: (v) => pct(v) }}
 			>
 				{#snippet children({ sx, sy })}
-					{#each checks as c (c.participant)}
+					{#each checks as c (`${c.participant}/${c.set}`)}
 						{@const ok = c.observed >= c.predicted.lo && c.observed <= c.predicted.hi}
 						<line
 							x1={sx(c.observed / c.tempting)}
