@@ -10,7 +10,7 @@
 	import { HELP } from './help';
 	import InputRow from './InputRow.svelte';
 	import LossPlots from './LossPlots.svelte';
-	import NumberInput from './NumberInput.svelte';
+	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import Pending from './Pending.svelte';
 	import PolicyTree from './PolicyTree.svelte';
 	import VoiChart from './VoiChart.svelte';

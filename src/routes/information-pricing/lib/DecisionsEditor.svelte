@@ -6,7 +6,7 @@
 	import { declaredSymbols, errorAt, freshIds, type RowIds } from './editor';
 	import FormulaInput from './FormulaInput.svelte';
 	import { HELP } from './help';
-	import NumberInput from './NumberInput.svelte';
+	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import SymbolInput from './SymbolInput.svelte';
 
 	let {

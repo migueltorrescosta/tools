@@ -116,6 +116,12 @@ export const routes: ToolRoute[] = [
 		group: 'Science and simulation'
 	},
 	{
+		path: '/fines-vs-inspections',
+		name: 'Fines vs Inspections',
+		description: 'Simulate and fit cheating under inspections and fines.',
+		group: 'Science and simulation'
+	},
+	{
 		path: '/information-pricing',
 		name: 'Information Pricing',
 		description: 'Price what knowing more is worth before you decide.',

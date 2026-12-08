@@ -14,6 +14,7 @@ const ROUTES = [
 	'/symbolic-regression',
 	'/ancilla-mzi',
 	'/information-pricing',
+	'/fines-vs-inspections',
 	'/deconvolution',
 	'/scientific-derivations',
 	'/institutions',

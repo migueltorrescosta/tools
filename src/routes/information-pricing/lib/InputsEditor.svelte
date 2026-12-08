@@ -6,7 +6,7 @@
 	import AddInputMenu from './AddInputMenu.svelte';
 	import { declaredSymbols, errorAt, freeSymbol, freshIds, inputNode, type RowIds } from './editor';
 	import { HELP } from './help';
-	import NumberInput from './NumberInput.svelte';
+	import NumberInput from '#lib/ui/NumberInput.svelte';
 	import SymbolInput from './SymbolInput.svelte';
 
 	let {

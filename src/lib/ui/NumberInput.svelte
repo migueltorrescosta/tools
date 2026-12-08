@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Field, type InfoTopic } from '#lib/ui/index.js';
+	import Field from './Field.svelte';
+	import type { InfoTopic } from './info.js';
 
 	let {
 		label,
