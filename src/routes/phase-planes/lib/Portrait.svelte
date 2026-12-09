@@ -24,6 +24,7 @@
 	import { speedLevel, type ArrowGrid } from '#lib/phase-planes/arrows.js';
 	import type { Separatrix, Trajectory } from '#lib/phase-planes/portrait.js';
 	import type { View } from '#lib/phase-planes/presets.js';
+	import { RADIUS_RANGE } from '#lib/phase-planes/state.js';
 	import { typeName } from '#lib/phase-planes/linear.js';
 	import { Axis } from '#lib/ui/index.js';
 
@@ -227,12 +228,15 @@
 		}
 	}
 
-	const clampView = (v: View): View => ({ ...v, r: Math.min(1e4, Math.max(1e-3, v.r)) });
+	const clampView = (v: View): View => ({
+		...v,
+		r: Math.min(RADIUS_RANGE.max, Math.max(RADIUS_RANGE.min, v.r))
+	});
 
 	/** Zoom by `factor` about the screen point (px, py). */
 	function zoomAt(factor: number, px: number, py: number) {
 		const [wx, wy] = toWorld(px, py);
-		const r = Math.min(1e4, Math.max(1e-3, view.r * factor));
+		const r = Math.min(RADIUS_RANGE.max, Math.max(RADIUS_RANGE.min, view.r * factor));
 		const k = r / view.r;
 		onview({ cx: wx + (view.cx - wx) * k, cy: wy + (view.cy - wy) * k, r });
 	}

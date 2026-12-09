@@ -111,6 +111,16 @@ describe('share state', () => {
 		);
 		expect(d).toEqual({});
 	});
+
+	it('drops a view radius outside the zoom range', () => {
+		for (const r of ['1e308', '1e-300', '2e4', '5e-4'])
+			expect(decodeShareParams(new URLSearchParams(`v=0_0_${r}`)).view).toBeUndefined();
+		expect(decodeShareParams(new URLSearchParams('v=1_2_1e4')).view).toEqual({
+			cx: 1,
+			cy: 2,
+			r: 1e4
+		});
+	});
 });
 
 describe('trajectories and separatrices', () => {

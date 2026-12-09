@@ -75,4 +75,27 @@ describe('Dormand–Prince 5(4)', () => {
 		);
 		expect(integrate(decay, 1, 0, { ...base, maxSteps: 5 }).stop).toBe('steps');
 	});
+
+	it('uses the Hairer–Wanner PI controller, so few steps are rejected', () => {
+		// Rejected steps = (field evaluations − 1) / 6 − accepted steps (FSAL).
+		let evals = 0;
+		const field = (x: number, y: number, out: Float64Array) => {
+			evals++;
+			out[0] = -y;
+			out[1] = x;
+		};
+		const o = integrate(field, 1, 0, {
+			...base,
+			tMax: 100,
+			rtol: 1e-10,
+			atol: 1e-12,
+			maxStepLength: 1e9
+		});
+		const accepted = o.t.length - 1;
+		expect(o.stop).toBe('time');
+		expect(Math.hypot(o.x[accepted] - Math.cos(100), o.y[accepted] - Math.sin(100))).toBeLessThan(
+			2e-9
+		);
+		expect((evals - 1) / 6 - accepted).toBeLessThan(35);
+	});
 });

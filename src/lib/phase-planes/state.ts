@@ -31,6 +31,8 @@ export interface ShareState {
 
 export const RTOL_RANGE = { min: 1e-10, max: 1e-2 } as const;
 export const TMAX_RANGE = { min: 1, max: 1000 } as const;
+/** Half-width of the view: zooming stops here, and share links outside it are ignored. */
+export const RADIUS_RANGE = { min: 1e-3, max: 1e4 } as const;
 export const MAX_SEEDS = 40;
 export const MAX_PARAMS = 12;
 
@@ -111,7 +113,7 @@ export function decodeShareParams(params: URLSearchParams): DecodedShare {
 	const v = params.get('v');
 	if (v !== null) {
 		const nums = finite(v.split(FIELD));
-		if (nums && nums.length === 3 && nums[2] > 0)
+		if (nums && nums.length === 3 && nums[2] >= RADIUS_RANGE.min && nums[2] <= RADIUS_RANGE.max)
 			out.view = { cx: nums[0], cy: nums[1], r: nums[2] };
 	}
 	const s = params.get('s');
