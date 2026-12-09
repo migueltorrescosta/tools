@@ -150,5 +150,35 @@ export const routes: ToolRoute[] = [
 		name: 'Chaos Game',
 		description: 'Jump towards random points and watch fractals appear.',
 		group: 'Science and simulation'
+	},
+	{
+		path: '/liars-game',
+		name: "Liar's Game",
+		description: 'Give least and you are out: outlast the bots.',
+		group: 'Science and simulation'
+	},
+	{
+		path: '/test-results',
+		name: 'Test Results',
+		description: 'What a positive or negative test really means.',
+		group: 'Everyday'
+	},
+	{
+		path: '/bandit',
+		name: 'Multi-Armed Bandit',
+		description: 'Pull hidden slot machines, then race bandit algorithms.',
+		group: 'Science and simulation'
+	},
+	{
+		path: '/phase-planes',
+		name: 'Phase Planes',
+		description: 'Draw phase portraits of 2D differential equations.',
+		group: 'Science and simulation'
+	},
+	{
+		path: '/model-comparison',
+		name: 'Model Comparison',
+		description: 'Fit several models to your data and see which one wins.',
+		group: 'Science and simulation'
 	}
 ];
