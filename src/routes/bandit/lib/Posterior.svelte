@@ -160,7 +160,7 @@
 			>
 			<Button variant="link" tone="muted" onclick={reset} data-testid="reset">Start over</Button>
 		</div>
-		<p class="story" aria-live="polite" data-testid="story">{story}</p>
+		<p class="story" aria-live={playing ? "off" : "polite"} data-testid="story">{story}</p>
 		<Frame
 			x={{ domain: [0, 1], title: 'Chance of paying' }}
 			y={{ domain: [0, 1.05], title: 'Belief', format: () => '' }}
