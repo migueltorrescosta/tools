@@ -52,9 +52,6 @@ export const NOTEBOOK_FIELD: readonly Entry[] = [
 /** Everyone gives half: the conformity equilibrium. */
 export const CONFORMISTS: readonly Entry[] = [entry('half', 5)];
 
-/** All-in bots and one "slightly more": survival is not winning. */
-export const ALL_IN_VS_MORE: readonly Entry[] = [entry('everything', 4), entry('more', 1)];
-
 export const DEFAULT_STATE: ShareState = {
 	mode: 'play',
 	seed: 1,
