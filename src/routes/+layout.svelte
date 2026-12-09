@@ -15,8 +15,12 @@
 	// e2e waits on this before using the bar's controls, whose handlers only exist once hydrated.
 	let hydrated = $state(false);
 	onMount(() => (hydrated = true));
+	// Every tool path is static: one route id stands for all, as TypeScript can't relate a union of
+	// more than 25 route ids to resolve()'s per-route overloads.
 
-	const current = $derived(routes.find((route) => page.url.pathname === resolve(route.path)));
+	const current = $derived(
+		routes.find((route) => page.url.pathname === resolve(route.path as '/'))
+	);
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
