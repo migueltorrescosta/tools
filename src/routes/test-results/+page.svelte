@@ -14,7 +14,7 @@
 		odds,
 		ppv
 	} from '#lib/test-results/bayes.js';
-	import { oneIn, percent, ratio, whole } from '#lib/test-results/format.js';
+	import { oneIn, percent, ratio, roundingNote, whole } from '#lib/test-results/format.js';
 	import { applyPreset, matchPreset, PRESETS } from '#lib/test-results/presets.js';
 	import {
 		DEFAULT_STATE,
@@ -54,13 +54,14 @@
 
 	const test = $derived({ prevalence, sensitivity, specificity });
 	const preset = $derived(matchPreset(test));
-	const n = $derived(population === 'auto' ? autoPopulation(prevalence) : population);
+	const n = $derived(population === 'auto' ? autoPopulation(test) : population);
 	const c = $derived(countsOf(test, n));
 	const pos = $derived(c.tp + c.fp);
 	const neg = $derived(c.fn + c.tn);
 	const sick = $derived(c.tp + c.fn);
 	const positive = $derived(ppv(test));
 	const negative = $derived(npv(test));
+	const note = $derived(roundingNote(test, c));
 
 	function pickPreset(id: string) {
 		const found = PRESETS.find((p) => p.id === id);
@@ -265,6 +266,9 @@
 						</dd>
 					</div>
 				</dl>
+				{#if note}
+					<p class="hint" data-testid="rounding">{note}</p>
+				{/if}
 				<p class="hint">Educational, not a diagnosis: talk to a doctor about your own result.</p>
 			</div>
 		</Panel>
