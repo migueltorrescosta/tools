@@ -72,6 +72,12 @@ test('the race flags too much work', async ({ page }) => {
 	await expect(page.getByTestId('run')).toBeDisabled();
 });
 
+test('a huge arm count in the link is flagged, not drawn', async ({ page }) => {
+	await open(page, '?s=1&k=100000000&v=race');
+	await expect(page.getByText('Use 2 to 10 arms.')).toBeVisible({ timeout: 5_000 });
+	await expect(page.getByTestId('run')).toBeDisabled();
+});
+
 test('stepping one run shows each algorithm’s decision values', async ({ page }) => {
 	await open(page, '?s=5&k=3&v=race');
 	await expect(page.getByTestId('story')).toContainText('No pulls yet');

@@ -6,7 +6,7 @@
 	import type { Snippet } from 'svelte';
 	import { betaPdf, rewardTable } from '#lib/bandit/instance.js';
 	import { POLICY_NAMES, type Settings } from '#lib/bandit/policies.js';
-	import { gameScores, replayArms } from '#lib/bandit/simulate.js';
+	import { gameHeadline, gameScores, replayArms } from '#lib/bandit/simulate.js';
 	import { dataColour } from '#lib/plot.js';
 	import { Answer, Button, Panel } from '#lib/ui/index.js';
 	import { HELP } from './help';
@@ -60,13 +60,7 @@
 	// The algorithms on the same table, averaged over replays of their own coin flips
 	const scores = $derived(over ? gameScores(seed, means, budget, settings) : []);
 	const ts = $derived(over ? replayArms('thompson', seed, means, budget, settings) : []);
-	const beaten = $derived(scores.filter((s) => tally.regret < s.regret - 1e-9));
-	const headline = $derived.by(() => {
-		const r = tally.regret.toFixed(1);
-		if (beaten.length === scores.length) return `Regret ${r}: you beat every algorithm`;
-		if (beaten.length === 0) return `Regret ${r}: every algorithm did better`;
-		return `Regret ${r}: you beat ${beaten.map((s) => POLICY_NAMES[s.id]).join(' and ')}`;
-	});
+	const headline = $derived(gameHeadline(tally.regret, scores));
 	const bestArms = $derived(means.flatMap((m, i) => (m === best ? [armName(i)] : [])));
 
 	/** A small posterior curve per arm, Beta(1 + wins, 1 + losses), scaled to its peak. */
