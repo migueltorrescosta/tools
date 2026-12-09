@@ -35,7 +35,7 @@
 				after round 1 wins. So round 1 is a race to be second smallest, and when everyone gives the
 				same, giving more or less than the rest loses.
 				<Button variant="link" onclick={() => ontry('conformists')} data-testid="try-conformists"
-					>Play five bots that give half, then 1¢ above the poorest</Button
+					>Play five bots that give half, then do this</Button
 				>
 			</li>
 			<li>
