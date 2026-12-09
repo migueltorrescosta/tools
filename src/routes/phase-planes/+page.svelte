@@ -190,14 +190,13 @@
 			? renderTex(`\\dot x = ${tex(parsed.f)}, \\qquad \\dot y = ${tex(parsed.g)}`, true)
 			: ''
 	);
-	const jacobianTex = $derived(
-		good.affine
-			? ''
-			: renderTex(
-					`J(x, y) = ${pmatrix(...(good.jacobian.map(tex) as [string, string, string, string]))}`,
-					true
-				)
-	);
+	let jacobianOpen = $state(false);
+	/** Rendered only while its fold is open; null when too long for KaTeX to lay out quickly. */
+	const jacobianTex = $derived.by(() => {
+		if (good.affine || !jacobianOpen) return '';
+		const t = `J(x, y) = ${pmatrix(...(good.jacobian.map(tex) as [string, string, string, string]))}`;
+		return t.length > 5000 ? null : renderTex(t, true);
+	});
 	const detail = $derived.by(() => {
 		if (!eq) return null;
 		const J = eq.jacobian;
@@ -783,9 +782,11 @@
 							: 'Select a dot to see its equilibrium.'}
 					</p>
 				</div>
-				{#if !good.affine && jacobianTex}
-					<Fold label="Jacobian" summary="J(x, y) in symbols">
-						<Tex html={jacobianTex} />
+				{#if !good.affine}
+					<Fold label="Jacobian" summary="J(x, y) in symbols" bind:open={jacobianOpen}>
+						{#if jacobianTex === null}<p class="hint" data-testid="jacobian-too-long">
+								Too long to show.
+							</p>{:else}<Tex html={jacobianTex} />{/if}
 					</Fold>
 				{/if}
 			</Panel>

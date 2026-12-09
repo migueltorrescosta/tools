@@ -112,4 +112,15 @@ test.describe('phase planes', () => {
 		await expect(page.getByTestId('f')).toHaveValue('y');
 		await expect(page.getByTestId('trajectory')).toHaveCount(1);
 	});
+
+	test('the Jacobian fold renders on opening and refuses a huge one', async ({ page }) => {
+		await open(page);
+		const fold = page.locator('summary', { hasText: 'Jacobian' });
+		await fold.click();
+		await expect(fold.locator('xpath=..').locator('.katex').first()).toBeVisible();
+		const f = encodeURIComponent(Array.from({ length: 120 }, () => 'x').join('*'));
+		await open(page, `?m=e&f=${f}&g=y`);
+		await page.locator('summary', { hasText: 'Jacobian' }).click();
+		await expect(page.getByTestId('jacobian-too-long')).toHaveText('Too long to show.');
+	});
 });
