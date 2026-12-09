@@ -97,10 +97,12 @@ export function autoPopulation({ prevalence: p, sensitivity: se }: TestSpec): nu
 
 /**
  * Whether a share shown as rounded counts (`part` of `whole`) misleads about the exact
- * value: off by more than 2 percentage points and by more than 20 % of the exact value.
+ * value: none or all where the exact value is neither, or off by more than 2 percentage
+ * points and by more than 20 % of the exact value.
  */
 export function countsMislead(exact: number, part: number, whole: number): boolean {
 	if (!(whole > 0) || !Number.isFinite(exact)) return false;
+	if ((part === 0 && exact > 0) || (part === whole && exact < 1)) return true;
 	return Math.abs(part / whole - exact) > Math.max(0.02, 0.2 * exact);
 }
 

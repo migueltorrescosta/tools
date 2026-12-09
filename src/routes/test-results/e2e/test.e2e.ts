@@ -103,6 +103,10 @@ test.describe('test-results', () => {
 		await expect(page.getByTestId('rounding')).toHaveText(
 			'Counts are rounded to whole people; the exact chance is 35%.'
 		);
+		// 0 of 40 positives have it, but the exact PPV is 0.13 %
+		await open(page, '?p=0.000001&se=0.05&sp=0.99996');
+		await expect(page.getByTestId('answer')).toContainText('0 of 40 positives');
+		await expect(page.getByTestId('rounding')).toContainText('the exact chance is 0.12%');
 	});
 
 	test('the clinicians fold shows likelihood ratios', async ({ page }) => {

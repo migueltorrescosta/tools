@@ -107,11 +107,15 @@ describe('counts', () => {
 		const c = counts(rare, autoPopulation(rare));
 		expect(c).toMatchObject({ n: 1_000_000, tp: 1, fp: 1 });
 		expect(countsMislead(ppv(rare), c.tp, c.tp + c.fp)).toBe(true);
-		// 5 % sensitivity: "0 of 40 positives" beside a 0.13 % PPV is within 2 points
+		// 5 % sensitivity: "0 of 40 positives" beside a 0.13 % PPV: none, though some have it
 		const weak = t(1e-6, 0.05, 0.99996);
 		const w = counts(weak, autoPopulation(weak));
 		expect(w).toMatchObject({ tp: 0, fp: 40 });
-		expect(countsMislead(ppv(weak), w.tp, w.tp + w.fp)).toBe(false);
+		expect(countsMislead(ppv(weak), w.tp, w.tp + w.fp)).toBe(true);
+		// All of a group where the exact share is below 100 %, and exact 0 or 100 % shown as such
+		expect(countsMislead(0.9999, 50, 50)).toBe(true);
+		expect(countsMislead(0, 0, 50)).toBe(false);
+		expect(countsMislead(1, 50, 50)).toBe(false);
 		// The mammogram's 5 of 115 is close to its 4.4 %
 		const m = t(0.0059, 0.869, 0.889);
 		const mc = counts(m, 1000);
