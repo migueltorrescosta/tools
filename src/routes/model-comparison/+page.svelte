@@ -11,7 +11,6 @@
 		generate,
 		generateProblems,
 		parseData,
-		scalesOf,
 		trueMean,
 		type Dataset,
 		type GenerateSpec
@@ -212,7 +211,6 @@
 		running = true;
 		const h = startFits(
 			d,
-			scalesOf(d),
 			{ models: [...chosen], noise, priorScale, draws, seed },
 			order,
 			(m, r) => (results = { ...results, [m]: r })

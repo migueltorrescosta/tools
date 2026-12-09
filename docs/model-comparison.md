@@ -11,7 +11,7 @@
 
 ## Models
 
-Each model is a mean curve plus noise. The fit standardises the data once, from the whole dataset: t = (x − x₀)/s_x runs from 0 to 1 (x₀ the first x, s_x the range), u = x / x_max for the power law, ỹ = y / s_y with s_y = max |y|. Parameters live on an unconstrained scale with normal priors (standard deviations below, times the "Prior width" factor):
+Each model is a mean curve plus noise. Each fit standardises the points it uses (all of them, or the first m in the sweep): t = (x − x₀)/s_x runs from 0 to 1 (x₀ the first x, s_x the range), u = x / x_max for the power law, ỹ = y / s_y with s_y = max |y|. Parameters live on an unconstrained scale with normal priors (standard deviations below, times the "Prior width" factor):
 
 | Model       | Formula (user units)       | Free parameters and prior sd |
 | ----------- | -------------------------- | ---------------------------- |
@@ -43,7 +43,7 @@ r means the same early growth rate in the exponential, logistic and Gompertz. No
 
 ## The sweep
 
-"When can you tell them apart?" refits every model to the first m points, at up to 10 cut-offs from max(6, n/5) points to all of them, on a pool of workers (all the data first). The chart plots P(model | data) (generated data) or the stacking weight (other data) against the last x fitted, with the true turning point for a generated logistic or Gompertz. The "Data fitted" slider shows any cut-off in the fit, table and parameters. The standardisation stays that of the whole dataset, so the priors don't change with the cut-off.
+"When can you tell them apart?" refits every model to the first m points, at up to 10 cut-offs from max(6, n/5) points to all of them, on a pool of workers (all the data first). The chart plots P(model | data) (generated data) or the stacking weight (other data) against the last x fitted, with the true turning point for a generated logistic or Gompertz. The "Data fitted" slider shows any cut-off in the fit, table and parameters. Each cut-off standardises its own points, so its priors, like its fit, know nothing of the points after it; the curves still run over the whole dataset's x range.
 
 ## Deliberate choices
 

@@ -6,7 +6,6 @@ import { defaultWorkerCount } from '#lib/worker-pool.js';
 import type { Comparison, FitSettings } from './compare';
 import type { Dataset } from './data';
 import type { FromFitWorker, ToFitWorker } from './fit.worker';
-import type { Scales } from './models';
 
 export interface FitHandle {
 	/** Resolves when every cut-off is done (or rejects with the first error). */
@@ -16,7 +15,6 @@ export interface FitHandle {
 
 export function startFits(
 	data: Dataset,
-	scales: Scales,
 	settings: FitSettings,
 	/** Points per fit, the first one shown first. */
 	counts: readonly number[],
@@ -42,7 +40,7 @@ export function startFits(
 	function next(w: Worker) {
 		const m = queue.shift();
 		if (m === undefined) return;
-		const msg: ToFitWorker = { data, scales, settings, m };
+		const msg: ToFitWorker = { data, settings, m };
 		w.postMessage(msg);
 	}
 	const size = Math.max(1, Math.min(defaultWorkerCount(), counts.length));

@@ -74,7 +74,7 @@ export function parseData(text: string, xCol = 0, yCol = 1): ParsedData {
 	};
 }
 
-/** Standardising scales from the whole dataset. */
+/** Standardising scales of a dataset. */
 export function scalesOf(d: Dataset): Scales {
 	const x0 = d.x[0];
 	const xMax = d.x[d.x.length - 1];
