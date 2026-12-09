@@ -26,7 +26,7 @@
 
 	let input: HTMLInputElement | undefined = $state();
 	function onKey(e: KeyboardEvent) {
-		if (e.key === 'Enter' && flat[0]) goto(resolve(flat[0].path));
+		if (e.key === 'Enter' && flat[0]) goto(resolve(flat[0].path as '/'));
 		if (e.key === 'Escape') query = '';
 	}
 	function onWindowKey(e: KeyboardEvent) {
@@ -73,7 +73,7 @@
 			<ul class="tools-list flat">
 				{#each flat as route, i (route.path)}
 					<li>
-						<a class="tool" class:first={i === 0} href={resolve(route.path)}>
+						<a class="tool" class:first={i === 0} href={resolve(route.path as '/')}>
 							<span class="tool-name">{route.name}</span>
 							<span class="tool-desc">{route.description}</span>
 							{#if i === 0}<span class="enter" aria-hidden="true">Enter ↵</span>{/if}
@@ -89,7 +89,7 @@
 						<ul class="tools-list">
 							{#each tools as route (route.path)}
 								<li>
-									<a class="tool" href={resolve(route.path)}>
+									<a class="tool" href={resolve(route.path as '/')}>
 										<span class="tool-name">{route.name}</span>
 										<span class="tool-desc">{route.description}</span>
 									</a>
