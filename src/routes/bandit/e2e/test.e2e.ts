@@ -61,7 +61,8 @@ test('the race ranks Thompson sampling first and draws regret curves', async ({ 
 	await expect(charts.first()).toHaveAccessibleName(/Lai–Robbins bound reaches/);
 	await page.getByText('Log', { exact: true }).click();
 	await expect(page).toHaveURL(/x=log/);
-	await page.getByLabel('Runs').fill('20');
+	await page.getByText('Advanced', { exact: true }).click();
+	await page.getByLabel('Runs', { exact: true }).fill('20');
 	await expect(page.getByText('Out of date, run again.')).toBeVisible();
 });
 

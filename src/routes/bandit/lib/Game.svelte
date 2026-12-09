@@ -103,18 +103,21 @@
 					style:--arm={dataColour(i)}
 					onclick={() => pull(i)}
 					disabled={over}
-					aria-label="Pull arm {armName(i)}: {tally.wins[i]} wins in {tally.pulls[i]} pulls{over
-						? `, true chance ${mu.toFixed(2)}`
-						: ''}"
 					data-testid="arm-{i}"
 				>
-					<span class="name">Arm {armName(i)}</span>
+					<span class="name"><span class="sr-only">Pull </span>Arm {armName(i)}</span>
 					<svg viewBox="0 0 100 30" aria-hidden="true" class="mini">
 						<path d={curve(i)} />
 						{#if over}<line class="truth" x1={mu * 100} x2={mu * 100} y1="0" y2="30" />{/if}
 					</svg>
-					<span class="tally">{tally.wins[i]} / {tally.pulls[i]}</span>
-					{#if over}<span class="truth-text">chance {mu.toFixed(2)}</span>{/if}
+					<span class="tally"
+						>{tally.wins[i]}<span aria-hidden="true"> / </span><span class="sr-only">
+							wins in
+						</span>{tally.pulls[i]}<span class="sr-only"> pulls</span></span
+					>
+					{#if over}<span class="truth-text"
+							><span class="sr-only">true </span>chance {mu.toFixed(2)}</span
+						>{/if}
 				</button>
 			{/each}
 		</div>
