@@ -28,7 +28,7 @@ export const REFERENCES: readonly Reference[] = [
 	{
 		cite: 'Smallwood, M. et al. (2016).',
 		title:
-			'Evaluation of a rapid point of care test for detecting acute and established HIV infection.',
+			'Evaluation of a rapid point of care test for detecting acute and established HIV infection, and examining the role of study quality on diagnostic accuracy: a Bayesian meta-analysis.',
 		venue: 'PLOS ONE, 11(2), e0149592.',
 		href: 'https://doi.org/10.1371/journal.pone.0149592',
 		impact: 'Rapid HIV preset: pooled sensitivity and specificity of Determine Combo.'
@@ -38,7 +38,7 @@ export const REFERENCES: readonly Reference[] = [
 		title: 'Interpretation by physicians of clinical laboratory results.',
 		venue: 'New England Journal of Medicine, 299(18), 999–1001.',
 		href: 'https://doi.org/10.1056/NEJM197811022991808',
-		impact: 'The 1-in-1,000 puzzle most doctors answered with 95 %.'
+		impact: 'The 1-in-1,000 puzzle to which 95 % was the most common answer.'
 	},
 	{
 		cite: 'Gigerenzer, G. & Hoffrage, U. (1995).',

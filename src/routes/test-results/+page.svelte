@@ -130,7 +130,7 @@
 	// --- Text ---
 	const headline = $derived(
 		pos === 0
-			? `Nobody of ${whole(n)} tests positive`
+			? `None of the ${whole(n)} people test positive`
 			: `${positive < 0.5 ? 'Only ' : ''}${whole(c.tp)} of ${whole(pos)} positives have it`
 	);
 	const POPULATIONS: { value: string; label: string }[] = [
@@ -174,7 +174,7 @@
 		),
 		odds: renderTex(String.raw`\text{post-test odds} = \frac{p}{1-p}\times\text{LR}`, true)
 	};
-	const ppvOneIn = $derived(positive > 0 && positive < 1 ? ` (${oneIn(positive)})` : '');
+	const ppvOneIn = $derived(positive > 0 && positive <= 0.5 ? ` (${oneIn(positive)})` : '');
 	const lrPos = $derived(lrPositive(test));
 	const lrNeg = $derived(lrNegative(test));
 	const preOdds = $derived(odds(prevalence));

@@ -70,7 +70,7 @@ export const PRESETS: readonly Preset[] = [
 		sensitivity: 1,
 		specificity: 0.95,
 		prevalence: 0.001,
-		note: 'The 1978 question to Harvard doctors; the question gave no sensitivity, so it is taken as 100 %. Most answered 95 %.',
+		note: 'The 1978 question to Harvard doctors; the question gave no sensitivity, so it is taken as 100 %. The most common answer was 95 %.',
 		source: 'Casscells et al. 1978'
 	},
 	{

@@ -9,6 +9,9 @@ describe('formats', () => {
 		expect(percent(0.653)).toBe('65%');
 		expect(percent(1)).toBe('100%');
 		expect(percent(NaN)).toBe('–');
+		// NPV at 1 in a million with a 99.9 % sensitive test: 1 − 1e-9
+		expect(percent(1 - 1e-9)).toBe('>99.999999%');
+		expect(percent(1e-9)).toBe('<0.000001%');
 	});
 
 	it('one in N', () => {

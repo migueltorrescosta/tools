@@ -21,7 +21,7 @@ export const HELP = {
 		title: 'Reading the map',
 		text: [
 			'Each square is the chance that a positive is right, at the current sensitivity.',
-			'Darker is more trustworthy. The dot is your test.'
+			'A stronger colour is more trustworthy. The dot is your test.'
 		]
 	}
 } satisfies Record<string, InfoTopic>;
