@@ -90,7 +90,41 @@ test('a large group settles in the worker and is marked as maybe not the fewest'
 	rows.push(-rows.reduce((a, b) => a + b, 0));
 	const hash = rows.map((c, i) => `P${i + 1}=${(c / 100).toFixed(2)}`).join('&');
 	await open(page, `#${hash}`);
-	await expect(page.getByText(/may not be the fewest payments/)).toBeVisible();
+	await expect(page.getByText(/may not be the\s+fewest/)).toBeVisible();
 	expect(await payments(page).count()).toBeLessThan(30);
 	expect(errors).toEqual([]);
+});
+
+/** A link fragment for these cent balances, named P1, P2, … */
+const fragment = (cents: number[]) =>
+	'#' + cents.map((c, i) => `P${i + 1}=${(c / 100).toFixed(2)}`).join('&');
+
+test('18 people get the exact search in the worker, with no warning', async ({ page }) => {
+	const errors = trackErrors(page);
+	const cents = Array.from({ length: 17 }, (_, i) => (i % 2 ? -1 : 1) * (1000 + i * 37));
+	cents.push(-cents.reduce((a, b) => a + b, 0));
+	await open(page, fragment(cents));
+	await expect(payments(page).first()).toBeVisible();
+	expect(await payments(page).count()).toBeLessThanOrEqual(17);
+	await expect(page.getByText(/may not be the\s+fewest/)).toHaveCount(0);
+	expect(errors).toEqual([]);
+});
+
+test('shrinking a group during a search shows the new answer, not the old one', async ({
+	page
+}) => {
+	// 16 people, plus 4 whose balances add up to 0: removing those 4 keeps the sum at 0.
+	const cents = Array.from({ length: 15 }, (_, i) => (i % 2 ? -1 : 1) * (1000 + i * 37));
+	cents.push(-cents.reduce((a, b) => a + b, 0), 100, 200, 400, -700);
+	await open(page, fragment(cents));
+	for (const n of [20, 19, 18, 17])
+		await page.getByRole('button', { name: `Remove P${n}` }).click();
+	await expect(payments(page).first()).toBeVisible();
+	await expect(page.getByText('Finding the fewest payments…')).toHaveCount(0);
+	expect(await payments(page).count()).toBeLessThanOrEqual(15);
+});
+
+test('an anchor in the address keeps the example group', async ({ page }) => {
+	await open(page, '#top');
+	await expect(payments(page)).toHaveCount(4);
 });

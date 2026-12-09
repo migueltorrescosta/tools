@@ -18,6 +18,8 @@
 	const NODE = 8;
 	const GAP = 10;
 	const MIN_ROW = 26;
+	/** Height of one name label, the least room a node gets. */
+	const LABEL = 16;
 
 	const layout = $derived.by(() => {
 		const out = new Map<number, number>();
@@ -30,19 +32,25 @@
 		const receivers = [...inn.keys()];
 		const sum = [...out.values()].reduce((a, b) => a + b, 0) || 1;
 		const rows = Math.max(payers.length, receivers.length);
-		const H = Math.max(120, rows * MIN_ROW + (rows - 1) * GAP);
-		const k = (H - GAP * (rows - 1)) / sum;
+		const H0 = Math.max(120, rows * MIN_ROW + (rows - 1) * GAP);
+		const k = (H0 - GAP * (rows - 1)) / sum;
+		// Each node gets a slot at least one label tall, so small amounts never stack labels.
+		const slot = (i: number, tot: Map<number, number>) => Math.max(tot.get(i)! * k, LABEL);
+		const need = (ids: number[], tot: Map<number, number>) =>
+			ids.reduce((s, i) => s + slot(i, tot), 0) + GAP * (ids.length - 1);
+		const H = Math.max(H0, need(payers, out), need(receivers, inn));
 		// Spread each side over the full height; extra space goes into the gaps.
 		const place = (ids: number[], tot: Map<number, number>) => {
-			const used = ids.reduce((s, i) => s + tot.get(i)! * k, 0);
+			const used = ids.reduce((s, i) => s + slot(i, tot), 0);
 			const gap = ids.length > 1 ? (H - used) / (ids.length - 1) : 0;
 			// `next` is where the node's next ribbon starts; `colour` follows the node's order.
 			const pos = new Map<number, { y: number; h: number; next: number; colour: string }>();
-			let y = ids.length > 1 ? 0 : (H - used) / 2;
+			let top = ids.length > 1 ? 0 : (H - used) / 2;
 			ids.forEach((i, n) => {
 				const h = tot.get(i)! * k;
+				const y = top + (slot(i, tot) - h) / 2;
 				pos.set(i, { y, h, next: y, colour: dataColour(n) });
-				y += h + gap;
+				top += slot(i, tot) + gap;
 			});
 			return pos;
 		};

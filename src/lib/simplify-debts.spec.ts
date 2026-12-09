@@ -126,4 +126,16 @@ describe('parseList', () => {
 			{ name: 'Caro Silva', amount: '−50' }
 		]);
 	});
+
+	it('keeps digits and grouped thousands apart from the name', () => {
+		expect(parseList('Ana 1 000\nBen, 1,000.50\nFlat 3, -5')).toEqual([
+			{ name: 'Ana', amount: '1 000' },
+			{ name: 'Ben', amount: '1,000.50' },
+			{ name: 'Flat 3', amount: '-5' }
+		]);
+	});
+
+	it('keeps a line with no amount as a name', () => {
+		expect(parseList('Dora')).toEqual([{ name: 'Dora', amount: '' }]);
+	});
 });

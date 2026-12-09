@@ -149,14 +149,22 @@ export interface Row {
 	amount: string;
 }
 
-/** One person per line: "name, amount" (comma, tab, semicolon, colon or spaces). */
+/**
+ * One person per line: a name, a separator (comma, tab, semicolon, colon or
+ * spaces), then an amount. Splits at the first separator after which the rest
+ * reads as an amount, so "Caro Silva; −50" and "Ana 1 000" both keep their name.
+ */
 export function parseList(text: string): Row[] {
 	return text
 		.split(/\r?\n/)
 		.map((l) => l.trim())
 		.filter(Boolean)
 		.map((l) => {
-			const m = l.match(/^(.*?)[\s,;:\t]+([+\-−–]?[\d.,']+)$/);
-			return m ? { name: m[1].trim(), amount: m[2] } : { name: l, amount: '' };
+			for (const m of l.matchAll(/[\s,;:]+/g)) {
+				const name = l.slice(0, m.index).trim();
+				const amount = l.slice(m.index + m[0].length).trim();
+				if (name && !Number.isNaN(parseAmount(amount))) return { name, amount };
+			}
+			return { name: l, amount: '' };
 		});
 }

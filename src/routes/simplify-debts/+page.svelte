@@ -3,7 +3,6 @@
 	import { copyToClipboard } from '#lib/clipboard.js';
 	import { Alert, Button, PageHeader, Panel } from '#lib/ui/index.js';
 	import {
-		EXACT_LIMIT,
 		parseAmount,
 		parseList,
 		settle,
@@ -31,7 +30,8 @@
 	let hydrated = $state(false);
 
 	onMount(() => {
-		const fromLink = decodeRows(location.hash);
+		// Only a fragment written by Copy link (name=amount pairs), not an anchor like #top.
+		const fromLink = location.hash.includes('=') ? decodeRows(location.hash) : [];
 		if (fromLink.length) {
 			rows = fromLink;
 			isExample = false;
@@ -63,35 +63,39 @@
 	const SYNC_LIMIT = 16;
 	let worker: Worker | undefined;
 	let request = 0;
-	let inFlight = false;
 	let settled = $state<{ key: string; s: Settlement } | null>(null);
 	const key = $derived(ready ? balances.join(',') : '');
 
+	/** Stops any search still running: its answer is for balances that changed since. */
+	function cancel() {
+		request++;
+		worker?.terminate();
+		worker = undefined;
+	}
+
 	$effect(() => {
 		const k = key;
+		cancel();
 		if (!k) return;
 		const b = untrack(() => balances);
 		if (b.filter((x) => x !== 0).length <= SYNC_LIMIT) {
 			settled = { key: k, s: settle(b) };
 			return;
 		}
-		// A search still running is stale now: drop it rather than queue behind it.
-		if (inFlight) {
-			worker?.terminate();
-			worker = undefined;
-		}
-		worker ??= new Worker(new URL('../../lib/simplify-debts.worker.ts', import.meta.url), {
+		const id = request;
+		worker = new Worker(new URL('../../lib/simplify-debts.worker.ts', import.meta.url), {
 			type: 'module'
 		});
-		inFlight = true;
-		const id = ++request;
 		worker.onmessage = (e) => {
-			inFlight = false;
 			if (e.data.id === request) settled = { key: k, s: e.data.settlement };
+		};
+		// No worker (failed to load): settle here, even if the page stalls for a moment.
+		worker.onerror = () => {
+			if (id === request) settled = { key: k, s: settle(b) };
 		};
 		worker.postMessage({ id, balances: b });
 	});
-	onMount(() => () => worker?.terminate());
+	onMount(() => cancel);
 
 	const current = $derived(ready && settled?.key === key ? settled.s : null);
 	const busy = $derived(ready && settled?.key !== key);
@@ -123,12 +127,14 @@
 	}
 	const pasted = $derived(parseList(pasteText));
 	function usePaste() {
-		if (pasted.length) rows = pasted;
 		pasting = false;
+		if (!pasted.length) return;
+		rows = pasted;
 		edited();
 	}
 
 	let copied = $state<'text' | 'link' | null>(null);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 	async function copy(what: 'text' | 'link') {
 		const text =
 			what === 'text'
@@ -137,7 +143,8 @@
 		try {
 			await copyToClipboard(text);
 			copied = what;
-			setTimeout(() => (copied = null), 2000);
+			clearTimeout(copiedTimer);
+			copiedTimer = setTimeout(() => (copied = null), 2000);
 		} catch {
 			copied = null;
 		}
@@ -280,7 +287,8 @@
 					{/if}
 					{#if !current.exact}
 						<p class="hint">
-							More than {EXACT_LIMIT} people: this may not be the fewest payments.
+							Too many different balances to search every split: this may not be the fewest
+							payments.
 						</p>
 					{/if}
 				{:else if busy}
