@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { laiRobbins } from './instance';
 import { DEFAULT_SETTINGS } from './policies';
-import { Race, checkpoints, gameScores, replayArms } from './simulate';
+import { Race, checkpoints, gameHeadline, gameScores, replayArms } from './simulate';
 
 describe('checkpoints', () => {
 	it('starts at 1, ends at the horizon, and is sorted without repeats', () => {
@@ -95,5 +95,21 @@ describe('gameScores and replayArms', () => {
 		const arms = replayArms('ucb', 1, means, 50, DEFAULT_SETTINGS);
 		expect(arms).toHaveLength(50);
 		expect(new Set(arms)).toEqual(new Set([0, 1]));
+	});
+});
+
+describe('gameHeadline', () => {
+	const scores = (...r: number[]) =>
+		(['thompson', 'ucb', 'greedy', 'uniform'] as const).slice(0, r.length).map((id, i) => ({
+			id,
+			regret: r[i],
+			wins: 0
+		}));
+	it('says who you beat, and doesn’t call a tie a loss', () => {
+		expect(gameHeadline(1, scores(2, 3))).toBe('Regret 1.0: you beat every algorithm');
+		expect(gameHeadline(4, scores(2, 3))).toBe('Regret 4.0: every algorithm did better');
+		expect(gameHeadline(2.5, scores(2, 3))).toBe('Regret 2.5: you beat UCB1');
+		expect(gameHeadline(0, scores(0, 0))).toBe('Regret 0.0: you tied every algorithm');
+		expect(gameHeadline(2, scores(2, 1))).toBe('Regret 2.0: you beat no algorithm');
 	});
 });

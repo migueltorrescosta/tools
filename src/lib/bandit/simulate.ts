@@ -5,7 +5,7 @@
 import { Prng } from '#lib/prng.js';
 import { quantileSorted } from '#lib/stats.js';
 import { STREAM, mix, rewardTable } from './instance';
-import { POLICIES, Player, type PolicyId, type Settings } from './policies';
+import { POLICIES, POLICY_NAMES, Player, type PolicyId, type Settings } from './policies';
 
 /** The policy's own random stream for one run (and one replay of a game). */
 export function policyPrng(seed: number, id: PolicyId, run: number, replay = 0): Prng {
@@ -142,6 +142,20 @@ export function gameScores(
 		}
 		return { id, regret: regret / replays, wins: wins / replays };
 	});
+}
+
+/** The game's verdict: your regret, and which algorithms you beat; a tie is neither a win nor a loss. */
+export function gameHeadline(
+	regret: number,
+	scores: readonly { id: PolicyId; regret: number }[]
+): string {
+	const r = `Regret ${regret.toFixed(1)}`;
+	const beaten = scores.filter((s) => regret < s.regret - 1e-9);
+	const better = scores.filter((s) => s.regret < regret - 1e-9);
+	if (beaten.length === scores.length) return `${r}: you beat every algorithm`;
+	if (better.length === scores.length) return `${r}: every algorithm did better`;
+	if (beaten.length) return `${r}: you beat ${beaten.map((s) => POLICY_NAMES[s.id]).join(' and ')}`;
+	return better.length ? `${r}: you beat no algorithm` : `${r}: you tied every algorithm`;
 }
 
 /** The arms one replay of an algorithm pulls on a game's table, for the replay strip. */

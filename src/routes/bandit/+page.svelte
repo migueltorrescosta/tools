@@ -7,6 +7,7 @@
 	import { Race, type RaceSummary } from '#lib/bandit/simulate.js';
 	import {
 		DEFAULT_STATE,
+		LIMITS,
 		STATE_KEY,
 		STORAGE_PREFIX,
 		decodeShareParams,
@@ -36,7 +37,8 @@
 
 	let st = $state<BanditState>({ ...DEFAULT_STATE });
 	let meansText = $state('');
-	const means = $derived(st.means ?? seededMeans(st.seed, st.arms));
+	// Capped so a huge arm count (a typo, a crafted link) shows its warning instead of freezing the page
+	const means = $derived(st.means ?? seededMeans(st.seed, Math.min(st.arms, LIMITS.arms[1])));
 	const settings = $derived<Settings>({
 		alpha: st.alpha,
 		beta: st.beta,
@@ -220,9 +222,9 @@
 		</p>
 		<p>
 			Lai and Robbins showed that any algorithm that does well on every instance has regret at least
-			ln t · Σ Δᵢ / kl(μᵢ, μ*), with Δᵢ = μ* − μᵢ and kl the Bernoulli divergence. Thompson sampling
-			reaches this rate; UCB1 grows like ln t with a larger constant; ε-greedy and Uniform grow
-			linearly. Details in the
+			ln t · Σ Δᵢ / kl(μᵢ, μ*) in the long run, with Δᵢ = μ* − μᵢ and kl the Bernoulli divergence.
+			Thompson sampling reaches this rate; UCB1 grows like ln t with a larger constant; ε-greedy and
+			Uniform grow linearly. Details in the
 			<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/bandit.md">docs</a>.
 		</p>
 	</details>

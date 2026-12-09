@@ -10,14 +10,6 @@ export const HELP = {
 			'The seed fixes the arms and every pull, so a shared link replays the same game.'
 		]
 	},
-	regret: {
-		title: 'Regret',
-		text: [
-			'Each pull costs the best arm’s chance minus the chance of the arm you pulled.',
-			'Regret adds these up: luck doesn’t count, only choices.'
-		],
-		more: true
-	},
 	race: {
 		title: 'Regret over time',
 		text: [
