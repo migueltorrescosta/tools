@@ -13,14 +13,14 @@
 
 Each model is a mean curve plus noise. The fit standardises the data once, from the whole dataset: t = (x − x₀)/s_x runs from 0 to 1 (x₀ the first x, s_x the range), u = x / x_max for the power law, ỹ = y / s_y with s_y = max |y|. Parameters live on an unconstrained scale with normal priors (standard deviations below, times the "Prior width" factor):
 
-| Model | Formula (user units) | Free parameters and prior sd |
-|---|---|---|
-| Linear | a + b(x − x₀) | ã 2, b̃ 4 |
-| Quadratic | a + b(x − x₀) + c(x − x₀)² | ã 2, b̃ 4, c̃ 4 |
-| Exponential | A e^{r(x − x₀)} | ln Ã 3, r̃ 5 |
-| Logistic | K / (1 + e^{−r(x − c)}) | ln K̃ 2, r̃ 5, c̃ ~ N(0.5, 1.5) |
-| Gompertz | K e^{−e^{−r(x − c)}} | as logistic |
-| Power law | A x^b (every x > 0) | ln Ã 2, b 3 |
+| Model       | Formula (user units)       | Free parameters and prior sd |
+| ----------- | -------------------------- | ---------------------------- |
+| Linear      | a + b(x − x₀)              | ã 2, b̃ 4                     |
+| Quadratic   | a + b(x − x₀) + c(x − x₀)² | ã 2, b̃ 4, c̃ 4                |
+| Exponential | A e^{r(x − x₀)}            | ln Ã 3, r̃ 5                  |
+| Logistic    | K / (1 + e^{−r(x − c)})    | ln K̃ 2, r̃ 5, c̃ ~ N(0.5, 1.5) |
+| Gompertz    | K e^{−e^{−r(x − c)}}       | as logistic                  |
+| Power law   | A x^b (every x > 0)        | ln Ã 2, b 3                  |
 
 r means the same early growth rate in the exponential, logistic and Gompertz. Noise: ỹ ~ N(μ, σ²) (Gaussian) or ln y ~ N(ln μ, σ²) (multiplicative, y > 0), with ln σ ~ N(ln 0.1, 1.5²), not scaled by the prior width. Log-likelihoods, evidence and ELPD are reported in the user's units (the −ln s_y per point is added back; the multiplicative density includes −ln y).
 
