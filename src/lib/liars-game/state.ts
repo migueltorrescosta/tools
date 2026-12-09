@@ -49,7 +49,7 @@ export const NOTEBOOK_FIELD: readonly Entry[] = [
 	'hrna'
 ].map((id) => entry(id));
 
-/** Everyone gives half: the conformity equilibrium. */
+/** Five bots that give half every round (not an equilibrium: give more, then all in, and you win). */
 export const CONFORMISTS: readonly Entry[] = [entry('half', 5)];
 
 export const DEFAULT_STATE: ShareState = {
