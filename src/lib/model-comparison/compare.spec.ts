@@ -5,6 +5,7 @@ import {
 	compareAt,
 	DEFAULT_SETTINGS,
 	fitModel,
+	looPoints,
 	softmax,
 	stackingWeights,
 	type FitSettings
@@ -139,6 +140,36 @@ describe('logistic data before the inflection', () => {
 			1
 		);
 		expect(f.params[0].weak || f.params[2].weak).toBe(true);
+	});
+});
+
+describe('PSIS-LOO when some draws leave the support', () => {
+	it('gives those draws zero weight instead of a NaN ELPD', () => {
+		// Two draws, one point; the second draw has ln p = −∞ everywhere.
+		const ll = Float64Array.from([-1, -Infinity]);
+		const lr = Float64Array.from([0, -Infinity]);
+		expect(looPoints(ll, 2, 1, lr).elpd[0]).toBeCloseTo(-1, 12);
+	});
+	it('a quadratic with multiplicative noise, whose draws cross zero, has a finite ELPD', () => {
+		const data = generate({
+			model: 'exponential',
+			params: [0.05, 0.6],
+			n: 20,
+			xMin: 0,
+			xMax: 10,
+			noise: 'multiplicative',
+			sigma: 0.3,
+			seed: 1
+		});
+		const f = fitModel(
+			'quadratic',
+			data,
+			data.x.length,
+			scalesOf(data),
+			settings({ noise: 'multiplicative' }),
+			1000
+		);
+		expect(Number.isFinite(f.elpd)).toBe(true);
 	});
 });
 

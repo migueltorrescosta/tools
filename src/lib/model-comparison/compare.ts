@@ -7,6 +7,7 @@
  * No DOM or Svelte imports.
  */
 import { Prng } from '#lib/prng.js';
+import { quantileSorted as quantile } from '#lib/stats.js';
 import type { Dataset } from './data';
 import {
 	findMode,
@@ -185,13 +186,6 @@ function resample(logWeights: Float64Array, count: number, prng: Prng): number[]
 	return out;
 }
 
-const quantile = (sorted: Float64Array, q: number) => {
-	const pos = (sorted.length - 1) * q;
-	const lo = Math.floor(pos);
-	const hi = Math.min(sorted.length - 1, lo + 1);
-	return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
-};
-
 export interface ParamSummary {
 	symbol: string;
 	median: number;
@@ -269,7 +263,9 @@ export function looPoints(
 	const ratios = new Float64Array(draws);
 	const terms = new Float64Array(draws);
 	for (let i = 0; i < m; i++) {
-		for (let s = 0; s < draws; s++) ratios[s] = lr[s] - ll[s * m + i];
+		// A draw outside the posterior's support (lr = −∞) keeps zero weight; −∞ − (−∞) would be NaN.
+		for (let s = 0; s < draws; s++)
+			ratios[s] = lr[s] === -Infinity ? -Infinity : lr[s] - ll[s * m + i];
 		const sm = psis(ratios);
 		for (let s = 0; s < draws; s++) terms[s] = sm.logWeights[s] + ll[s * m + i];
 		elpd[i] = logSumExp(terms) - logSumExp(sm.logWeights);
