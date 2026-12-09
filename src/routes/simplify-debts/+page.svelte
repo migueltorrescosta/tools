@@ -8,10 +8,11 @@
 		parseList,
 		settle,
 		total,
+		type Row,
 		type Settlement
 	} from '#lib/simplify-debts.js';
 	import FlowSankey from './lib/FlowSankey.svelte';
-	import { decodeRows, encodeRows, paymentsText, type Row } from './lib/share.js';
+	import { decodeRows, encodeRows, paymentsText } from './lib/share.js';
 
 	const EXAMPLE: Row[] = [
 		{ name: 'Ana', amount: '-70' },
@@ -44,10 +45,12 @@
 	const names = $derived(rows.map((r, i) => r.name.trim() || `Person ${i + 1}`));
 	const blank = (r: Row) => !r.name.trim() && !r.amount.trim();
 	const filled = $derived(rows.map((r, i) => i).filter((i) => !blank(rows[i])));
+	/** Balances of the filled rows, in cents (NaN where the amount is bad). */
+	const balances = $derived(filled.map((i) => amounts[i]));
 	const badAmount = $derived(filled.filter((i) => Number.isNaN(amounts[i])));
-	const gap = $derived(badAmount.length ? 0 : total(filled.map((i) => amounts[i])));
+	const gap = $derived(badAmount.length ? 0 : total(balances));
 	const ready = $derived(filled.length >= 2 && badAmount.length === 0 && gap === 0);
-	const cents = $derived(filled.some((i) => amounts[i] % 100 !== 0));
+	const cents = $derived(balances.some((c) => c % 100 !== 0));
 	const fmt = (c: number) =>
 		(c / 100).toLocaleString('en-GB', {
 			minimumFractionDigits: cents ? 2 : 0,
@@ -60,8 +63,8 @@
 	const SYNC_LIMIT = 16;
 	let worker: Worker | undefined;
 	let request = 0;
+	let inFlight = false;
 	let settled = $state<{ key: string; s: Settlement } | null>(null);
-	const balances = $derived(filled.map((i) => amounts[i]));
 	const key = $derived(ready ? balances.join(',') : '');
 
 	$effect(() => {
@@ -72,11 +75,18 @@
 			settled = { key: k, s: settle(b) };
 			return;
 		}
+		// A search still running is stale now: drop it rather than queue behind it.
+		if (inFlight) {
+			worker?.terminate();
+			worker = undefined;
+		}
 		worker ??= new Worker(new URL('../../lib/simplify-debts.worker.ts', import.meta.url), {
 			type: 'module'
 		});
+		inFlight = true;
 		const id = ++request;
 		worker.onmessage = (e) => {
+			inFlight = false;
 			if (e.data.id === request) settled = { key: k, s: e.data.settlement };
 		};
 		worker.postMessage({ id, balances: b });
@@ -90,9 +100,10 @@
 
 	// ---- Editing ----------------------------------------------------------------
 
+	/** After any edit: no longer the example, and a shared link no longer matches. */
 	function edited() {
 		isExample = false;
-		history.replaceState(history.state, '', location.pathname + location.search);
+		if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
 	}
 	function addRow() {
 		rows.push({ name: '', amount: '' });
@@ -110,9 +121,9 @@
 		];
 		edited();
 	}
+	const pasted = $derived(parseList(pasteText));
 	function usePaste() {
-		const read = parseList(pasteText);
-		if (read.length) rows = read;
+		if (pasted.length) rows = pasted;
 		pasting = false;
 		edited();
 	}
@@ -132,7 +143,7 @@
 		}
 	}
 
-	const maxAbs = $derived(Math.max(1, ...filled.map((i) => Math.abs(amounts[i]) || 0)));
+	const maxAbs = $derived(balances.reduce((m, c) => Math.max(m, Math.abs(c) || 0), 1));
 </script>
 
 <div class="container" data-hydrated={hydrated || undefined}>
@@ -159,7 +170,7 @@
 						></textarea>
 						<div class="cluster">
 							<Button size="sm" variant="primary" onclick={usePaste}
-								>Use {parseList(pasteText).length} people</Button
+								>Use {pasted.length} people</Button
 							>
 						</div>
 					{:else}
@@ -259,9 +270,9 @@
 						<ol class="paylist">
 							{#each current.payments as p, i (i)}
 								<li data-testid="payment">
-									<span class="who">{people[p.from]}</span>
+									<span>{people[p.from]}</span>
 									<span class="to">pays</span>
-									<span class="who">{people[p.to]}</span>
+									<span>{people[p.to]}</span>
 									<span class="amount">{fmt(p.amount)}</span>
 								</li>
 							{/each}

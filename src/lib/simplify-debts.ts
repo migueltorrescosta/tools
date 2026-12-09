@@ -23,9 +23,8 @@ export interface Payment {
 }
 
 export interface Settlement {
+	/** Grouped by zero-sum group, so a Sankey drawn in this order has no crossings. */
 	payments: Payment[];
-	/** Zero-sum groups of people, in drawing order; each group's payments are contiguous. */
-	groups: number[][];
 	/** True when the payment count is proven the fewest possible. */
 	exact: boolean;
 }
@@ -56,24 +55,32 @@ function settleGroup(balances: readonly number[], group: readonly number[]): Pay
 export function zeroSumGroups(b: readonly number[]): number[][] {
 	const n = b.length;
 	const N = 1 << n;
-	const sum = new Float64Array(N);
+	// Subset sums from two half tables (2 × 2^(n/2) entries instead of 2^n): exact for any cents.
+	const h = n >> 1;
+	const half = (from: number, len: number) => {
+		const t = new Float64Array(1 << len);
+		for (let m = 1; m < t.length; m++) t[m] = t[m & (m - 1)] + b[from + 31 - Math.clz32(m & -m)];
+		return t;
+	};
+	const lo = half(0, h);
+	const hi = half(h, n - h);
+	const zero = (m: number) => lo[m & ((1 << h) - 1)] + hi[m >> h] === 0;
 	const dp = new Int8Array(N);
 	for (let m = 1; m < N; m++) {
-		const low = 31 - Math.clz32(m & -m);
-		sum[m] = sum[m & (m - 1)] + b[low];
 		let best = 0;
 		for (let r = m; r; r &= r - 1) {
 			const v = dp[m ^ (r & -r)];
 			if (v > best) best = v;
 		}
-		dp[m] = best + (sum[m] === 0 ? 1 : 0);
+		dp[m] = best + (zero(m) ? 1 : 0);
 	}
 	// Walk back: peel one person at a time; a zero-sum mask closes a group.
 	const groups: number[][] = [];
 	let cur: number[] = [];
 	for (let m = N - 1; m;) {
-		const need = dp[m] - (sum[m] === 0 ? 1 : 0);
-		if (sum[m] === 0 && cur.length) {
+		const z = zero(m);
+		const need = dp[m] - (z ? 1 : 0);
+		if (z && cur.length) {
 			groups.push(cur);
 			cur = [];
 		}
@@ -98,8 +105,9 @@ export function settle(balances: readonly number[]): Settlement {
 	balances.forEach((b, i) => {
 		if (b === 0) return;
 		const match = open.get(-b);
-		if (match?.length) groups.push([match.shift()!, i]);
-		else open.set(b, [...(open.get(b) ?? []), i]);
+		if (match?.length) groups.push([match.pop()!, i]);
+		else if (open.has(b)) open.get(b)!.push(i);
+		else open.set(b, [i]);
 	});
 	const rest = [...open.values()].flat().sort((a, z) => a - z);
 	const exact = rest.length <= EXACT_LIMIT;
@@ -107,9 +115,13 @@ export function settle(balances: readonly number[]): Settlement {
 		for (const g of zeroSumGroups(rest.map((i) => balances[i]))) groups.push(g.map((k) => rest[k]));
 	} else groups.push(rest);
 	// Largest groups first, so the biggest flows sit at the top of a chart.
-	const size = (g: number[]) => g.reduce((s, i) => s + Math.max(0, balances[i]), 0);
-	groups.sort((a, z) => size(z) - size(a) || Math.min(...a) - Math.min(...z));
-	return { payments: groups.flatMap((g) => settleGroup(balances, g)), groups, exact };
+	const ranked = groups.map((g) => ({
+		g,
+		size: g.reduce((s, i) => s + Math.max(0, balances[i]), 0),
+		first: g.reduce((a, i) => Math.min(a, i), Infinity)
+	}));
+	ranked.sort((a, z) => z.size - a.size || a.first - z.first);
+	return { payments: ranked.flatMap(({ g }) => settleGroup(balances, g)), exact };
 }
 
 /** Sum of balances, in minor units. */
@@ -131,8 +143,14 @@ export function parseAmount(text: string): number {
 	return Math.round(Number(s) * 100) + 0;
 }
 
+/** A person as typed: the amount stays text until parseAmount reads it. */
+export interface Row {
+	name: string;
+	amount: string;
+}
+
 /** One person per line: "name, amount" (comma, tab, semicolon, colon or spaces). */
-export function parseList(text: string): { name: string; amount: string }[] {
+export function parseList(text: string): Row[] {
 	return text
 		.split(/\r?\n/)
 		.map((l) => l.trim())

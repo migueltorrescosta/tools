@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dataColour } from '#lib/plot.js';
 	import type { Payment } from '#lib/simplify-debts.js';
 
 	/**
@@ -35,13 +36,14 @@
 		const place = (ids: number[], tot: Map<number, number>) => {
 			const used = ids.reduce((s, i) => s + tot.get(i)! * k, 0);
 			const gap = ids.length > 1 ? (H - used) / (ids.length - 1) : 0;
-			const pos = new Map<number, { y: number; h: number }>();
+			// `next` is where the node's next ribbon starts; `colour` follows the node's order.
+			const pos = new Map<number, { y: number; h: number; next: number; colour: string }>();
 			let y = ids.length > 1 ? 0 : (H - used) / 2;
-			for (const i of ids) {
+			ids.forEach((i, n) => {
 				const h = tot.get(i)! * k;
-				pos.set(i, { y, h });
+				pos.set(i, { y, h, next: y, colour: dataColour(n) });
 				y += h + gap;
-			}
+			});
 			return pos;
 		};
 		const L = place(payers, out);
@@ -50,18 +52,18 @@
 		const x0 = label + NODE;
 		const x1 = width - label - NODE;
 		const xm = (x0 + x1) / 2;
-		const usedL = new Map<number, number>();
-		const usedR = new Map<number, number>();
 		const ribbons = payments.map((p) => {
 			const h = p.amount * k;
-			const a = L.get(p.from)!.y + (usedL.get(p.from) ?? 0);
-			const b = R.get(p.to)!.y + (usedR.get(p.to) ?? 0);
-			usedL.set(p.from, (usedL.get(p.from) ?? 0) + h);
-			usedR.set(p.to, (usedR.get(p.to) ?? 0) + h);
+			const from = L.get(p.from)!;
+			const to = R.get(p.to)!;
+			const a = from.next;
+			const b = to.next;
+			from.next += h;
+			to.next += h;
 			const d = `M${x0},${a}C${xm},${a} ${xm},${b} ${x1},${b}L${x1},${b + h}C${xm},${b + h} ${xm},${a + h} ${x0},${a + h}Z`;
-			return { p, d, colour: (payers.indexOf(p.from) % 12) + 1 };
+			return { p, d, colour: from.colour };
 		});
-		return { payers, receivers, L, R, out, inn, ribbons, H, label };
+		return { payers, receivers, L, R, out, inn, ribbons, H, label, x0, x1 };
 	});
 </script>
 
@@ -77,18 +79,18 @@
 			<text x={layout.label} y="-6" class="head">Pays</text>
 			<text x={width - layout.label} y="-6" class="head" text-anchor="end">Receives</text>
 			{#each layout.ribbons as r, i (i)}
-				<path d={r.d} class="ribbon" style:--c="var(--data-{r.colour})">
+				<path d={r.d} class="ribbon" style:--c={r.colour}>
 					<title>{names[r.p.from]} pays {names[r.p.to]} {format(r.p.amount)}</title>
 				</path>
 			{/each}
-			{#each layout.payers as i, k (i)}
+			{#each layout.payers as i (i)}
 				{@const n = layout.L.get(i)!}
 				<rect
-					x={layout.label}
+					x={layout.x0 - NODE}
 					y={n.y}
 					width={NODE}
 					height={Math.max(n.h, 1)}
-					style:fill="var(--data-{(k % 12) + 1})"
+					style:fill={n.colour}
 				/>
 				<text x={layout.label - 6} y={n.y + n.h / 2 + 4} text-anchor="end" class="name"
 					>{names[i]} <tspan class="amt">{format(layout.out.get(i)!)}</tspan></text
@@ -96,13 +98,7 @@
 			{/each}
 			{#each layout.receivers as i (i)}
 				{@const n = layout.R.get(i)!}
-				<rect
-					x={width - layout.label - NODE}
-					y={n.y}
-					width={NODE}
-					height={Math.max(n.h, 1)}
-					class="recv"
-				/>
+				<rect x={layout.x1} y={n.y} width={NODE} height={Math.max(n.h, 1)} class="recv" />
 				<text x={width - layout.label + 6} y={n.y + n.h / 2 + 4} class="name"
 					>{names[i]} <tspan class="amt">{format(layout.inn.get(i)!)}</tspan></text
 				>

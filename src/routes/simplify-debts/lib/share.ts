@@ -1,29 +1,16 @@
-import type { Payment } from '#lib/simplify-debts.js';
-
-export interface Row {
-	name: string;
-	amount: string;
-}
+import type { Payment, Row } from '#lib/simplify-debts.js';
 
 /** Rows as a link fragment: `Ana=-70&Ben=20`. The fragment never reaches the server. */
 export function encodeRows(rows: readonly Row[]): string {
-	return rows
-		.map((r) => `${encodeURIComponent(r.name.trim())}=${encodeURIComponent(r.amount.trim())}`)
-		.join('&');
+	return new URLSearchParams(rows.map((r) => [r.name.trim(), r.amount.trim()])).toString();
 }
 
 /** Rows from a link fragment written by encodeRows; [] when there are none. */
 export function decodeRows(hash: string): Row[] {
-	const h = hash.replace(/^#/, '');
-	if (!h) return [];
-	try {
-		return h.split('&').map((part) => {
-			const [name, amount = ''] = part.split('=');
-			return { name: decodeURIComponent(name), amount: decodeURIComponent(amount) };
-		});
-	} catch {
-		return [];
-	}
+	return [...new URLSearchParams(hash.replace(/^#/, ''))].map(([name, amount]) => ({
+		name,
+		amount
+	}));
 }
 
 /** The payments as plain text, one per line, for a chat. */

@@ -10,9 +10,9 @@ describe('link fragment', () => {
 		expect(decodeRows('#' + encodeRows(rows))).toEqual(rows);
 	});
 
-	it('reads nothing from an empty or broken fragment', () => {
+	it('reads nothing from an empty fragment, and a bad escape as text', () => {
 		expect(decodeRows('')).toEqual([]);
-		expect(decodeRows('#%E0%A4%A')).toEqual([]);
+		expect(decodeRows('#A=%E0%A4%A')).toHaveLength(1);
 	});
 });
 
