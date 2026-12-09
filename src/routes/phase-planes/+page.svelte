@@ -35,6 +35,7 @@
 		encodeShareParams,
 		hasShareParams,
 		MAX_SEEDS,
+		RADIUS_RANGE,
 		STATE_KEY,
 		STORAGE_PREFIX,
 		TMAX_RANGE,
@@ -333,7 +334,11 @@
 		seeds = [...seeds, [r(x), r(y)] as [number, number]].slice(-MAX_SEEDS);
 	}
 
-	const zoom = (k: number) => (view = { ...view, r: Math.min(1e4, Math.max(1e-3, view.r * k)) });
+	const zoom = (k: number) =>
+		(view = {
+			...view,
+			r: Math.min(RADIUS_RANGE.max, Math.max(RADIUS_RANGE.min, view.r * k))
+		});
 	const setEntry = (i: number, v: number) => {
 		if (!Number.isFinite(v)) return;
 		const m = [...matrix];
