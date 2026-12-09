@@ -5,7 +5,7 @@
 	import { browserStorage, clearSaved, createPersistGate } from '#lib/persist-gate.js';
 	import { Prng } from '#lib/prng.js';
 	import { dataColour } from '#lib/plot.js';
-	import { botName, makeBot } from '#lib/liars-game/bots.js';
+	import { botName, makeBot, specProblems } from '#lib/liars-game/bots.js';
 	import {
 		START,
 		botGifts,
@@ -32,7 +32,6 @@
 		type Mode,
 		type ShareState
 	} from '#lib/liars-game/state.js';
-	import { specProblems } from '#lib/liars-game/bots.js';
 	import { startTournament, type TournamentHandle } from '#lib/liars-game/tournament-host.js';
 	import type { Entry, TournamentResult } from '#lib/liars-game/tournament.js';
 	import {

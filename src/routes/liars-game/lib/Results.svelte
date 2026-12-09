@@ -1,6 +1,5 @@
 <!-- A tournament's outcome: the leader, the leaderboard and who survives how long. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { botName } from '#lib/liars-game/bots.js';
 	import { summarise, type Entry, type TournamentResult } from '#lib/liars-game/tournament.js';
 	import { dataColour } from '#lib/plot.js';
@@ -9,11 +8,7 @@
 	import LineChart from './LineChart.svelte';
 	import { percent } from './format';
 
-	let {
-		result,
-		entries,
-		tail
-	}: { result: TournamentResult; entries: readonly Entry[]; tail?: Snippet } = $props();
+	let { result, entries }: { result: TournamentResult; entries: readonly Entry[] } = $props();
 
 	interface Row extends Record<string, unknown> {
 		k: number;
@@ -98,7 +93,6 @@
 			legend="Bots"
 			format={(v) => percent(v, 0)}
 		/>
-		{@render tail?.()}
 	</div>
 </Panel>
 

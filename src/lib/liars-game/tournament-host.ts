@@ -1,5 +1,5 @@
 /** Starts and stops the tournament worker from the page. */
-import type { Entry, TournamentResult } from './tournament';
+import type { TournamentResult } from './tournament';
 import type { FromTournamentWorker, ToTournamentWorker } from './tournament.worker';
 
 export interface TournamentHandle {
@@ -8,7 +8,7 @@ export interface TournamentHandle {
 }
 
 export function startTournament(
-	message: ToTournamentWorker & { entries: Entry[] },
+	message: ToTournamentWorker,
 	onProgress: (done: number) => void
 ): TournamentHandle {
 	const worker = new Worker(new URL('./tournament.worker.ts', import.meta.url), {

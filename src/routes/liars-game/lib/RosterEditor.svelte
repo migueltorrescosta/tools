@@ -24,7 +24,7 @@
 		if (value.startsWith('family:')) {
 			const f = familyById.get(value.slice(7));
 			if (!f) return;
-			// Keep the parameters when they fit the family, else start from its first preset
+			// Start from the family's first preset, else from each parameter's minimum
 			const base = PRESETS.find((p) => p.family === f.id);
 			roster[k].spec = {
 				family: f.id,
