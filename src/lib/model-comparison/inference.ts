@@ -31,7 +31,7 @@ const GRAD_STEP = 1e-5;
 const GTOL = 1e-5;
 
 /** Central-difference gradient. */
-function gradient(f: LogDensity, x: number[]): number[] {
+function gradient(f: (t: number[]) => number, x: number[]): number[] {
 	return x.map((_, i) => {
 		const up = [...x];
 		const down = [...x];
