@@ -1,13 +1,19 @@
 /**
- * Settle net balances with few payments. Amounts are integer minor units
- * (cents); a positive balance owes money, a negative one is owed.
+ * Settle net balances with the fewest payments. Amounts are integer minor
+ * units (cents); a positive balance is owed money, a negative one owes it.
  *
- * Fewest payments: a group of k people whose balances sum to zero settles in
- * k − 1 payments, so the fewest payments for n people is n minus the most
- * disjoint zero-sum groups. Finding that is NP-hard; a subset DP solves it
- * exactly for up to EXACT_LIMIT people with a non-zero balance (2^n states).
- * Above that: cancel equal-and-opposite pairs (always safe), then settle the
- * rest largest-to-largest, which needs at most one payment fewer than people.
+ * A group of k people whose balances sum to zero settles in k − 1 payments,
+ * so the fewest payments for n people is n minus the most disjoint zero-sum
+ * groups. Finding that is NP-hard (Verhoeff 2004); a DP over subsets solves it
+ * exactly for up to EXACT_LIMIT people with a non-zero balance. Above that,
+ * equal-and-opposite pairs are cancelled (always safe) and the rest is one
+ * group, which still needs at most one payment fewer than people.
+ *
+ * Inside a group, payers and receivers are each sorted largest first and
+ * walked in step (the north-west corner rule): each payment clears a payer or
+ * a receiver, and drawn with payers on one side and receivers on the other in
+ * that order, no two payments cross. Groups follow one another, so a Sankey
+ * drawn in `order` has no crossings at all.
  */
 
 export interface Payment {
@@ -18,28 +24,32 @@ export interface Payment {
 
 export interface Settlement {
 	payments: Payment[];
+	/** Zero-sum groups of people, in drawing order; each group's payments are contiguous. */
+	groups: number[][];
 	/** True when the payment count is proven the fewest possible. */
 	exact: boolean;
 }
 
-/** Largest number of people with a non-zero balance solved exactly (2^22 states, ~0.3 s). */
+/** Most people with a non-zero balance solved exactly (2^22 states, about 0.3 s). */
 export const EXACT_LIMIT = 22;
 
-/** Greedy within one zero-sum set: the largest debtor pays the largest creditor. */
-function greedy(bal: Map<number, number>, out: Payment[]): void {
-	for (;;) {
-		let payer = -1;
-		let receiver = -1;
-		for (const [i, b] of bal) {
-			if (b > 0 && (payer < 0 || b > bal.get(payer)!)) payer = i;
-			if (b < 0 && (receiver < 0 || b < bal.get(receiver)!)) receiver = i;
-		}
-		if (payer < 0 || receiver < 0) return;
-		const amount = Math.min(bal.get(payer)!, -bal.get(receiver)!);
-		out.push({ from: payer, to: receiver, amount });
-		bal.set(payer, bal.get(payer)! - amount);
-		bal.set(receiver, bal.get(receiver)! + amount);
+/** Payments settling one zero-sum group without crossings. */
+function settleGroup(balances: readonly number[], group: readonly number[]): Payment[] {
+	const big = (a: number, z: number) => Math.abs(balances[z]) - Math.abs(balances[a]) || a - z;
+	const payers = group.filter((i) => balances[i] < 0).sort(big);
+	const receivers = group.filter((i) => balances[i] > 0).sort(big);
+	const owe = payers.map((i) => -balances[i]);
+	const get = receivers.map((i) => balances[i]);
+	const out: Payment[] = [];
+	for (let p = 0, r = 0; p < payers.length && r < receivers.length;) {
+		const amount = Math.min(owe[p], get[r]);
+		out.push({ from: payers[p], to: receivers[r], amount });
+		owe[p] -= amount;
+		get[r] -= amount;
+		if (owe[p] === 0) p++;
+		if (get[r] === 0) r++;
 	}
+	return out;
 }
 
 /** Most disjoint zero-sum groups of `b` (indices into b), by DP over subsets. */
@@ -61,7 +71,7 @@ export function zeroSumGroups(b: readonly number[]): number[][] {
 	// Walk back: peel one person at a time; a zero-sum mask closes a group.
 	const groups: number[][] = [];
 	let cur: number[] = [];
-	for (let m = N - 1; m; ) {
+	for (let m = N - 1; m;) {
 		const need = dp[m] - (sum[m] === 0 ? 1 : 0);
 		if (sum[m] === 0 && cur.length) {
 			groups.push(cur);
@@ -80,57 +90,55 @@ export function zeroSumGroups(b: readonly number[]): number[][] {
 	return groups;
 }
 
-/** Fewest payments (exact up to EXACT_LIMIT non-zero balances). */
-export function settleFewest(balances: readonly number[]): Settlement {
-	const out: Payment[] = [];
+/** Fewest payments (proven fewest up to EXACT_LIMIT non-zero balances). */
+export function settle(balances: readonly number[]): Settlement {
+	const groups: number[][] = [];
 	// Cancel equal-and-opposite pairs first: some best answer always keeps them.
 	const open = new Map<number, number[]>();
-	const rest: number[] = [];
 	balances.forEach((b, i) => {
 		if (b === 0) return;
 		const match = open.get(-b);
-		if (match?.length) {
-			const j = match.pop()!;
-			out.push(b > 0 ? { from: i, to: j, amount: b } : { from: j, to: i, amount: -b });
-		} else open.set(b, [...(open.get(b) ?? []), i]);
+		if (match?.length) groups.push([match.shift()!, i]);
+		else open.set(b, [...(open.get(b) ?? []), i]);
 	});
-	for (const list of open.values()) rest.push(...list);
-	rest.sort((a, z) => a - z);
-	if (rest.length > EXACT_LIMIT) {
-		greedy(new Map(rest.map((i) => [i, balances[i]])), out);
-		return { payments: out, exact: false };
-	}
-	for (const g of zeroSumGroups(rest.map((i) => balances[i]))) {
-		greedy(new Map(g.map((k) => [rest[k], balances[rest[k]]])), out);
-	}
-	return { payments: out, exact: true };
-}
-
-/** Everyone settles with one person: debtors pay `hub`, `hub` pays creditors. */
-export function settleThrough(balances: readonly number[], hub: number): Settlement {
-	const payments: Payment[] = [];
-	balances.forEach((b, i) => {
-		if (i === hub || b === 0) return;
-		payments.push(b > 0 ? { from: i, to: hub, amount: b } : { from: hub, to: i, amount: -b });
-	});
-	return { payments, exact: false };
-}
-
-/**
- * Balances rounded to multiples of `step` that still sum to zero
- * (largest remainder; ties to the lower index).
- */
-export function roundTo(balances: readonly number[], step: number): number[] {
-	if (step <= 1) return [...balances];
-	const floors = balances.map((b) => Math.floor(b / step));
-	let leftover = -floors.reduce((a, c) => a + c, 0);
-	const order = balances
-		.map((b, i) => ({ i, rem: b - floors[i] * step }))
-		.sort((a, z) => z.rem - a.rem || a.i - z.i);
-	const out = floors.map((f) => f * step);
-	for (let k = 0; leftover > 0 && k < order.length; k++, leftover--) out[order[k].i] += step;
-	return out.map((v) => v + 0);
+	const rest = [...open.values()].flat().sort((a, z) => a - z);
+	const exact = rest.length <= EXACT_LIMIT;
+	if (exact) {
+		for (const g of zeroSumGroups(rest.map((i) => balances[i]))) groups.push(g.map((k) => rest[k]));
+	} else groups.push(rest);
+	// Largest groups first, so the biggest flows sit at the top of a chart.
+	const size = (g: number[]) => g.reduce((s, i) => s + Math.max(0, balances[i]), 0);
+	groups.sort((a, z) => size(z) - size(a) || Math.min(...a) - Math.min(...z));
+	return { payments: groups.flatMap((g) => settleGroup(balances, g)), groups, exact };
 }
 
 /** Sum of balances, in minor units. */
 export const total = (balances: readonly number[]) => balances.reduce((a, b) => a + b, 0);
+
+/**
+ * Minor units from typed text ("12", "-3.5", "1,234.50", "−7"), or NaN when it
+ * isn't an amount with at most two decimals.
+ */
+export function parseAmount(text: string): number {
+	let s = text
+		.trim()
+		.replace(/[\s_']/g, '')
+		.replace(/^[−–]/, '-');
+	// A lone comma with 1-2 digits after it is a decimal comma; other commas group thousands.
+	if (/^[+-]?\d+,\d{1,2}$/.test(s)) s = s.replace(',', '.');
+	else s = s.replace(/,(?=\d{3}(\D|$))/g, '');
+	if (!/^[+-]?(\d+\.?\d{0,2}|\.\d{1,2})$/.test(s)) return NaN;
+	return Math.round(Number(s) * 100) + 0;
+}
+
+/** One person per line: "name, amount" (comma, tab, semicolon, colon or spaces). */
+export function parseList(text: string): { name: string; amount: string }[] {
+	return text
+		.split(/\r?\n/)
+		.map((l) => l.trim())
+		.filter(Boolean)
+		.map((l) => {
+			const m = l.match(/^(.*?)[\s,;:\t]+([+\-−–]?[\d.,']+)$/);
+			return m ? { name: m[1].trim(), amount: m[2] } : { name: l, amount: '' };
+		});
+}
