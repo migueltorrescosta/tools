@@ -82,7 +82,6 @@ export function newton(
 		const step = Math.hypot(nx - x, ny - y);
 		if (!(nr <= r)) {
 			// No progress: accept if already a zero to rounding.
-			field(x, y, F);
 			return r <= 1e-9 * scale ? [x, y] : null;
 		}
 		x = nx;

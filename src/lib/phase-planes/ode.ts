@@ -163,8 +163,8 @@ export function integrate(f: Field, x0: number, y0: number, o: IntegrateOptions)
 			else if (left && segmentDistance(x0, y0, px, py, x, y) < o.closeDistance)
 				return { t, x: xs, y: ys, stop: 'closed' };
 			if (tt >= o.tMax) return { t, x: xs, y: ys, stop: 'time' };
-			// PI controller (Hairer–Wanner II.4): β = 0.04.
-			const fac = 0.9 * Math.pow(err || 1e-10, -0.7 / 5 + 0.04) * Math.pow(errOld, -0.04);
+			// PI controller (Hairer–Wanner II.4): h ← 0.9 h err^−α errOld^β, β = 0.04, α = 0.2 − 0.75β.
+			const fac = 0.9 * Math.pow(err || 1e-10, -0.17) * Math.pow(errOld, 0.04);
 			h *= Math.min(5, Math.max(0.2, fac));
 			errOld = Math.max(err, 1e-4);
 		} else {
