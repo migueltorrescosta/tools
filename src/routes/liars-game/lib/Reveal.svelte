@@ -19,6 +19,7 @@
 	);
 	const top = $derived(Math.max(1, ...rows.map((r) => r.wealth)));
 	const survivors = $derived(rows.length - 1);
+	const leftover = $derived(record.pot - record.share * survivors);
 	const outName = $derived(names[record.eliminated]);
 	const isYou = $derived(outName === 'You');
 </script>
@@ -47,7 +48,9 @@
 			? ` (tied with ${record.tied.length - 1} other${record.tied.length > 2 ? 's' : ''}, drawn at random)`
 			: ''} and {isYou ? 'are' : 'is'} out. {isYou ? 'Your' : 'Their'} whole {yen(
 			record.wealthBefore[record.eliminated]
-		)} joins the pot: {yen(record.pot)}, or {yen(record.share)} to each of {survivors}.
+		)} joins the pot: {yen(record.pot)}, or {yen(record.share)} to each of {survivors}{leftover
+			? `, plus 1¢ to ${leftover} of them drawn at random`
+			: ''}.
 	</p>
 </section>
 

@@ -16,8 +16,8 @@
 			<li>
 				<strong>Money is conserved, and gaps are what you kept.</strong> The pot goes back to the survivors,
 				so the total stays ¥100 per player. Every survivor gets the same share, so after a round the gap
-				between two survivors equals the gap between what they kept. Give everything and you become the
-				poorest survivor.
+				between two survivors equals the gap between what they kept, give or take a leftover cent. Give
+				everything and you become the poorest survivor.
 			</li>
 			<li>
 				<strong>With two left, go all in.</strong> The bigger gift wins, and nobody can give more than
@@ -25,8 +25,8 @@
 			</li>
 			<li>
 				<strong>Three equal players: the middle giver wins.</strong> The smallest giver is out, and of
-				the two left, the one who gave less kept more and wins the final. If all three give the same,
-				nobody gains by moving.
+				the two left, the one who gave less kept more and wins the final, unless a leftover cent evens
+				them. If all three give the same, nobody gains by moving.
 			</li>
 			<li>
 				<strong>1¢ more than the poorest is the safe gift.</strong> Nobody can give more than they

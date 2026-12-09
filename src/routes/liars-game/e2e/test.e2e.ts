@@ -89,4 +89,14 @@ test.describe("liar's game", () => {
 		});
 		await expect(page.getByTestId('results')).toContainText('wins most');
 	});
+
+	test('the reveal says who gets a leftover cent', async ({ page }) => {
+		// You give ¥50.01 against two half bots: one half bot is out and the pot is ¥200.01: ¥100.00 each plus 1¢ to one
+		await open(page, '?m=p&s=1&b=fixed_2_0.5');
+		await page.getByRole('textbox', { name: 'Your gift (¥)' }).fill('50.01');
+		await page.getByTestId('give').click();
+		await expect(page.getByTestId('pot')).toContainText(
+			'¥200.01, or ¥100.00 to each of 2, plus 1¢'
+		);
+	});
 });

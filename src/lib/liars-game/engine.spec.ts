@@ -132,6 +132,18 @@ describe('claims in the analysis', () => {
 		}
 	});
 
+	it('a 1¢ gap in what two survivors kept can be evened by the leftover cent', () => {
+		// Gifts 10, 50 and 50.01: the pot, ¥200.01, leaves 1¢ over; when it goes to seat 2 the two are level
+		const evened = new Set<boolean>();
+		for (let seed = 0; seed < 50; seed++) {
+			const wealth = [10_000, 10_000, 10_000];
+			resolveRound(wealth, [true, true, true], [1000, 5000, 5001], new Prng(seed));
+			expect(wealth[1] - wealth[2]).toBeGreaterThanOrEqual(0);
+			evened.add(wealth[1] === wealth[2]);
+		}
+		expect([...evened].sort()).toEqual([false, true]);
+	});
+
 	it('against "slightly more" bots, ranks freeze after round 1 and the richest wins', () => {
 		const bots = Array.from({ length: 7 }, () => makeBot(preset('more')));
 		for (let seed = 1; seed <= 50; seed++) {
