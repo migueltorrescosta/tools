@@ -1,4 +1,5 @@
 /** Number formats for the Test Results page. */
+import { countsMislead, npv, ppv, type Counts, type TestSpec } from './bayes';
 
 /** A whole number with thousands separators: 1,000. */
 export const whole = (n: number): string => Math.round(n).toLocaleString('en-GB');
@@ -39,3 +40,18 @@ export function ratio(x: number): string {
 
 /** "person" or "people". */
 export const people = (n: number): string => `${whole(n)} ${n === 1 ? 'person' : 'people'}`;
+
+/**
+ * The line that gives the exact chance when the rounded counts mislead about it: the
+ * positive result's when both do, null when neither does.
+ */
+export function roundingNote(t: TestSpec, c: Counts): string | null {
+	const lead = 'Counts are rounded to whole people: ';
+	const p = ppv(t);
+	if (countsMislead(p, c.tp, c.tp + c.fp))
+		return `${lead}if you test positive, the exact chance you have it is ${percent(p)}.`;
+	const q = npv(t);
+	if (countsMislead(q, c.tn, c.tn + c.fn))
+		return `${lead}if you test negative, the exact chance you don't have it is ${percent(q)}.`;
+	return null;
+}

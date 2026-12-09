@@ -6,7 +6,6 @@
 	import {
 		autoPopulation,
 		counts as countsOf,
-		countsMislead,
 		fromNines,
 		lrNegative,
 		lrPositive,
@@ -15,7 +14,7 @@
 		odds,
 		ppv
 	} from '#lib/test-results/bayes.js';
-	import { oneIn, percent, ratio, whole } from '#lib/test-results/format.js';
+	import { oneIn, percent, ratio, roundingNote, whole } from '#lib/test-results/format.js';
 	import { applyPreset, matchPreset, PRESETS } from '#lib/test-results/presets.js';
 	import {
 		DEFAULT_STATE,
@@ -62,14 +61,7 @@
 	const sick = $derived(c.tp + c.fn);
 	const positive = $derived(ppv(test));
 	const negative = $derived(npv(test));
-	/** The exact chance to give when the rounded counts mislead about it, PPV first. */
-	const exactChance = $derived(
-		countsMislead(positive, c.tp, pos)
-			? positive
-			: countsMislead(negative, c.tn, neg)
-				? negative
-				: null
-	);
+	const note = $derived(roundingNote(test, c));
 
 	function pickPreset(id: string) {
 		const found = PRESETS.find((p) => p.id === id);
@@ -274,10 +266,8 @@
 						</dd>
 					</div>
 				</dl>
-				{#if exactChance !== null}
-					<p class="hint" data-testid="rounding">
-						Counts are rounded to whole people; the exact chance is {percent(exactChance)}.
-					</p>
+				{#if note}
+					<p class="hint" data-testid="rounding">{note}</p>
 				{/if}
 				<p class="hint">Educational, not a diagnosis: talk to a doctor about your own result.</p>
 			</div>

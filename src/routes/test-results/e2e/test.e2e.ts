@@ -101,12 +101,19 @@ test.describe('test-results', () => {
 		await open(page, '?p=0.000001&se=0.55&sp=0.999999');
 		await expect(page.getByTestId('answer')).toContainText('1 of 2 positives');
 		await expect(page.getByTestId('rounding')).toHaveText(
-			'Counts are rounded to whole people; the exact chance is 35%.'
+			'Counts are rounded to whole people: if you test positive, the exact chance you have it is 35%.'
 		);
 		// 0 of 40 positives have it, but the exact PPV is 0.13 %
 		await open(page, '?p=0.000001&se=0.05&sp=0.99996');
 		await expect(page.getByTestId('answer')).toContainText('0 of 40 positives');
-		await expect(page.getByTestId('rounding')).toContainText('the exact chance is 0.12%');
+		await expect(page.getByTestId('rounding')).toContainText(
+			'if you test positive, the exact chance you have it is 0.12%'
+		);
+		// 0 of 9,890 negatives missed, but the exact NPV is 99.999 %
+		await open(page, '?p=0.001&se=0.99&sp=0.99');
+		await expect(page.getByTestId('rounding')).toContainText(
+			"if you test negative, the exact chance you don't have it is 99.999%"
+		);
 	});
 
 	test('the clinicians fold shows likelihood ratios', async ({ page }) => {

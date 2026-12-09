@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { oneIn, percent, ratio } from './format';
+import { counts } from './bayes';
+import { oneIn, percent, ratio, roundingNote } from './format';
 
 describe('formats', () => {
 	it('percent keeps two significant figures near 0 and 100', () => {
@@ -24,5 +25,33 @@ describe('formats', () => {
 	it('ratios', () => {
 		expect(ratio(7.828828)).toBe('7.83');
 		expect(ratio(Infinity)).toBe('∞');
+	});
+});
+
+describe('rounding note', () => {
+	const t = (prevalence: number, sensitivity: number, specificity: number) => ({
+		prevalence,
+		sensitivity,
+		specificity
+	});
+	it('names the positive result when its counts mislead', () => {
+		// 0 of 40 positives have it, exact PPV 0.12 %
+		const x = t(1e-6, 0.05, 0.99996);
+		expect(roundingNote(x, counts(x, 1_000_000))).toBe(
+			'Counts are rounded to whole people: if you test positive, the exact chance you have it is 0.12%.'
+		);
+	});
+	it('names the negative result when only its counts mislead', () => {
+		// 10 of 110 positives (9.02 % exact), 0 of 9,890 negatives missed (NPV 99.999 %)
+		const x = t(0.001, 0.99, 0.99);
+		const c = counts(x, 10_000);
+		expect(c).toMatchObject({ tp: 10, fp: 100, fn: 0 });
+		expect(roundingNote(x, c)).toBe(
+			"Counts are rounded to whole people: if you test negative, the exact chance you don't have it is 99.999%."
+		);
+	});
+	it('is null when the counts read true', () => {
+		const x = t(0.0059, 0.869, 0.889);
+		expect(roundingNote(x, counts(x, 1000))).toBeNull();
 	});
 });
