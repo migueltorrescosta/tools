@@ -50,6 +50,12 @@ export const routes: ToolRoute[] = [
 		group: 'Everyday'
 	},
 	{
+		path: '/simplify-debts',
+		name: 'Simplify Debts',
+		description: 'Turn who owes what into the fewest payments.',
+		group: 'Everyday'
+	},
+	{
 		path: '/rank-vote',
 		name: 'Rank Vote',
 		description: 'Run a ranked vote and count it four ways.',

@@ -10,6 +10,7 @@ const ROUTES = [
 	'/cipher',
 	'/wordle',
 	'/split',
+	'/simplify-debts',
 	'/decision-tree',
 	'/symbolic-regression',
 	'/ancilla-mzi',

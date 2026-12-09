@@ -40,9 +40,9 @@
 		moveAnnouncement,
 		personColour,
 		place,
-		toPicks,
-		whoPaysWhom
+		toPicks
 	} from './lib/board';
+	import { settle } from '#lib/simplify-debts.js';
 	import {
 		SETUP_KEY,
 		byPriceDesc,
@@ -402,7 +402,10 @@
 	// ---- Final screen ---------------------------------------------------------
 
 	const edited = $derived(final !== null && editOwner.some((o, k) => o !== final!.owner[k]));
-	const payments = $derived(final ? whoPaysWhom(final.balances) : []);
+	// Balances here are + pays; settle takes + is owed, in whole euros.
+	const payments = $derived(
+		final ? settle(final.balances.map((b) => -Math.round(b) + 0)).payments : []
+	);
 	const paymentLine = (pay: (typeof payments)[number]) =>
 		`${people[pay.from].name} pays ${people[pay.to].name} ${fmt(pay.amount)}`;
 	const paymentsHeadline = $derived(
