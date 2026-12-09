@@ -93,7 +93,7 @@ describe('logistic data well past the inflection', () => {
 		seed: 3
 	};
 	const data = generate(spec);
-	const cmp = compareAt(data, data.x.length, scalesOf(data), settings({ models: [...MODEL_IDS] }));
+	const cmp = compareAt(data, data.x.length, settings({ models: [...MODEL_IDS] }));
 	const at = (id: string) => cmp.fits.findIndex((f) => f.id === id);
 
 	it('is identified as logistic by evidence and by LOO', () => {
@@ -170,6 +170,24 @@ describe('PSIS-LOO when some draws leave the support', () => {
 			1000
 		);
 		expect(Number.isFinite(f.elpd)).toBe(true);
+	});
+});
+
+describe('a fit to the first m points', () => {
+	it("doesn't depend on the points after them", () => {
+		const data = generate({
+			model: 'exponential',
+			params: [1, 0.2],
+			n: 20,
+			xMin: 0,
+			xMax: 10,
+			noise: 'gaussian',
+			sigma: 0.1,
+			seed: 6
+		});
+		const later = { x: data.x, y: data.y.map((v, i) => (i < 10 ? v : 50 * v)) };
+		const s = settings({ models: ['linear', 'exponential'], draws: 500 });
+		expect(compareAt(later, 10, s)).toEqual(compareAt(data, 10, s));
 	});
 });
 

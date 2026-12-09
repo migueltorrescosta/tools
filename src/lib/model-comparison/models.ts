@@ -1,9 +1,9 @@
 /**
  * The curve models: each a mean function on standardised data, weakly
  * informative normal priors on an unconstrained scale, starting points, and
- * the map back to the user's units. The data are standardised once, from the
- * whole dataset: t = (x − x₀)/s_x runs from 0 to 1, u = x / x_max (the power
- * law, x > 0 only) and ỹ = y / s_y. No DOM or Svelte imports.
+ * the map back to the user's units. Each fit standardises the points it uses:
+ * t = (x − x₀)/s_x runs from 0 to 1, u = x / x_max (the power law, x > 0
+ * only) and ỹ = y / s_y. No DOM or Svelte imports.
  */
 
 export type ModelId = 'linear' | 'quadratic' | 'exponential' | 'logistic' | 'gompertz' | 'power';

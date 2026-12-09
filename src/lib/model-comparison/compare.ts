@@ -8,7 +8,6 @@
  */
 import { Prng } from '#lib/prng.js';
 import { quantileSorted as quantile } from '#lib/stats.js';
-import type { Dataset } from './data';
 import {
 	findMode,
 	importanceSample,
@@ -17,6 +16,7 @@ import {
 	type LogDensity,
 	type Sample
 } from './inference';
+import { scalesOf, type Dataset } from './data';
 import { MODELS, NOISE_PRIOR, noiseToUser, type ModelId, type Noise, type Scales } from './models';
 import { K_LIMIT, logSumExp, psis } from './psis';
 
@@ -305,7 +305,9 @@ export function fitModel(
 	m: number,
 	scales: Scales,
 	settings: FitSettings,
-	seed: number
+	seed: number,
+	/** The x grid of the curves. */
+	grid: Float64Array = gridOf(scales)
 ): ModelFit {
 	const model = MODELS[id];
 	const d = model.params.length;
@@ -380,7 +382,6 @@ export function fitModel(
 		});
 	});
 
-	const grid = gridOf(scales);
 	const band: Band = {
 		lo90: new Float64Array(GRID),
 		lo50: new Float64Array(GRID),
@@ -477,18 +478,24 @@ export function unavailable(id: ModelId, data: Dataset): string | null {
 	return null;
 }
 
-/** Fit all models to the first `m` points and compare them. */
+/**
+ * Fit all models to the first `m` points and compare them. Those points alone
+ * set the standardisation (and so the priors), so later points can't inform
+ * the fit; the curves' x grid still spans the whole dataset.
+ */
 export function compareAt(
 	data: Dataset,
 	m: number,
-	scales: Scales,
 	settings: FitSettings,
 	onModel?: (done: number) => void
 ): Comparison {
+	const head: Dataset = { x: data.x.slice(0, m), y: data.y.slice(0, m) };
+	const scales = scalesOf(head);
+	const grid = gridOf(scalesOf(data));
 	const fits = settings.models.map((id, j) => {
-		const f = fitModel(id, data, m, scales, settings, settings.seed + 1000 * j);
+		const f = fitModel(id, head, m, scales, settings, settings.seed + 1000 * j, grid);
 		onModel?.(j + 1);
 		return f;
 	});
-	return compare(m, gridOf(scales), fits);
+	return compare(m, grid, fits);
 }
