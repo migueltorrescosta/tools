@@ -34,7 +34,9 @@ describe('presets', () => {
 		expect(matchPreset({ prevalence: 0.0059, sensitivity: 0.869, specificity: 0.889 })?.id).toBe(
 			'mammo'
 		);
-		expect(matchPreset({ prevalence: 0.2, sensitivity: 0.885, specificity: 0.991 })?.id).toBe('hiv');
+		expect(matchPreset({ prevalence: 0.2, sensitivity: 0.885, specificity: 0.991 })?.id).toBe(
+			'hiv'
+		);
 		expect(matchPreset({ prevalence: 0.2, sensitivity: 0.869, specificity: 0.889 })).toBeNull();
 	});
 
