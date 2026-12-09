@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { page } from '$app/state';
 	import { copyToClipboard } from '#lib/clipboard.js';
 	import { Alert, Button, PageHeader, Panel } from '#lib/ui/index.js';
 	import {
@@ -11,14 +10,8 @@
 		total,
 		type Settlement
 	} from '#lib/simplify-debts.js';
-	import BalanceBars from './lib/BalanceBars.svelte';
 	import FlowSankey from './lib/FlowSankey.svelte';
 	import { decodeRows, encodeRows, paymentsText, type Row } from './lib/share.js';
-
-	// PROTOTYPE for the layout round: ?layout=columns|inline|wide, ?go=button
-	const layout = $derived(page.url.searchParams.get('layout') ?? 'columns');
-	const live = $derived(page.url.searchParams.get('go') !== 'button');
-	let pressed = $state(false);
 
 	const EXAMPLE: Row[] = [
 		{ name: 'Ana', amount: '-70' },
@@ -90,16 +83,10 @@
 	});
 	onMount(() => () => worker?.terminate());
 
-	const current = $derived(ready && settled?.key === key && (live || pressed) ? settled.s : null);
+	const current = $derived(ready && settled?.key === key ? settled.s : null);
 	const busy = $derived(ready && settled?.key !== key);
 	const people = $derived(filled.map((i) => names[i]));
 	const lines = $derived(current ? paymentsText(people, current.payments, fmt) : '');
-
-	// Edits after a press hide the result until the next press.
-	$effect(() => {
-		void key;
-		untrack(() => (pressed = false));
-	});
 
 	// ---- Editing ----------------------------------------------------------------
 
@@ -151,7 +138,8 @@
 <div class="container" data-hydrated={hydrated || undefined}>
 	<PageHeader path="/simplify-debts" />
 
-	<div class="layout {layout}">
+	<!-- Balances (with a bar per person) beside the payments and their flow. -->
+	<div class="layout">
 		<section class="input">
 			<Panel title="Balances">
 				{#snippet actions()}
@@ -181,9 +169,7 @@
 								<tr>
 									<th scope="col">Name</th>
 									<th scope="col" class="num">Owed + / owes −</th>
-									{#if layout === 'inline'}<th scope="col" class="barhead"
-											><span class="sr-only">Bar</span></th
-										>{/if}
+									<th scope="col" class="barhead"><span class="sr-only">Bar</span></th>
 									<th scope="col"><span class="sr-only">Remove</span></th>
 								</tr>
 							</thead>
@@ -211,16 +197,14 @@
 												oninput={edited}
 											/></td
 										>
-										{#if layout === 'inline'}
-											<td class="barcell" aria-hidden="true">
-												{#if !bad && amounts[i]}
-													<span
-														class="minibar {amounts[i] > 0 ? 'owed' : 'owes'}"
-														style:width="{(Math.abs(amounts[i]) / maxAbs) * 50}%"
-													></span>
-												{/if}
-											</td>
-										{/if}
+										<td class="barcell" aria-hidden="true">
+											{#if !bad && amounts[i]}
+												<span
+													class="minibar {amounts[i] > 0 ? 'owed' : 'owes'}"
+													style:width="{(Math.abs(amounts[i]) / maxAbs) * 50}%"
+												></span>
+											{/if}
+										</td>
 										<td
 											><Button
 												variant="ghost"
@@ -252,11 +236,6 @@
 							>
 						{/if}
 					</div>
-					{#if !live}
-						<Button variant="primary" disabled={!ready} onclick={() => (pressed = true)}
-							>Simplify</Button
-						>
-					{/if}
 				</div>
 			</Panel>
 		</section>
@@ -296,9 +275,7 @@
 				{:else if busy}
 					<p class="hint">Finding the fewest payments…</p>
 				{:else}
-					<p class="hint">
-						{ready ? 'Press Simplify.' : 'Payments appear once the balances add up to 0.'}
-					</p>
+					<p class="hint">Payments appear once the balances add up to 0.</p>
 				{/if}
 			</Panel>
 			{#if current && current.payments.length}
@@ -307,18 +284,6 @@
 				</Panel>
 			{/if}
 		</section>
-
-		{#if layout !== 'inline'}
-			<section class="bars">
-				<Panel title="Balances chart">
-					<BalanceBars
-						names={people}
-						balances={filled.map((i) => (Number.isNaN(amounts[i]) ? 0 : amounts[i]))}
-						format={fmt}
-					/>
-				</Panel>
-			</section>
-		{/if}
 	</div>
 </div>
 
@@ -333,36 +298,9 @@
 		gap: var(--sp-3);
 		min-width: 0;
 	}
-	/* Three columns: input | payments and flow | balances chart. */
-	@media (min-width: 1000px) {
-		.layout.columns {
-			grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.2fr) minmax(280px, 1fr);
-		}
-		.layout.inline {
-			grid-template-columns: minmax(360px, 1fr) minmax(360px, 1.2fr);
-		}
-		.layout.wide {
-			grid-template-columns: 1fr 1fr;
-		}
-		.layout.wide .input {
-			grid-column: 1 / -1;
-		}
-		.layout.wide .rows tbody {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-			column-gap: var(--sp-3);
-		}
-		.layout.wide .rows thead {
-			display: none;
-		}
-		.layout.wide .rows tr {
-			display: grid;
-			grid-template-columns: 1fr 6.5rem 2.25rem;
-		}
-	}
-	@media (min-width: 700px) and (max-width: 999px) {
+	@media (min-width: 760px) {
 		.layout {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: minmax(340px, 1fr) minmax(340px, 1.2fr);
 		}
 	}
 	.tight {
@@ -435,7 +373,9 @@
 		row-gap: var(--sp-1);
 	}
 	.paylist li {
-		display: contents;
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 	}
 	.to {
 		color: var(--text-muted);
