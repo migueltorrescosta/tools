@@ -68,7 +68,11 @@
 	const FIELDS = [
 		{ value: 'mixed', label: 'Five different bots', roster: MIXED_FIELD },
 		{ value: 'notebook', label: "The notebook's eleven", roster: NOTEBOOK_FIELD },
-		{ value: 'conformists', label: 'Five that give half', roster: CONFORMISTS }
+		{
+			value: 'conformists',
+			label: 'Five that give half, then 1¢ above the poorest',
+			roster: CONFORMISTS
+		}
 	] as const;
 	const rosterKey = $derived(encodeRoster(roster));
 	const field = $derived(

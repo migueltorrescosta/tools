@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Prng } from '#lib/prng.js';
 import { makeBot, preset } from './bots';
+import { CONFORMISTS } from './state';
 import {
 	START,
 	botGifts,
@@ -142,6 +143,32 @@ describe('claims in the analysis', () => {
 			evened.add(wealth[1] === wealth[2]);
 		}
 		expect([...evened].sort()).toEqual([false, true]);
+	});
+
+	it('against the conformist field, giving anything but half in round 1 never wins', () => {
+		const bots = [null, ...Array.from({ length: 5 }, () => makeBot(CONFORMISTS[0].spec))];
+		expect(CONFORMISTS[0].copies).toBe(5);
+		const winRate = (share: number) => {
+			let wins = 0;
+			for (let seed = 0; seed < 600; seed++) {
+				const rng = new Prng(seed);
+				let g = newGame(6);
+				while (!isOver(g)) {
+					const gifts = botGifts(g, bots, rng);
+					// Round 1: `share`; after that the safe gift, or everything when it can't be afforded
+					let poorest = Infinity;
+					g.wealth.forEach((w, i) => i > 0 && g.alive[i] && (poorest = Math.min(poorest, w)));
+					gifts[0] = g.rounds.length === 0 ? share * START : Math.min(g.wealth[0], poorest + 1);
+					g = playRound(g, gifts, rng);
+				}
+				if (winner(g) === 0) wins++;
+			}
+			return wins / 600;
+		};
+		for (const share of [0.3, 0.49, 0.51, 0.7, 1]) expect(winRate(share)).toBe(0);
+		// Giving half too: a fair share, about 1 in 6
+		expect(winRate(0.5)).toBeGreaterThan(0.1);
+		expect(winRate(0.5)).toBeLessThan(0.25);
 	});
 
 	it('against "slightly more" bots, ranks freeze after round 1 and the richest wins', () => {

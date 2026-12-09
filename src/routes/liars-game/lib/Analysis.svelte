@@ -32,9 +32,10 @@
 				<strong>1¢ more than the poorest is the safe gift.</strong> Nobody can give more than they
 				have, so giving 1¢ more than the poorest other player's wealth means you survive the round,
 				at the least cost. When everyone does this, the poorest goes out each round and the richest
-				after round 1 wins. So round 1 is a race to be second smallest.
+				after round 1 wins. So round 1 is a race to be second smallest, and when everyone gives the
+				same, giving more or less than the rest loses.
 				<Button variant="link" onclick={() => ontry('conformists')} data-testid="try-conformists"
-					>Play five bots that all give half</Button
+					>Play five bots that give half, then 1¢ above the poorest</Button
 				>
 			</li>
 			<li>

@@ -49,8 +49,13 @@ export const NOTEBOOK_FIELD: readonly Entry[] = [
 	'hrna'
 ].map((id) => entry(id));
 
-/** Five bots that give half every round (not an equilibrium: give more, then all in, and you win). */
-export const CONFORMISTS: readonly Entry[] = [entry('half', 5)];
+/**
+ * Five bots that give half in round 1, then 1¢ above the poorest: the conformity equilibrium.
+ * Giving anything but half in round 1 loses.
+ */
+export const CONFORMISTS: readonly Entry[] = [
+	{ spec: { family: 'more', params: [0.5, 0.5, 1] }, copies: 5 }
+];
 
 export const DEFAULT_STATE: ShareState = {
 	mode: 'play',
