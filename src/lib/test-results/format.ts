@@ -16,15 +16,15 @@ export function percent(x: number): string {
 	const digits = small >= 10 ? 0 : Math.min(6, Math.max(1, 1 - Math.floor(Math.log10(small))));
 	const s = Number(v.toFixed(digits)).toString();
 	// Never round to 0 % or 100 %
-	if (Number(s) === 0 || Number(s) === 100) return `${v.toPrecision(2)}%`;
+	if (Number(s) === 0) return '<0.000001%';
+	if (Number(s) === 100) return '>99.999999%';
 	return `${s}%`;
 }
 
-/** "1 in N" for a probability, N rounded to 2 significant figures above 100. */
+/** "1 in N" for a probability up to 1/2, N rounded to 2 significant figures above 100. */
 export function oneIn(x: number): string {
 	if (!(x > 0)) return 'none';
 	const n = 1 / x;
-	if (n < 1.05) return 'all';
 	const r = n < 10 ? Math.round(n * 10) / 10 : n < 100 ? Math.round(n) : Number(n.toPrecision(2));
 	return `1 in ${r.toLocaleString('en-GB')}`;
 }

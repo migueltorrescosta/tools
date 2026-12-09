@@ -81,6 +81,19 @@ test.describe('test-results', () => {
 		await expect(page.getByTestId('preset')).toHaveValue('casscells');
 	});
 
+	test('extreme numbers read plainly', async ({ page }) => {
+		// PPV 98.8 %: no "1 in N", which would round to "all"
+		await open(page, '?p=0.5&se=0.73&sp=0.991');
+		await expect(page.getByTestId('ppv')).toHaveText(/^\s*98\.8% chance you have it\s*$/);
+		// NPV 1 − 1e-9 at 1 in a million: no "1.0e+2%"
+		await open(page, '?p=0.000001&se=0.999&sp=0.99');
+		await expect(page.getByTestId('npv')).toContainText('>99.999999%');
+		await open(page, '?p=0.001&se=0&sp=1');
+		await expect(page.getByTestId('answer')).toContainText(
+			'None of the 10,000 people test positive'
+		);
+	});
+
 	test('the clinicians fold shows likelihood ratios', async ({ page }) => {
 		await open(page);
 		await page.getByTestId('clinicians').locator('summary').click();
