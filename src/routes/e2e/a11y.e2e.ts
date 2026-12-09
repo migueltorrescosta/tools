@@ -27,7 +27,12 @@ const ROUTES = [
 	// A fixed timeline: without ?t the page picks one at random.
 	'/timelines?t=llm-breakthroughs',
 	'/volt',
-	'/company-trends'
+	'/company-trends',
+	'/liars-game',
+	'/test-results',
+	'/bandit',
+	'/phase-planes',
+	'/model-comparison'
 ];
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

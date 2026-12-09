@@ -25,7 +25,8 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 # Playwright
-test-results
+# Only the root output folder: /test-results is also a route
+/test-results/
 
 # Cloudflare Types
 /worker-configuration.d.ts
