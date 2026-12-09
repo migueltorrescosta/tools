@@ -70,3 +70,15 @@ test('a share link restores the settings', async ({ page }) => {
 	await expect(page.getByLabel('Prior width ×')).toHaveValue('2');
 	await expect(answer(page)).toBeVisible({ timeout: 30_000 });
 });
+
+test('generated data whose true model is not compared leads with leave-one-out', async ({
+	page
+}) => {
+	test.setTimeout(120_000);
+	await open(page);
+	await page.getByTestId('model-logistic').uncheck();
+	await page.getByTestId('run').click();
+	await expect(page.getByTestId('metrics')).toBeVisible({ timeout: 30_000 });
+	await expect(page.getByText(/its true model is not compared/)).toBeVisible();
+	await expect(page.getByText(/one of the models made it/)).toHaveCount(0);
+});
