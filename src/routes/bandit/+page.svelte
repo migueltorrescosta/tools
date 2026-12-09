@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { seededMeans } from '#lib/bandit/instance.js';
@@ -147,7 +147,8 @@
 		running = true;
 		tick();
 	}
-	onDestroy(() => cancelAnimationFrame(frame));
+	// An effect's cleanup runs only in the browser; onDestroy also runs while prerendering.
+	$effect(() => () => cancelAnimationFrame(frame));
 
 	// ---- Share and persistence ----
 	const storage = browserStorage();
