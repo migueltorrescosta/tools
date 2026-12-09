@@ -233,7 +233,11 @@
 	// ---- View ----
 	const shownM = $derived(run ? (cut ?? run.data.x.length) : 0);
 	const view = $derived(run ? (results[shownM] ?? null) : null);
-	const mode = $derived<'evidence' | 'loo'>(run?.source === 'generate' ? 'evidence' : 'loo');
+	// Model probability leads only when the true model is among those compared; otherwise, as with
+	// real data, none of them is exactly true and leave-one-out prediction leads.
+	const mode = $derived<'evidence' | 'loo'>(
+		run?.generated && run.models.includes(run.generated.model) ? 'evidence' : 'loo'
+	);
 	const cutIndex = $derived(run ? Math.max(0, run.counts.indexOf(shownM)) : 0);
 	const done = $derived(run ? run.counts.filter((m) => results[m]).length : 0);
 	const nameOf = (id: ModelId) => MODELS[id].name;
@@ -621,7 +625,7 @@
 		{/snippet}
 		<div class="status" role="status" data-testid="status">
 			{#if running && run}Fitted {done} of {run.counts.length} cut-offs…{/if}
-			{#if stale && !running}<span class="stale">Out of date, run again.</span>{/if}
+			{#if stale}<span class="stale">Out of date, run again.</span>{/if}
 		</div>
 		{#each problems as p, i (i)}<Alert tone="warning" live={false}>{p}</Alert>{/each}
 		{#if fitError}<Alert tone="danger">{fitError}</Alert>{/if}
@@ -738,7 +742,9 @@
 					<p class="hint">
 						{mode === 'evidence'
 							? 'Generated data: one of the models made it, so model probability leads.'
-							: 'Real data: none of the models is exactly true, so leave-one-out prediction leads.'}
+							: run?.generated
+								? 'Generated data, but its true model is not compared: none of these is exactly true, so leave-one-out prediction leads.'
+								: 'Real data: none of the models is exactly true, so leave-one-out prediction leads.'}
 						Δ columns are differences to the best model; lower is better for AICc and BIC.
 					</p>
 					{#if flipText}<div data-testid="flip"><Alert tone="warning">{flipText}</Alert></div>{/if}
