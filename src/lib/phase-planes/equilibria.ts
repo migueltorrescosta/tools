@@ -173,7 +173,7 @@ export function findEquilibria(
 	);
 	const loose = all.filter((e) => !isolated.includes(e));
 	let curve = false;
-	let points = isolated;
+	let points: Equilibrium[];
 	if (loose.length > 3) {
 		curve = true;
 		const cx = (box.minX + box.maxX) / 2;
