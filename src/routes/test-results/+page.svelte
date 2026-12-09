@@ -6,6 +6,7 @@
 	import {
 		autoPopulation,
 		counts as countsOf,
+		countsMislead,
 		fromNines,
 		lrNegative,
 		lrPositive,
@@ -54,13 +55,21 @@
 
 	const test = $derived({ prevalence, sensitivity, specificity });
 	const preset = $derived(matchPreset(test));
-	const n = $derived(population === 'auto' ? autoPopulation(prevalence) : population);
+	const n = $derived(population === 'auto' ? autoPopulation(test) : population);
 	const c = $derived(countsOf(test, n));
 	const pos = $derived(c.tp + c.fp);
 	const neg = $derived(c.fn + c.tn);
 	const sick = $derived(c.tp + c.fn);
 	const positive = $derived(ppv(test));
 	const negative = $derived(npv(test));
+	/** The exact chance to give when the rounded counts mislead about it, PPV first. */
+	const exactChance = $derived(
+		countsMislead(positive, c.tp, pos)
+			? positive
+			: countsMislead(negative, c.tn, neg)
+				? negative
+				: null
+	);
 
 	function pickPreset(id: string) {
 		const found = PRESETS.find((p) => p.id === id);
@@ -265,6 +274,11 @@
 						</dd>
 					</div>
 				</dl>
+				{#if exactChance !== null}
+					<p class="hint" data-testid="rounding">
+						Counts are rounded to whole people; the exact chance is {percent(exactChance)}.
+					</p>
+				{/if}
 				<p class="hint">Educational, not a diagnosis: talk to a doctor about your own result.</p>
 			</div>
 		</Panel>

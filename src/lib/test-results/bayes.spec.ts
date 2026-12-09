@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	autoPopulation,
 	counts,
+	countsMislead,
 	fromNines,
 	lrNegative,
 	lrPositive,
@@ -88,10 +89,34 @@ describe('counts', () => {
 		expect(c).toEqual({ n: 1000, tp: 5, fn: 1, fp: 110, tn: 884 });
 	});
 
-	it('picks the smallest population with at least 5 people with the condition', () => {
-		expect(autoPopulation(0.0059)).toBe(1000);
-		expect(autoPopulation(0.001)).toBe(10_000);
-		expect(autoPopulation(1e-6)).toBe(1_000_000);
+	it('picks the smallest population with at least 5 expected true positives', () => {
+		expect(autoPopulation(t(0.0059, 0.869, 0.889))).toBe(1000);
+		expect(autoPopulation(t(0.001, 0.99, 0.99))).toBe(10_000);
+		expect(autoPopulation(t(1e-6, 0.9, 0.99))).toBe(1_000_000);
+		// PSA at 1 %: 10 people have it but only 2.05 test positive among 1,000
+		expect(autoPopulation(t(0.01, 0.205, 0.938))).toBe(10_000);
+		// 5 people have it among 1,000, but 4.35 true positives is too few
+		expect(autoPopulation(t(0.005, 0.869, 0.889))).toBe(10_000);
+		// A test that never finds it falls back to 5 people with the condition
+		expect(autoPopulation(t(0.005, 0, 0.9))).toBe(1000);
+	});
+
+	it('flags rounded counts that mislead about the exact chance', () => {
+		// 1 in a million, 55 %, 99.9999 %: "1 of 2 positives" beside a 35 % PPV
+		const rare = t(1e-6, 0.55, 0.999999);
+		const c = counts(rare, autoPopulation(rare));
+		expect(c).toMatchObject({ n: 1_000_000, tp: 1, fp: 1 });
+		expect(countsMislead(ppv(rare), c.tp, c.tp + c.fp)).toBe(true);
+		// 5 % sensitivity: "0 of 40 positives" beside a 0.13 % PPV is within 2 points
+		const weak = t(1e-6, 0.05, 0.99996);
+		const w = counts(weak, autoPopulation(weak));
+		expect(w).toMatchObject({ tp: 0, fp: 40 });
+		expect(countsMislead(ppv(weak), w.tp, w.tp + w.fp)).toBe(false);
+		// The mammogram's 5 of 115 is close to its 4.4 %
+		const m = t(0.0059, 0.869, 0.889);
+		const mc = counts(m, 1000);
+		expect(countsMislead(ppv(m), mc.tp, mc.tp + mc.fp)).toBe(false);
+		expect(countsMislead(NaN, 0, 0)).toBe(false);
 	});
 });
 

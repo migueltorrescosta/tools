@@ -84,9 +84,24 @@ export function counts(t: TestSpec, n: number): Counts {
 /** Populations the page can show, smallest first. */
 export const POPULATIONS = [1_000, 10_000, 100_000, 1_000_000] as const;
 
-/** The smallest population in which about 5 or more people have the condition. */
-export function autoPopulation(prevalence: number): number {
-	return POPULATIONS.find((n) => n * prevalence >= 5) ?? POPULATIONS[POPULATIONS.length - 1];
+/**
+ * The smallest population in which 5 or more people are expected to have the condition and,
+ * unless the test never finds it, 5 or more to test positive rightly; at most 1 million.
+ */
+export function autoPopulation({ prevalence: p, sensitivity: se }: TestSpec): number {
+	return (
+		POPULATIONS.find((n) => n * p >= 5 && (se === 0 || n * p * se >= 5)) ??
+		POPULATIONS[POPULATIONS.length - 1]
+	);
+}
+
+/**
+ * Whether a share shown as rounded counts (`part` of `whole`) misleads about the exact
+ * value: off by more than 2 percentage points and by more than 20 % of the exact value.
+ */
+export function countsMislead(exact: number, part: number, whole: number): boolean {
+	if (!(whole > 0) || !Number.isFinite(exact)) return false;
+	return Math.abs(part / whole - exact) > Math.max(0.02, 0.2 * exact);
 }
 
 /**

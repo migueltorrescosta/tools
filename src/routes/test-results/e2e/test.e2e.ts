@@ -94,6 +94,17 @@ test.describe('test-results', () => {
 		);
 	});
 
+	test('says when rounded counts mislead', async ({ page }) => {
+		await open(page);
+		await expect(page.getByTestId('rounding')).toHaveCount(0);
+		// 1 of 2 positives have it, but the exact PPV is 35 %
+		await open(page, '?p=0.000001&se=0.55&sp=0.999999');
+		await expect(page.getByTestId('answer')).toContainText('1 of 2 positives');
+		await expect(page.getByTestId('rounding')).toHaveText(
+			'Counts are rounded to whole people; the exact chance is 35%.'
+		);
+	});
+
 	test('the clinicians fold shows likelihood ratios', async ({ page }) => {
 		await open(page);
 		await page.getByTestId('clinicians').locator('summary').click();
