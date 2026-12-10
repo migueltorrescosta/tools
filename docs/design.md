@@ -7,16 +7,18 @@ How tools.mptc.uk looks and why. The owner chose this look in November 2026 from
 - **Background:** a strong warm-to-cool diagonal, peach in the top-left corner and blue in the bottom-right, neutral through the middle, where the content sits (`--bg-start`, `--bg-mid`, `--bg-end`). In dark, a floor deepens only the bottom fifth of the window (`--bg-floor`); dark stays fairly light above it. It is fixed to the window and the boxes scroll over it (`body::before` in `src/lib/styles/base.css`). No grid.
 - **Glass boxes:** every box and the top bar are tinted glass that mostly hides the gradient (54% opaque in light, 49% in dark), blurred 18px with a hairline edge, an inner top highlight and a soft shadow (`--box-*` in `tokens.css`). The recipe follows Apple's and Microsoft's material guidance: text never sits on the raw gradient. Asked for less transparency, the boxes turn solid. Controls keep the opaque `--surface`.
 - **Space:** airy. Boxes have 24px of padding, the middle spacing steps are 16, 20 and 32px, and the reading column is 72rem.
-- **Accent:** one dawn orange (`--accent`). It marks links, the main button, focus and the picked option, and nothing else. Status colours (`--success`, `--warning`, `--danger`) mark states. A colour that carries no meaning (decorative stripes, a tint per item) is left out.
+- **Accent:** one dawn orange (`--accent`). It marks links, the main button, focus and the picked option, and nothing else. Status colours (`--success`, `--warning`, `--danger`) mark states. A colour that carries no meaning (decorative stripes, a tint per item) is left out. The one exception is emoji (owner, 2026-12-10): one per tool and one per group (`emoji` and `GROUP_EMOJI` in `src/lib/routes.ts`), shown before the name on the homepage, in search results, in the breadcrumb and in Related, so a tool is easy to spot. They are `aria-hidden`; nothing else gets emoji.
 - **Type:** the system font everywhere. Monospace only for code and values people copy.
 - **Section titles:** `Panel` titles are body size over a short accent rule, with no header band.
 
 ## The frame
 
-- **Top bar** (`src/routes/+layout.svelte`): the breadcrumb "Tools / Tool name", the tool's own actions (Share and Clear from `PageHeader`'s `actions`, drawn in the bar through `headerActions` in `src/lib/ui/header-actions.svelte.ts`), then the three-way theme switch (`ThemeSwitch`).
+- **Top bar** (`src/routes/+layout.svelte`): the breadcrumb "Tools / Tool name", the search (`ToolSearch`), the tool's own actions (Share and Clear from `PageHeader`'s `actions`, drawn in the bar through `headerActions` in `src/lib/ui/header-actions.svelte.ts`), then the three-way theme switch (`ThemeSwitch`).
 - **No title row:** `PageHeader` keeps the h1 for screen readers only. Credits and blog links go in How it works.
 - **Theme:** Light, Match device and Dark (`setMode` in `src/lib/theme.svelte.ts`). Match device clears the saved choice. The build keeps `light-dark()` as written (`build.cssTarget` in `vite.config.ts`). Lowered, it would ignore the switch.
-- **Homepage:** two boxes: a find box (intro, filter) that stays in view, beside the list box on a wide screen and above it on a phone; the list box holds the groups in two columns, the matches, or the no-match line. While you type, the matches show as one list, Enter opens the first, and `/` jumps to the filter.
+- **Search** (`src/lib/ui/ToolSearch.svelte`, on every page): `/` focuses it, results drop down under it, the arrow keys move through them, Enter opens the first and Escape clears, then closes. It matches every word against the name, description, keywords, group and page text, in that order of weight (`searchTools` in `src/lib/search.ts`); a page-text hit quotes where the page says it. The page text is `/search-index.json`, built with the site from each page's `<main>` and its ⓘ texts, and fetched the first time the field gets focus. Empty, it lists the last tools opened in this browser. On a phone it is a button; the field covers the bar while open.
+- **Homepage:** one `Panel` per group (`TOOL_GROUPS`, at most five, as the box limit below), stacked on a phone, two or three columns wider. A tool shows New for 30 days after its `added` day.
+- **Related:** each tool's two or three `related` tools, linked above the footer line.
 
 ## Boxes
 

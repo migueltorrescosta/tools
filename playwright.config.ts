@@ -12,5 +12,8 @@ export default defineConfig({
 		reuseExistingServer: !process.env.CI,
 		timeout: 120000
 	},
-	testMatch: '**/*.e2e.{ts,js}'
+	testMatch: '**/*.e2e.{ts,js}',
+	// Not the default test-results/: in dev, SvelteKit's server-side fetch of the /test-results
+	// route (the search index fetches every page) reads that folder and fails.
+	outputDir: '.playwright-results'
 });

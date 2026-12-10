@@ -72,8 +72,9 @@ jobs:
           name: playwright-output
           path: |
             playwright-report/
-            test-results/
+            .playwright-results/
           if-no-files-found: ignore
+          include-hidden-files: true
 
   ci:
     name: ci

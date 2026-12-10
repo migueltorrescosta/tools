@@ -8,6 +8,8 @@
 	import { onMount } from 'svelte';
 	import { routes } from '#lib/routes.js';
 	import ThemeSwitch from '#lib/ui/ThemeSwitch.svelte';
+	import ToolSearch from '#lib/ui/ToolSearch.svelte';
+	import { pushRecent } from '#lib/search.js';
 	import { headerActions } from '#lib/ui/header-actions.svelte.js';
 
 	let { children } = $props();
@@ -21,6 +23,14 @@
 	const current = $derived(
 		routes.find((route) => page.url.pathname === resolve(route.path as '/'))
 	);
+	const related = $derived(
+		(current?.related ?? []).map((path) => routes.find((route) => route.path === path)!)
+	);
+
+	// The search lists recently opened tools while its field is empty.
+	$effect(() => {
+		if (current) pushRecent(current.path);
+	});
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
@@ -47,9 +57,10 @@
 			><span class="home-text">Tools</span></a
 		>
 		{#if current}<span class="crumb" aria-hidden="true">/</span><span class="crumb-name"
-				>{current.name}</span
+				><span class="crumb-emoji" aria-hidden="true">{current.emoji}</span>{current.name}</span
 			>{/if}
 		<span class="spacer"></span>
+		<ToolSearch />
 		{#if headerActions.snippet}<div class="bar-actions">{@render headerActions.snippet()}</div>{/if}
 		<ThemeSwitch />
 	</nav>
@@ -60,6 +71,20 @@
 </main>
 
 <footer class="footer">
+	{#if related.length}
+		<nav class="related" aria-label="Related tools">
+			<span>Related:</span>
+			<ul>
+				{#each related as route (route.path)}
+					<li>
+						<a href={resolve(route.path as '/')}
+							><span aria-hidden="true">{route.emoji}</span> {route.name}</a
+						>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+	{/if}
 	<p>
 		Runs in your browser · No guarantees · <a href="mailto:tools-feedback@mptc.uk">Feedback</a>
 	</p>
@@ -179,5 +204,30 @@
 
 	.footer p {
 		margin: 0;
+	}
+
+	/* Related tools sit in the footer, above its line, outside any box. */
+	.related {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--sp-1) var(--sp-3);
+		margin-bottom: var(--sp-2);
+		font-size: var(--text-sm);
+	}
+	.related ul {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--sp-1) var(--sp-3);
+		margin: 0;
+		padding: 0;
+	}
+	.related li {
+		list-style: none;
+	}
+
+	.crumb-emoji {
+		margin-right: 0.35em;
 	}
 </style>

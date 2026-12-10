@@ -5,12 +5,18 @@
 
 	let {
 		title,
+		icon,
+		headingId,
 		info,
 		level = 2,
 		actions,
 		children
 	}: {
 		title?: string;
+		/** An emoji before the title. Decorative: screen readers skip it. */
+		icon?: string;
+		/** Gives the title this id and names the box by it, making the box a labelled region. */
+		headingId?: string;
 		/** An ⓘ after the title that opens this short help. */
 		info?: InfoTopic;
 		/** Heading level of the title, to keep the page outline in order. */
@@ -21,10 +27,12 @@
 	} = $props();
 </script>
 
-<section class="ui-panel">
+<section class="ui-panel" aria-labelledby={headingId}>
 	{#if title || actions}
 		<div class="ui-panel-head">
-			{#if title}<svelte:element this={`h${level}`} class="ui-panel-heading">{title}</svelte:element
+			{#if title}<svelte:element this={`h${level}`} class="ui-panel-heading" id={headingId}
+					>{#if icon}<span class="ui-panel-icon" aria-hidden="true">{icon}</span
+						>{/if}{title}</svelte:element
 				>{/if}
 			{#if info}<Info topic={info} />{/if}
 			{#if actions}<div class="ui-panel-actions">{@render actions()}</div>{/if}
@@ -68,6 +76,9 @@
 		height: 2px;
 		margin-top: 6px;
 		background: var(--accent);
+	}
+	.ui-panel-icon {
+		margin-right: 0.4em;
 	}
 	.ui-panel-actions {
 		display: flex;
