@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { routes } from '#lib/routes.js';
+	import { routeByPath } from '#lib/routes.js';
 	import { headerActions } from './header-actions.svelte.js';
 
 	let {
@@ -13,7 +13,7 @@
 		actions?: Snippet;
 	} = $props();
 
-	const name = $derived(routes.find((route) => route.path === path)?.name ?? path);
+	const name = $derived(routeByPath.get(path)?.name ?? path);
 
 	$effect(() => {
 		const mine = actions;

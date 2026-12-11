@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { routes, TOOL_GROUPS } from './routes';
+import { GROUP_EMOJI, routes, TOOL_GROUPS } from './routes';
 
 const routesDir = resolve('src/routes');
 const toolDirs = readdirSync(routesDir, { withFileTypes: true })
@@ -32,6 +32,36 @@ describe('index page routes', () => {
 		for (const r of routes) {
 			expect(r.description.length, r.path).toBeLessThanOrEqual(60);
 			expect(r.description.endsWith('.'), r.path).toBe(true);
+		}
+	});
+
+	it('keeps the index to at most five boxes, each with an emoji', () => {
+		expect(TOOL_GROUPS.length).toBeLessThanOrEqual(5);
+		for (const g of TOOL_GROUPS) expect(GROUP_EMOJI[g]).toMatch(/^\p{Extended_Pictographic}/u);
+	});
+
+	it('gives every tool one emoji, and no two tools the same', () => {
+		for (const r of routes) expect(r.emoji, r.path).toMatch(/^\p{Extended_Pictographic}\uFE0F?$/u);
+		expect(new Set(routes.map((r) => r.emoji)).size).toBe(routes.length);
+	});
+
+	it('keeps keywords lower case and distinct', () => {
+		for (const r of routes) {
+			for (const k of r.keywords) expect(k, r.path).toBe(k.toLowerCase().trim());
+			expect(new Set(r.keywords).size, r.path).toBe(r.keywords.length);
+		}
+	});
+
+	it('links two or three other, existing tools as related', () => {
+		const paths = new Set<string>(routes.map((r) => r.path));
+		for (const r of routes) {
+			expect(r.related.length, r.path).toBeGreaterThanOrEqual(2);
+			expect(r.related.length, r.path).toBeLessThanOrEqual(3);
+			expect(new Set(r.related).size, r.path).toBe(r.related.length);
+			for (const p of r.related) {
+				expect(p, r.path).not.toBe(r.path);
+				expect(paths.has(p), `${r.path} → ${p}`).toBe(true);
+			}
 		}
 	});
 });

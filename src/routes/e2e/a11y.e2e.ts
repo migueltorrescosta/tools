@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { routes } from '../../lib/routes';
+import { pageIndex } from './search';
 
 // Every route, scanned in both themes. Add new tools here.
 const ROUTES = [
@@ -67,4 +68,33 @@ for (const path of ROUTES) {
 test('a11y - every tool in routes.ts is scanned', () => {
 	const scanned = ROUTES.map((path) => path.split('?')[0]).sort();
 	expect(scanned).toEqual(['/', ...routes.map((route) => route.path)].sort());
+});
+
+// The top-bar search's open results, with a page-text snippet, in both themes and on a phone.
+for (const colorScheme of ['light', 'dark'] as const) {
+	test(`a11y - open search results have no WCAG 2.2 AA violations in ${colorScheme}`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+		await page.goto('/jwt', { waitUntil: 'networkidle' });
+		await page.locator('nav[data-hydrated]').waitFor();
+		const loaded = pageIndex(page);
+		await page.getByRole('searchbox', { name: 'Search tools' }).fill('mammogram');
+		await loaded;
+		await expect(page.locator('#tool-search-results mark')).toBeVisible();
+		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+		expect(violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
+	});
+}
+
+test('a11y - the open search fits a 390px screen', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/jwt', { waitUntil: 'networkidle' });
+	await page.locator('nav[data-hydrated]').waitFor();
+	await page.getByRole('button', { name: 'Search tools' }).click();
+	await page.getByRole('searchbox', { name: 'Search tools' }).fill('test');
+	await expect(page.locator('#tool-search-results')).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	const box = await page.locator('#tool-search-results').boundingBox();
+	expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
 });
