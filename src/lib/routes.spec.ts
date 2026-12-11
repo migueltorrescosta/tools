@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { GROUP_EMOJI, isNew, NEW_DAYS, routes, TOOL_GROUPS } from './routes';
+import { GROUP_EMOJI, routes, TOOL_GROUPS } from './routes';
 
 const routesDir = resolve('src/routes');
 const toolDirs = readdirSync(routesDir, { withFileTypes: true })
@@ -52,13 +52,6 @@ describe('index page routes', () => {
 		}
 	});
 
-	it('dates every tool with a real day', () => {
-		for (const r of routes) {
-			expect(r.added, r.path).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-			expect(new Date(`${r.added}T00:00:00Z`).toISOString().slice(0, 10), r.path).toBe(r.added);
-		}
-	});
-
 	it('links two or three other, existing tools as related', () => {
 		const paths = new Set<string>(routes.map((r) => r.path));
 		for (const r of routes) {
@@ -70,14 +63,5 @@ describe('index page routes', () => {
 				expect(paths.has(p), `${r.path} → ${p}`).toBe(true);
 			}
 		}
-	});
-
-	it('calls a tool new for NEW_DAYS from its added day', () => {
-		const route = { ...routes[0], added: '2026-12-01' };
-		expect(isNew(route, new Date('2026-11-30T23:00:00Z'))).toBe(false);
-		expect(isNew(route, new Date('2026-12-01T00:00:00Z'))).toBe(true);
-		const last = new Date(Date.parse('2026-12-01T00:00:00Z') + NEW_DAYS * 86_400_000 - 1);
-		expect(isNew(route, last)).toBe(true);
-		expect(isNew(route, new Date(last.getTime() + 1))).toBe(false);
 	});
 });

@@ -20,7 +20,7 @@ pnpm test:e2e
 
 ## Structure
 
-- `src/routes/<tool>/` — one SvelteKit page per tool, registered in `routes` in `src/lib/routes.ts` with its group, emoji, search keywords, `added` day and two or three `related` tools (index page, search and footer; checked by `src/lib/routes.spec.ts`). The search's page-text index is the prerendered `src/routes/search-index.json/+server.ts`.
+- `src/routes/<tool>/` — one SvelteKit page per tool, registered in `routes` in `src/lib/routes.ts` with its group, emoji, search keywords and two or three `related` tools (index page, search and footer; checked by `src/lib/routes.spec.ts`). The search's page-text index is the prerendered `src/routes/search-index.json/+server.ts`.
 - `src/lib/` — tool logic lives in `src/lib/<tool>/` or `src/lib/<tool>.ts`; a route may keep route-only helpers in `src/routes/<tool>/lib/`; specs sit next to the module they test. Bundled data is in `src/lib/data/`.
 - `static/` — static assets
 - Math: TeX rendered with KaTeX through `renderTex` (`src/lib/tex.ts`) inside `Tex` (`src/lib/ui`). Ancilla vs MZI renders its TeX (`src/routes/ancilla-mzi/lib/equations.ts`) while the page prerenders (`+page.server.ts` load), so it ships KaTeX CSS and fonts but no KaTeX JS; Symbolic Regression, Scientific Derivations and Information Pricing render at runtime.

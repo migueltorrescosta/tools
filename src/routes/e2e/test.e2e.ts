@@ -32,16 +32,6 @@ test('Index - each group is its own box, in the order of TOOL_GROUPS', async ({ 
 	}
 });
 
-test('Index - a tool is New for 30 days after it was added', async ({ page }) => {
-	await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'));
-	await page.goto('/');
-	await hydrated(page);
-	const tool = (name: string) =>
-		page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) });
-	await expect(tool('Multi-Armed Bandit')).toContainText('New'); // added 2026-12-09
-	await expect(tool('JWT Parser')).not.toContainText('New'); // added 2026-04-01
-});
-
 test('Index - tapping a tool navigates to it', async ({ page }) => {
 	await page.goto('/', { waitUntil: 'networkidle' });
 	await page

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
-	import { GROUP_EMOJI, isNew, routes, TOOL_GROUPS } from '#lib/routes.js';
+	import { GROUP_EMOJI, routes, TOOL_GROUPS } from '#lib/routes.js';
 	import { Panel } from '#lib/ui/index.js';
 
 	const groups = TOOL_GROUPS.map((group) => ({
@@ -9,10 +8,6 @@
 		id: `group-${group.toLowerCase().replaceAll(' ', '-')}`,
 		tools: routes.filter((route) => route.group === group)
 	}));
-
-	// New is decided in the browser, so a page built weeks ago doesn't keep the badge.
-	let now: Date | undefined = $state();
-	onMount(() => (now = new Date()));
 </script>
 
 <svelte:head>
@@ -31,9 +26,7 @@
 							<li>
 								<a class="tool" href={resolve(route.path as '/')}>
 									<span class="tool-name"
-										><span class="emoji" aria-hidden="true">{route.emoji}</span
-										>{route.name}{#if now && isNew(route, now)}<span class="new">New</span
-											>{/if}</span
+										><span class="emoji" aria-hidden="true">{route.emoji}</span>{route.name}</span
 									>
 									<span class="tool-desc">{route.description}</span>
 								</a>
@@ -96,16 +89,6 @@
 	.emoji {
 		display: inline-block;
 		width: 1.6em;
-	}
-	.new {
-		margin-left: var(--sp-2);
-		padding: 1px 6px;
-		border-radius: var(--radius-sm);
-		background: var(--accent-bg);
-		color: var(--text);
-		font-size: var(--text-xs);
-		font-weight: 600;
-		vertical-align: 2px;
 	}
 	.tool-desc {
 		display: block;

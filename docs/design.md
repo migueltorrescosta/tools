@@ -17,7 +17,7 @@ How tools.mptc.uk looks and why. The owner chose this look in November 2026 from
 - **No title row:** `PageHeader` keeps the h1 for screen readers only. Credits and blog links go in How it works.
 - **Theme:** Light, Match device and Dark (`setMode` in `src/lib/theme.svelte.ts`). Match device clears the saved choice. The build keeps `light-dark()` as written (`build.cssTarget` in `vite.config.ts`). Lowered, it would ignore the switch.
 - **Search** (`src/lib/ui/ToolSearch.svelte`, on every page): `/` focuses it, results drop down under it, the arrow keys move through them, Enter opens the first and Escape clears, then closes. It matches every word against the name, description, keywords, group and page text, in that order of weight (`searchTools` in `src/lib/search.ts`); a page-text hit quotes where the page says it. The page text is `/search-index.json`, built with the site from each page's `<main>` and its ⓘ texts, and fetched the first time the field gets focus. Empty, it lists the last tools opened in this browser. On a phone it is a button; the field covers the bar while open.
-- **Homepage:** one `Panel` per group (`TOOL_GROUPS`, at most five, as the box limit below), stacked on a phone, two or three columns wider. A tool shows New for 30 days after its `added` day.
+- **Homepage:** one `Panel` per group (`TOOL_GROUPS`, at most five, as the box limit below), stacked on a phone, two or three columns wider.
 - **Related:** each tool's two or three `related` tools, linked above the footer line.
 
 ## Boxes
