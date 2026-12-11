@@ -3,8 +3,9 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick } from 'svelte';
-	import { routes, type ToolRoute } from '#lib/routes.js';
-	import { readRecent, searchTools, type PageText, type SearchHit } from '#lib/search.js';
+	import { routeByPath, routes, type ToolRoute } from '#lib/routes.js';
+	import { pushRecent, readRecent } from '#lib/recent.js';
+	import { indexTools, searchTools, type PageText, type SearchHit } from '#lib/search.js';
 	import { tooltip } from './tooltip.js';
 
 	// The top bar's search: every tool's name, description, keywords and page text. The page
@@ -20,11 +21,13 @@
 	let root: HTMLElement | undefined = $state();
 	let input: HTMLInputElement | undefined = $state();
 
+	const q = $derived(query.trim());
+	const index = $derived(indexTools(routes, pages));
 	const hits: SearchHit[] = $derived(
-		query.trim() ? searchTools(query, routes, pages) : recent.map((route) => ({ route }))
+		q ? searchTools(q, index) : recent.map((route) => ({ route }))
 	);
-	const showRecent = $derived(!query.trim() && recent.length > 0);
-	const panelOpen = $derived(open && (query.trim() !== '' || showRecent));
+	const showRecent = $derived(!q && recent.length > 0);
+	const panelOpen = $derived(open && (q !== '' || showRecent));
 
 	function loadPages() {
 		loading ??= fetch(resolve('/search-index.json'))
@@ -42,7 +45,7 @@
 		// The page you are on isn't a place to go.
 		recent = readRecent()
 			.filter((path) => resolve(path as '/') !== page.url.pathname)
-			.map((path) => routes.find((r) => r.path === path))
+			.map((path) => routeByPath.get(path))
 			.filter((r): r is ToolRoute => !!r);
 		open = true;
 		loadPages();
@@ -51,6 +54,11 @@
 	function close() {
 		open = false;
 		expanded = false;
+	}
+
+	function dismiss() {
+		close();
+		input?.blur();
 	}
 
 	function links(): HTMLAnchorElement[] {
@@ -66,10 +74,7 @@
 			links()[0]?.focus();
 		} else if (e.key === 'Escape') {
 			if (query) query = '';
-			else {
-				close();
-				input?.blur();
-			}
+			else dismiss();
 		}
 	}
 
@@ -108,10 +113,12 @@
 		else input?.focus();
 	}
 
+	// Each page a tool opens joins the recents the empty field lists.
 	afterNavigate(() => {
 		query = '';
-		close();
-		input?.blur();
+		dismiss();
+		const route = routes.find((r) => resolve(r.path as '/') === page.url.pathname);
+		if (route) pushRecent(route.path);
 	});
 </script>
 
@@ -155,7 +162,7 @@
 		{/if}
 	</div>
 	<p id="tool-search-status" class="sr-only" aria-live="polite">
-		{#if query.trim()}{hits.length === 1 ? '1 tool' : `${hits.length} tools`}{/if}
+		{#if q}{hits.length === 1 ? '1 tool' : `${hits.length} tools`}{/if}
 	</p>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div id="tool-search-results" class="results" hidden={!panelOpen} onkeydown={onListKey}>
@@ -180,7 +187,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="results-empty">No tool matches “{query.trim()}”. Try a shorter word.</p>
+			<p class="results-empty">No tool matches “{q}”. Try a shorter word.</p>
 		{/if}
 	</div>
 </search>

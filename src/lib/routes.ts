@@ -319,3 +319,6 @@ export const routes: ToolRoute[] = [
 		related: ['/ancilla-mzi', '/phase-planes']
 	}
 ];
+
+/** Each tool by its path. */
+export const routeByPath: ReadonlyMap<string, ToolRoute> = new Map(routes.map((r) => [r.path, r]));

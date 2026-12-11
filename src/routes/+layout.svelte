@@ -6,10 +6,9 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { routes } from '#lib/routes.js';
+	import { routeByPath, routes } from '#lib/routes.js';
 	import ThemeSwitch from '#lib/ui/ThemeSwitch.svelte';
 	import ToolSearch from '#lib/ui/ToolSearch.svelte';
-	import { pushRecent } from '#lib/search.js';
 	import { headerActions } from '#lib/ui/header-actions.svelte.js';
 
 	let { children } = $props();
@@ -23,14 +22,7 @@
 	const current = $derived(
 		routes.find((route) => page.url.pathname === resolve(route.path as '/'))
 	);
-	const related = $derived(
-		(current?.related ?? []).map((path) => routes.find((route) => route.path === path)!)
-	);
-
-	// The search lists recently opened tools while its field is empty.
-	$effect(() => {
-		if (current) pushRecent(current.path);
-	});
+	const related = $derived((current?.related ?? []).flatMap((path) => routeByPath.get(path) ?? []));
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>

@@ -1,7 +1,8 @@
 import { json } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { routes } from '#lib/routes.js';
-import { pageText, type PageText } from '#lib/search.js';
+import type { PageText } from '#lib/search.js';
+import { pageText } from '#lib/server/page-text.js';
 
 // Built once with the site: the top-bar search fetches it the first time someone types.
 export const prerender = true;
@@ -19,12 +20,13 @@ function strings(value: unknown): string[] {
 }
 
 export async function GET({ fetch }) {
-	const pages: PageText = {};
-	for (const route of routes) {
-		const response = await fetch(resolve(route.path as '/'));
-		if (!response.ok) throw new Error(`${route.path} answered ${response.status}`);
-		const help = strings(helpModules[`/src/routes${route.path}/lib/help.ts`] ?? {});
-		pages[route.path] = [pageText(await response.text()), ...help].join(' ');
-	}
-	return json(pages);
+	const texts = await Promise.all(
+		routes.map(async (route) => {
+			const response = await fetch(resolve(route.path as '/'));
+			if (!response.ok) throw new Error(`${route.path} answered ${response.status}`);
+			const help = strings(helpModules[`/src/routes${route.path}/lib/help.ts`] ?? {});
+			return [route.path, [pageText(await response.text()), ...help].join(' ')] as const;
+		})
+	);
+	return json(Object.fromEntries(texts) satisfies PageText);
 }
