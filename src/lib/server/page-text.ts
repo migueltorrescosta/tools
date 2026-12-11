@@ -24,7 +24,8 @@ function decodeEntities(text: string): string {
 	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, code: string) => {
 		if (code[0] === '#') {
 			const hex = code[1].toLowerCase() === 'x';
-			return String.fromCodePoint(hex ? parseInt(code.slice(2), 16) : Number(code.slice(1)));
+			const point = hex ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+			return point <= 0x10ffff ? String.fromCodePoint(point) : all;
 		}
 		return ENTITIES[code.toLowerCase()] ?? all;
 	});

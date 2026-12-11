@@ -14,7 +14,8 @@ const WEIGHT = { name: 8, description: 4, keywords: 3, group: 2, page: 1 } as co
 type Field = keyof typeof WEIGHT;
 const SNIPPET_SIDE = 40;
 
-/** One tool's searchable fields, lower-cased once rather than on every keystroke. */
+/** One tool's searchable fields, lower-cased once rather than on every keystroke; `page` keeps
+ * the page text as written, for snippets. */
 export interface IndexedTool {
 	route: ToolRoute;
 	page: string;
@@ -54,10 +55,9 @@ export function searchTools(query: string, index: IndexedTool[]): SearchHit[] {
 			let best = 0;
 			let bestField: Field | undefined;
 			for (const [field, text] of fields) {
-				const at = text.indexOf(word);
-				if (at < 0) continue;
-				const startsWord = at === 0 || !/[\p{L}\p{N}]/u.test(text[at - 1]);
-				const value = WEIGHT[field] * (startsWord ? 2 : 1);
+				const found = match(text, word);
+				if (!found) continue;
+				const value = WEIGHT[field] * (found === 'start' ? 2 : 1);
 				if (value > best) [best, bestField] = [value, field];
 			}
 			if (!best) return;
@@ -65,24 +65,37 @@ export function searchTools(query: string, index: IndexedTool[]): SearchHit[] {
 			if (bestField === 'page') snippetWord ??= word;
 		}
 		const hit: SearchHit = { route };
-		if (snippetWord) hit.snippet = snippetAround(page, fields[4][1], snippetWord);
+		if (snippetWord) hit.snippet = snippetAround(page, snippetWord);
 		scored.push({ hit, score, order });
 	});
 	return scored.sort((a, b) => b.score - a.score || a.order - b.order).map((s) => s.hit);
 }
 
-/** About SNIPPET_SIDE characters each side of the first `word` in `text` (`lower` is `text`
- * lower-cased), cut at spaces. */
-export function snippetAround(text: string, lower: string, word: string): SearchHit['snippet'] {
-	const at = lower.indexOf(word);
+/** Whether `word` is in `text`, and whether any occurrence starts a word there. */
+function match(text: string, word: string): 'start' | 'inside' | undefined {
+	let found: 'inside' | undefined;
+	for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1)) {
+		if (at === 0 || !/[\p{L}\p{N}]/u.test(text[at - 1])) return 'start';
+		found = 'inside';
+	}
+	return found;
+}
+
+/** About SNIPPET_SIDE characters each side of the first `word` in `text`, matched without
+ * case on the text itself (lower-casing can change its length), cut at spaces. */
+export function snippetAround(text: string, word: string): SearchHit['snippet'] {
+	const found = new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu').exec(text);
+	if (!found) return undefined;
+	const at = found.index;
+	const len = found[0].length;
 	let start = Math.max(0, at - SNIPPET_SIDE);
-	let end = Math.min(text.length, at + word.length + SNIPPET_SIDE);
+	let end = Math.min(text.length, at + len + SNIPPET_SIDE);
 	if (start > 0) start = text.indexOf(' ', start) + 1 || start;
 	const cut = text.lastIndexOf(' ', end);
-	if (end < text.length && cut > at + word.length) end = cut;
+	if (end < text.length && cut > at + len) end = cut;
 	return {
 		before: (start > 0 ? '…' : '') + text.slice(start, at),
-		match: text.slice(at, at + word.length),
-		after: text.slice(at + word.length, end) + (end < text.length ? '…' : '')
+		match: text.slice(at, at + len),
+		after: text.slice(at + len, end) + (end < text.length ? '…' : '')
 	};
 }

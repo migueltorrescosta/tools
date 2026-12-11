@@ -46,6 +46,17 @@ describe('searchTools', () => {
 		expect(search('token', pages)[0].snippet).toBeUndefined();
 	});
 
+	it('counts a later word start, not only the first occurrence', () => {
+		const a = {
+			...routes[0],
+			path: '/a',
+			name: 'Latest test',
+			keywords: []
+		} as unknown as ToolRoute;
+		const b = { ...routes[0], path: '/b', name: 'Contest', keywords: [] } as unknown as ToolRoute;
+		expect(search('test', {}, [b, a]).map((h) => h.route.path)).toEqual(['/a', '/b']);
+	});
+
 	it('prefers a word start to a match inside a word', () => {
 		const a = { ...routes[0], path: '/a', name: 'Bandstand', keywords: [] } as unknown as ToolRoute;
 		const b = {
@@ -59,9 +70,17 @@ describe('searchTools', () => {
 });
 
 describe('snippetAround', () => {
+	it('marks the right characters when lower-casing changes the length', () => {
+		expect(snippetAround('İstanbul voting', 'voting')).toEqual({
+			before: 'İstanbul ',
+			match: 'voting',
+			after: ''
+		});
+	});
+
 	it('cuts long text at spaces and marks the cuts', () => {
 		const text = `${'lead '.repeat(20)}target ${'tail '.repeat(20)}`.trim();
-		const s = snippetAround(text, text.toLowerCase(), 'target')!;
+		const s = snippetAround(text, 'target')!;
 		expect(s.match).toBe('target');
 		expect(s.before.startsWith('…')).toBe(true);
 		expect(s.after.endsWith('…')).toBe(true);

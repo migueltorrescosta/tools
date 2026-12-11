@@ -6,7 +6,8 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { routeByPath, routes } from '#lib/routes.js';
+	import { routeByPath } from '#lib/routes.js';
+	import { toolAt } from '#lib/current-tool.js';
 	import ThemeSwitch from '#lib/ui/ThemeSwitch.svelte';
 	import ToolSearch from '#lib/ui/ToolSearch.svelte';
 	import { headerActions } from '#lib/ui/header-actions.svelte.js';
@@ -19,9 +20,7 @@
 	// Every tool path is static: one route id stands for all, as TypeScript can't relate a union of
 	// more than 25 route ids to resolve()'s per-route overloads.
 
-	const current = $derived(
-		routes.find((route) => page.url.pathname === resolve(route.path as '/'))
-	);
+	const current = $derived(toolAt(page.url.pathname));
 	const related = $derived((current?.related ?? []).flatMap((path) => routeByPath.get(path) ?? []));
 </script>
 

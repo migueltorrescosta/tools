@@ -5,6 +5,7 @@
 	import { tick } from 'svelte';
 	import { routeByPath, routes, type ToolRoute } from '#lib/routes.js';
 	import { pushRecent, readRecent } from '#lib/recent.js';
+	import { toolAt } from '#lib/current-tool.js';
 	import { indexTools, searchTools, type PageText, type SearchHit } from '#lib/search.js';
 	import { tooltip } from './tooltip.js';
 
@@ -44,7 +45,7 @@
 	function onFocus() {
 		// The page you are on isn't a place to go.
 		recent = readRecent()
-			.filter((path) => resolve(path as '/') !== page.url.pathname)
+			.filter((path) => path !== toolAt(page.url.pathname)?.path)
 			.map((path) => routeByPath.get(path))
 			.filter((r): r is ToolRoute => !!r);
 		open = true;
@@ -66,6 +67,7 @@
 	}
 
 	function onInputKey(e: KeyboardEvent) {
+		if (e.isComposing) return;
 		if (e.key === 'Enter' && hits[0]) {
 			e.preventDefault();
 			goto(resolve(hits[0].route.path as '/'));
@@ -114,10 +116,12 @@
 	}
 
 	// Each page a tool opens joins the recents the empty field lists.
-	afterNavigate(() => {
+	afterNavigate((nav) => {
+		// Tools sync their state to the URL with shallow gotos: those aren't a new page.
+		if (nav.type !== 'enter' && nav.from?.url.pathname === nav.to?.url.pathname) return;
 		query = '';
 		dismiss();
-		const route = routes.find((r) => resolve(r.path as '/') === page.url.pathname);
+		const route = toolAt(page.url.pathname);
 		if (route) pushRecent(route.path);
 	});
 </script>
@@ -162,10 +166,18 @@
 		{/if}
 	</div>
 	<p id="tool-search-status" class="sr-only" aria-live="polite">
-		{#if q}{hits.length === 1 ? '1 tool' : `${hits.length} tools`}{/if}
+		{#if q}{hits.length === 1 ? '1 tool' : `${hits.length} tools`}{:else if panelOpen}Recent: {recent
+				.map((r) => r.name)
+				.join(', ')}{/if}
 	</p>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div id="tool-search-results" class="results" hidden={!panelOpen} onkeydown={onListKey}>
+	<div
+		id="tool-search-results"
+		class="results"
+		hidden={!panelOpen}
+		onkeydown={onListKey}
+		onmousedown={(e) => e.preventDefault()}
+	>
 		{#if showRecent}<p class="results-label">Recent</p>{/if}
 		{#if hits.length}
 			<ul>
