@@ -156,6 +156,19 @@ All in `src/lib/government-finances/build.ts`, from the December 2026 verificati
 - **Households:** Eurostat `lfst_hhnhtych` (EU-LFS counts, with their own breaks, mostly in 2021, flagged `b`). Where it's missing, population ÷ average household size (Eurostat `ilc_lvph01`, published to 0.1 and smoothed with a centred 3-year mean), scaled by the ratio count ÷ estimate in the nearest year that has both, so estimated and counted years join without a step; marked estimated on the page, with the household-size flags passed through. Where no count exists at all (CH, IS, AL, XK), the estimate is unscaled. The UN household size file could not be downloaded from fugaku (HTTP 403), so GE, MD, UA, BY, AD, SM and LI have no households; per household is unavailable there. National household registers (DK, SE, NO, UK after 2019) are not used.
 - **Exchange-rate gaps:** where Eurostat has no annual rate (BYN before 2016, for instance; IMF series for Belarus are in BYN throughout), the rate is the one implied by IMF WEO GDP in national currency (`NGDP`) and in USD (`NGDPD`), times Eurostat's USD per EUR. The page notes it.
 
+## The page
+
+The page logic is in `src/lib/government-finances/view.ts`, with its spec next to it; the charts are in `src/routes/government-finances/lib/`.
+
+- **Opening view:** the reader's country, guessed from the browser's languages (`guessCountry`), else Germany. The year is the country's latest year with both revenue groups and spending functions (`defaultYear`). The state is kept in the URL (`?c=PT&y=2024&u=household&r=vat&s=GF07`).
+- **Units** (`inUnit`): € per household (the default), € per person, PPS per person (€ ÷ price level index × 100) and % of GDP. A year with no denominator for the unit shows shares of €100 and offers per person.
+- **Flows** (`flows`): revenue groups, plus borrowing in a deficit, pool into one node and go out to the functions, plus a surplus. Where the parts fall short of their total by more than 0.5 %, an "Other" node closes the gap. Below 600 px the Sankey becomes two ranked lists.
+- **Comparisons:**
+  - The ranking compares one year across countries in that year's euros.
+  - The line over the years uses today's euros (`prices`, see Currency) for € units; PPS and % of GDP are not adjusted.
+  - The EU average weighs each EU-27 member by the unit's denominator: households, people or GDP (`euAverage`). It counts only members with data and says how many when fewer than 27.
+- **Sources:** each chart's source line lists the datasets behind it, linked to their DOI or page and to the exact query for the country (`fillTemplate`).
+
 ## Licences
 
 - **Eurostat:** reuse with credit, modifications stated.
