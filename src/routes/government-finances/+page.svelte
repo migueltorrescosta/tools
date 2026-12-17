@@ -125,7 +125,7 @@
 	const sentence = $derived.by(() => {
 		if (revenue === null || !flows) return '';
 		const b = flows.balance;
-		const per = shown && shown !== 'gdp' ? ` ${unitInfo.long}` : '';
+		const per = shown === 'gdp' ? ' of GDP' : shown ? ` ${unitInfo.long}` : '';
 		const bal = b < 0 ? `, so it borrowed ${money(-b)}` : b > 0 ? `, a surplus of ${money(b)}` : '';
 		const use = flows.uses.find(pickable);
 		const source = flows.sources.find(pickable);
@@ -168,27 +168,46 @@
 		eu: euAverage(summary, side, v[side], unit, i)
 	});
 	const rank = $derived({ revenue: rankOf('revenue'), spending: rankOf('spending') });
+	// Both lines in euros of the country's latest year with consumer prices.
+	const baseYear = $derived(country.denominators.pricesBase ?? summary.lastYear);
+	const base = $derived(baseYear - summary.firstYear);
 	const trend = $derived({
-		revenue: overTime(summary, country, 'revenue', v.revenue, unit),
-		spending: overTime(summary, country, 'spending', v.spending, unit)
+		revenue: overTime(summary, country, 'revenue', v.revenue, unit, base),
+		spending: overTime(summary, country, 'spending', v.spending, unit, base)
 	});
 	const euTrend = $derived({
-		revenue: euOverTime(summary, 'revenue', v.revenue, unit),
-		spending: euOverTime(summary, 'spending', v.spending, unit)
+		revenue: euOverTime(summary, 'revenue', v.revenue, unit, base),
+		spending: euOverTime(summary, 'spending', v.spending, unit, base)
 	});
-	const realNote = $derived(
-		isMoney(unit) ? `, in ${country.denominators.pricesBase ?? summary.lastYear} euros` : ''
+	const realNote = $derived(isMoney(unit) ? `, in ${baseYear} euros` : '');
+	// Flags on the denominator too: an estimated or broken household count changes every figure.
+	const unitFlags = $derived(
+		shown
+			? [
+					...flagWords(country, v.year, UNIT_BLOCKS[shown]),
+					...(shown === 'household' && country.denominators.householdsEstimated.includes(v.year)
+						? ['estimated']
+						: [])
+				]
+			: []
 	);
+	const uniq = (xs: string[]) => [...new Set(xs)];
 
 	// Sub-functions load with the country's detail file when a spending function is picked.
 	const detailFiles = import.meta.glob<Detail>('./data/detail/*.json', { import: 'default' });
 	let detail = $state<Detail | null>(null);
+	// Set when the detail file fails to load (offline, or a redeploy replaced it).
+	let detailLost = $state(false);
 	$effect(() => {
 		const id = v.country;
 		if (v.spending === 'total') return;
-		detailFiles[`./data/detail/${id}.json`]?.().then((d) => {
-			if (v.country === id) detail = d;
-		});
+		detailLost = false;
+		detailFiles[`./data/detail/${id}.json`]?.().then(
+			(d) => {
+				if (v.country === id) detail = d;
+			},
+			() => (detailLost = true)
+		);
 	});
 	const subRows = $derived.by(() => {
 		if (v.spending === 'total' || !detail || detail.id !== v.country) return [];
@@ -292,7 +311,7 @@
 				blocks={[...FLOW_BLOCKS, ...(shown ? UNIT_BLOCKS[shown] : [])]}
 				{sources}
 				{retrieved}
-				flags={flagWords(country, v.year, FLOW_BLOCKS)}
+				flags={uniq([...flagWords(country, v.year, FLOW_BLOCKS), ...unitFlags])}
 			/>
 		</Panel>
 
@@ -324,7 +343,10 @@
 					/>
 				{/if}
 				{#if c.missing.length}
-					<p class="gf-note">No data for {v.year}: {c.missing.join(', ')}.</p>
+					<p class="gf-note">No figure for {v.year}: {c.missing.join(', ')}.</p>
+				{/if}
+				{#if c.noUnit.length}
+					<p class="gf-note">No data {unitInfo.long} for {v.year}: {c.noUnit.join(', ')}.</p>
 				{/if}
 
 				<h3 class="gf-sub">{label(side, cat)} {unitInfo.long} over the years{realNote}</h3>
@@ -367,6 +389,8 @@
 								</li>
 							{/each}
 						</ul>
+					{:else if detailLost}
+						<p class="gf-note">The breakdown could not load. Reload the page to try again.</p>
 					{:else}
 						<p class="gf-note">
 							{country.name} publishes no breakdown of {lower(label(side, cat))} for {v.year}.
@@ -383,10 +407,11 @@
 					]}
 					{sources}
 					{retrieved}
-					flags={[
+					flags={uniq([
 						...flagWords(country, v.year, blocksFor(side, cat)),
+						...unitFlags,
 						...(side === 'spending' && cat !== 'total' ? subFlags : [])
-					]}
+					])}
 				/>
 			</Panel>
 		{/each}
@@ -406,11 +431,18 @@
 							{#each tableRows as r (r.side + r.label)}
 								<tr class:gf-total={r.total}>
 									<th scope="row">{r.label}</th>
-									<td class="gf-num">{formatMillions(r.m)}</td>
+									<td class="gf-num"
+										>{formatMillions(
+											r.side === 'balance' && r.m !== null ? Math.abs(r.m) : r.m
+										)}</td
+									>
 									<td class="gf-num"
 										>{r.m === null
 											? 'no data'
-											: formatValue(inUnit(country, r.m, unit, i), unit)}</td
+											: formatValue(
+													inUnit(country, r.side === 'balance' ? Math.abs(r.m) : r.m, unit, i),
+													unit
+												)}</td
 									>
 								</tr>
 							{/each}

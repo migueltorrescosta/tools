@@ -72,20 +72,24 @@ function factor(c: Country, unit: Unit, i: number): number | null {
 	return g === null ? null : 100 / g;
 }
 
-/** A value in a unit; `real` turns money units into euros of the country's prices base year. */
+/**
+ * A value in a unit. `base` (a year index) turns money units into euros of that year, with the
+ * country's own consumer prices; PPS and % of GDP are left as they are.
+ */
 export function inUnit(
 	c: Country,
 	money: number | null,
 	unit: Unit,
 	i: number,
-	real = false
+	base?: number
 ): number | null {
 	if (money === null) return null;
 	const f = factor(c, unit, i);
 	if (f === null) return null;
-	if (!real || !isMoney(unit)) return money * f;
+	if (base === undefined || !isMoney(unit)) return money * f;
 	const p = at(c.denominators.prices, i);
-	return p === null || p <= 0 ? null : (money * f * 100) / p;
+	const pb = at(c.denominators.prices, base);
+	return p === null || pb === null || p <= 0 ? null : (money * f * pb) / p;
 }
 
 export const yearIndex = (s: Summary, year: number) => year - s.firstYear;
@@ -135,14 +139,14 @@ export function euAverage(
 	cat: Category,
 	unit: Unit,
 	i: number,
-	real = false
+	base?: number
 ): { value: number; members: number } | null {
 	let num = 0;
 	let den = 0;
 	let members = 0;
 	for (const c of s.countries) {
 		if (!EU27.has(c.id)) continue;
-		const v = inUnit(c, at(moneySeries(c, side, cat), i), unit, i, real);
+		const v = inUnit(c, at(moneySeries(c, side, cat), i), unit, i, base);
 		// Each member weighs by what the unit divides by: households, people or GDP.
 		const d = c.denominators;
 		const w = at(unit === 'household' ? d.households : unit === 'gdp' ? d.gdp : d.population, i);
@@ -160,36 +164,56 @@ export interface RankRow {
 	value: number;
 }
 
-/** Every country with a value for the category in the year, largest first, and those without. */
+/**
+ * Every country with a value for the category in the year, largest first; those without the
+ * figure (`missing`) or without the unit's denominator (`noUnit`). Countries that publish nothing
+ * comparable in any year are left out.
+ */
 export function ranking(
 	s: Summary,
 	side: Side,
 	cat: Category,
 	unit: Unit,
 	i: number
-): { rows: RankRow[]; missing: string[] } {
+): { rows: RankRow[]; missing: string[]; noUnit: string[] } {
 	const rows: RankRow[] = [];
 	const missing: string[] = [];
+	const noUnit: string[] = [];
 	for (const c of s.countries) {
-		const v = inUnit(c, at(moneySeries(c, side, cat), i), unit, i);
-		if (v === null) missing.push(c.name);
-		else rows.push({ id: c.id, name: c.name, value: v });
+		if (yearsWithData(s, c).length === 0) continue;
+		const m = at(moneySeries(c, side, cat), i);
+		const v = inUnit(c, m, unit, i);
+		if (v !== null) rows.push({ id: c.id, name: c.name, value: v });
+		else (m === null ? missing : noUnit).push(c.name);
 	}
 	rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-	return { rows, missing };
+	return { rows, missing, noUnit };
 }
 
 const allYears = (s: Summary) => Array.from({ length: s.lastYear - s.firstYear + 1 }, (_, i) => i);
 
-/** A country's category over every year, in the unit, in today's euros for money units. */
-export function overTime(s: Summary, c: Country, side: Side, cat: Category, unit: Unit): Series {
+/** A country's category over every year, in the unit; money units in euros of `base` (a year index). */
+export function overTime(
+	s: Summary,
+	c: Country,
+	side: Side,
+	cat: Category,
+	unit: Unit,
+	base: number
+): Series {
 	const series = moneySeries(c, side, cat);
-	return allYears(s).map((i) => inUnit(c, at(series, i), unit, i, true));
+	return allYears(s).map((i) => inUnit(c, at(series, i), unit, i, base));
 }
 
-/** The EU average of a category over every year, as `overTime`. */
-export function euOverTime(s: Summary, side: Side, cat: Category, unit: Unit): Series {
-	return allYears(s).map((i) => euAverage(s, side, cat, unit, i, true)?.value ?? null);
+/** The EU average of a category over every year, as `overTime`, in euros of the same year. */
+export function euOverTime(
+	s: Summary,
+	side: Side,
+	cat: Category,
+	unit: Unit,
+	base: number
+): Series {
+	return allYears(s).map((i) => euAverage(s, side, cat, unit, i, base)?.value ?? null);
 }
 
 // ---- Sankey -------------------------------------------------------------------------------------
@@ -231,7 +255,8 @@ export function flows(s: Summary, c: Country, i: number): Flows | null {
 	const revenue = at(c.money.revenue, i);
 	const spending = at(c.money.spending, i);
 	if (revenue === null || spending === null) return null;
-	const balance = at(c.money.balance, i) ?? revenue - spending;
+	// Revenue − spending, not the published balance, so the two sides always meet.
+	const balance = revenue - spending;
 
 	const side = (
 		total: number,
@@ -384,7 +409,9 @@ export interface ViewState {
 
 /** Reads ?c=PT&y=2024&u=person&r=vat&s=GF07, falling back field by field to `fallback`. */
 export function decodeState(s: Summary, q: URLSearchParams, fallback: ViewState): ViewState {
-	const c = s.countries.find((x) => x.id === q.get('c')?.toUpperCase());
+	const c = s.countries.find(
+		(x) => x.id === q.get('c')?.toUpperCase() && yearsWithData(s, x).length > 0
+	);
 	const country = c ? c.id : fallback.country;
 	const target = s.countries.find((x) => x.id === country)!;
 	const years = yearsWithData(s, target);
@@ -441,7 +468,7 @@ export function guessCountry(
 
 const csvCell = (v: string | number) => {
 	const t = String(v);
-	return /[",\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+	return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 };
 
 export interface TableRow {
@@ -478,7 +505,7 @@ export function rowsOf(s: Summary, c: Country, i: number): TableRow[] {
 		...s.functions.map((f) => row('spending', f.label, c.money.functions[f.id], 'functions')),
 		row(
 			'balance',
-			balance !== null && balance < 0 ? 'Deficit' : 'Surplus',
+			balance === null ? 'Balance' : balance < 0 ? 'Deficit' : 'Surplus',
 			c.money.balance,
 			'balance',
 			true
