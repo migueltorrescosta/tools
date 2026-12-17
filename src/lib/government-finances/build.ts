@@ -1361,7 +1361,9 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	for (const ex of SUM_CHECK_EXCEPTIONS.filter(
 		(x) => x.country === info.id && x.check !== 'subfunctions'
 	)) {
-		const span = ex.years[0] === ex.years[1] ? `${ex.years[0]}` : `${ex.years[0]}-${ex.years[1]}`;
+		const span = yearRanges(
+			Array.from({ length: ex.years[1] - ex.years[0] + 1 }, (_, k) => ex.years[0] + k)
+		);
 		notes.push(
 			ex.check === 'functions'
 				? `In ${span}, spending by function does not add up exactly to its total (${ex.note ?? ex.reason}).`

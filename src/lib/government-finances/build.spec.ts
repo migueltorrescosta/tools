@@ -9,14 +9,14 @@ import {
 	imfCofog,
 	sumIssues,
 	unexplained
-} from '#lib/government-finances/build.js';
+} from './build.ts';
 import {
 	COUNTRIES,
 	type Detail,
 	type SourceFile,
 	type SourceInfo,
 	type Summary
-} from '#lib/government-finances/schema.js';
+} from './schema.ts';
 
 const DATA = 'src/routes/government-finances/data';
 const SOURCES = join(DATA, 'sources');

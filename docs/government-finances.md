@@ -20,7 +20,7 @@ Same shape as `/company-trends`: generated source files, pure build rules in `sr
 1. `scripts/government-finances/fetch.ts` calls the public APIs and writes one **source file per country**, `src/routes/government-finances/data/sources/countries/<ISO2>.json`. It keeps native codes and units, with each source's flags and the retrieval date. `--country PT` refreshes one country, and `--cache <dir>` reuses downloaded responses. Raw API responses go to the cache, which is not committed.
 2. `src/lib/government-finances/build.ts` holds the mapping from ESA and GFSM codes to the page's categories, the checks, and the currency conversion. It is pure, with no I/O.
 3. `scripts/government-finances/build.ts` reads the source files and writes `data/summary.json` and `data/detail/<ISO2>.json`.
-4. `src/routes/government-finances/build.spec.ts` checks:
+4. `src/lib/government-finances/build.spec.ts` checks:
    - the output matches a fresh build of the sources;
    - revenue groups sum to total revenue, within 0.5 % (or a recorded exception);
    - functions sum to their own source's COFOG total (`gov_10a_exp` TOTAL, OECD Table 11 `_T`, IMF `TOTOUT`, kept as `total` in the detail file), else to total spending;
