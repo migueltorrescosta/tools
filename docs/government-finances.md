@@ -17,7 +17,7 @@ The method behind `/government-finances`: where general government money comes f
 
 Same shape as `/company-trends`: generated source files, pure build rules in `src/lib`, and a spec that checks the output is in sync.
 
-1. `scripts/government-finances/fetch.ts` calls the public APIs and writes one **source file per country**, `src/routes/government-finances/data/sources/countries/<ISO2>.json`. It keeps native codes and units, with each source's flags and the retrieval date. `--country PT` refreshes one country, and `--cache <dir>` reuses downloaded responses. Raw API responses go to the cache, which is not committed.
+1. `scripts/government-finances/fetch.ts` calls the public APIs and writes one **source file per country**, `src/routes/government-finances/data/sources/countries/<ISO2>.json`. It keeps native codes and units, with each source's flags and the retrieval date. The queries (items, filters, URL builders) are defined once in `src/lib/government-finances/queries.ts`, which also builds `sources.json`. Each IMF WEO request asks every WEO indicator (`GGR`, `GGX`, `GGXCNL`, `LP`, `NGDP`, `NGDPD`, `PCPI`); each plan keeps the ones it uses. `--country PT` refreshes one country, and `--cache <dir>` reuses downloaded responses. Raw API responses go to the cache, which is not committed.
 2. `src/lib/government-finances/build.ts` holds the mapping from ESA and GFSM codes to the page's categories, the checks, and the currency conversion. It is pure, with no I/O.
 3. `scripts/government-finances/build.ts` reads the source files and writes `data/summary.json` and `data/detail/<ISO2>.json`.
 4. `src/lib/government-finances/build.spec.ts` checks:
@@ -58,7 +58,7 @@ Source files and all generated output are compact JSON (one series per line) and
 
 IMF flags come from `NATURE_OF_DATA` (P provisional, E estimated), and a change of `BASES_OF_RECORDING_CASH_NON_CASH` (cash/accrual) between consecutive years is flagged `b`; the years recorded on a cash basis become a source-file note.
 
-`data/sources/sources.json` maps each source key to `{ publisher, dataset, title, doi?, page, api, licence, credit }`. `api` is a template with `{geo}`, so every chart can link to the exact query that returns its numbers.
+`data/sources/sources.json` maps each source key to `{ publisher, dataset, title, doi?, page, api, licence, credit }`. `api` is the exact query fetch sends for one country, with `{geo}` for the country's code at that publisher (Eurostat geo, else ISO alpha-3) and `{currency}` for its currency (`ert_bil_eur_a`), so every chart can link to the query that returns its numbers. Eurostat datasets are sent for all countries at once, with one `geo=` per country. The spec checks that `sources.json` is what `queries.ts` writes and that every template, filled in, equals each country's query.
 
 ### Output
 

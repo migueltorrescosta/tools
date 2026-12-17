@@ -227,7 +227,12 @@ export interface SourceInfo {
 	title: string;
 	doi?: string;
 	page: string;
-	/** Exact query with `{geo}` for the country's code at that publisher. */
+	/**
+	 * Exact query fetch.ts sends for one country (src/lib/government-finances/queries.ts), with
+	 * `{geo}` for the country's code at that publisher (Eurostat geo, else ISO alpha-3) and
+	 * `{currency}` for its currency (ert_bil_eur_a). Eurostat datasets are sent for every
+	 * country at once, with one geo= per country.
+	 */
 	api: string;
 	licence: string;
 	credit: string;

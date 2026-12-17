@@ -5,7 +5,7 @@
 		"title": "Government revenue, expenditure and main aggregates",
 		"doi": "https://doi.org/10.2908/gov_10a_main",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_main/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_main?format=JSON&lang=EN&geo={geo}&sector=S13",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_main?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=TR&na_item=TE&na_item=B9&na_item=D2REC&na_item=D211REC&na_item=D5REC&na_item=D51A_C1REC&na_item=D51B_C2REC&na_item=D91REC&na_item=D61REC&na_item=D7REC&na_item=D9REC&na_item=D92_D99REC&na_item=P11_P12_P131&na_item=D4REC&na_item=D39REC",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Government revenue, expenditure and main aggregates (gov_10a_main), https://doi.org/10.2908/gov_10a_main"
 	},
@@ -15,7 +15,7 @@
 		"title": "Main national accounts tax aggregates",
 		"doi": "https://doi.org/10.2908/gov_10a_taxag",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_taxag/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_taxag?format=JSON&lang=EN&geo={geo}&sector=S13",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_taxag?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=D51A_C1&na_item=D51B_C2",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Main national accounts tax aggregates (gov_10a_taxag), https://doi.org/10.2908/gov_10a_taxag"
 	},
@@ -25,7 +25,7 @@
 		"title": "General government expenditure by function (COFOG)",
 		"doi": "https://doi.org/10.2908/gov_10a_exp",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=EN&geo={geo}&sector=S13&na_item=TE",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=TE",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, General government expenditure by function (COFOG) (gov_10a_exp), https://doi.org/10.2908/gov_10a_exp"
 	},
@@ -35,7 +35,7 @@
 		"title": "Government deficit/surplus, debt and associated data (EDP notification)",
 		"doi": "https://doi.org/10.2908/gov_10dd_edpt1",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10dd_edpt1?format=JSON&lang=EN&geo={geo}&sector=S13&na_item=B9",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10dd_edpt1?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=B9",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Government deficit/surplus, debt and associated data (EDP notification) (gov_10dd_edpt1), https://doi.org/10.2908/gov_10dd_edpt1"
 	},
@@ -45,7 +45,7 @@
 		"title": "Population on 1 January by age and sex",
 		"doi": "https://doi.org/10.2908/demo_pjan",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/demo_pjan/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_pjan?format=JSON&lang=EN&geo={geo}&age=TOTAL&sex=T&unit=NR",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/demo_pjan?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&age=TOTAL&sex=T&unit=NR",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Population on 1 January by age and sex (demo_pjan), https://doi.org/10.2908/demo_pjan"
 	},
@@ -55,7 +55,7 @@
 		"title": "GDP and main components",
 		"doi": "https://doi.org/10.2908/nama_10_gdp",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/nama_10_gdp/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?format=JSON&lang=EN&geo={geo}&na_item=B1GQ",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&na_item=B1GQ&unit=CP_MEUR&unit=CP_MNAC",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, GDP and main components (nama_10_gdp), https://doi.org/10.2908/nama_10_gdp"
 	},
@@ -65,7 +65,7 @@
 		"title": "Purchasing power parities, price level indices",
 		"doi": "https://doi.org/10.2908/prc_ppp_ind",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/prc_ppp_ind/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_ppp_ind?format=JSON&lang=EN&geo={geo}&na_item=PLI_EU27_2020&ppp_cat=GDP",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_ppp_ind?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&na_item=PLI_EU27_2020&ppp_cat=GDP",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Purchasing power parities, price level indices (prc_ppp_ind), https://doi.org/10.2908/prc_ppp_ind"
 	},
@@ -75,7 +75,7 @@
 		"title": "HICP, annual data (average index)",
 		"doi": "https://doi.org/10.2908/prc_hicp_aind",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_aind/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_aind?format=JSON&lang=EN&geo={geo}&coicop=CP00&unit=INX_A_AVG",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_aind?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&coicop=CP00&unit=INX_A_AVG",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, HICP, annual data (average index) (prc_hicp_aind), https://doi.org/10.2908/prc_hicp_aind"
 	},
@@ -85,7 +85,7 @@
 		"title": "Euro/ECU exchange rates, annual data",
 		"doi": "https://doi.org/10.2908/ert_bil_eur_a",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/ert_bil_eur_a/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ert_bil_eur_a?format=JSON&lang=EN&currency={geo}&statinfo=AVG",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ert_bil_eur_a?format=JSON&lang=EN&sinceTimePeriod=1995&currency={currency}&currency=USD&statinfo=AVG",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Euro/ECU exchange rates, annual data (ert_bil_eur_a), https://doi.org/10.2908/ert_bil_eur_a"
 	},
@@ -95,7 +95,7 @@
 		"title": "Number of households by household composition (EU-LFS)",
 		"doi": "https://doi.org/10.2908/lfst_hhnhtych",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/lfst_hhnhtych/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfst_hhnhtych?format=JSON&lang=EN&geo={geo}&n_child=TOTAL&phhcomp=TOTAL&agechild=TOTAL&unit=THS_HH",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lfst_hhnhtych?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&n_child=TOTAL&phhcomp=TOTAL&agechild=TOTAL&unit=THS_HH",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Number of households by household composition (EU-LFS) (lfst_hhnhtych), https://doi.org/10.2908/lfst_hhnhtych"
 	},
@@ -105,7 +105,7 @@
 		"title": "Average household size (EU-SILC)",
 		"doi": "https://doi.org/10.2908/ilc_lvph01",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/ilc_lvph01/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ilc_lvph01?format=JSON&lang=EN&geo={geo}&unit=AVG",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ilc_lvph01?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&unit=AVG",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Average household size (EU-SILC) (ilc_lvph01), https://doi.org/10.2908/ilc_lvph01"
 	},
@@ -159,7 +159,7 @@
 		"dataset": "GFS_SOO",
 		"title": "Government Finance Statistics, Statement of Operations",
 		"page": "https://data.imf.org/en/datasets/IMF.STA:GFS_SOO",
-		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,GFS_SOO/{geo}.S13..G1_T+G11_T+G12_T+G13_T+G14_T+G2M_T+GNLB_T.XDC.A?startPeriod=1995",
+		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,GFS_SOO/{geo}.S13..G1_T+G11_T+G111_T+G1111_T+G1112_T+G11411_T+G12_T+G13_T+G14_T+G141_T+G142_T+G143_T+G145_T+G2_T+G2M_T+G31_A_T+GNLB_T.XDC.A?startPeriod=1995",
 		"licence": "IMF copyright and terms of use: free non-commercial redistribution with attribution",
 		"credit": "Source: International Monetary Fund, Government Finance Statistics (GFS_SOO), https://data.imf.org/en/datasets/IMF.STA:GFS_SOO"
 	},
@@ -168,7 +168,7 @@
 		"dataset": "GFS_COFOG",
 		"title": "Government Finance Statistics, Expenditure by Function of Government",
 		"page": "https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG",
-		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,GFS_COFOG/{geo}.S13..TOTOUT_T+GF01_T+GF02_T+GF03_T+GF04_T+GF05_T+GF06_T+GF07_T+GF08_T+GF09_T+GF10_T.XDC.A?startPeriod=1995",
+		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,GFS_COFOG/{geo}.S13...XDC.A?startPeriod=1995",
 		"licence": "IMF copyright and terms of use: free non-commercial redistribution with attribution",
 		"credit": "Source: International Monetary Fund, Government Finance Statistics (GFS_COFOG), https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG"
 	},
@@ -177,7 +177,7 @@
 		"dataset": "WEO",
 		"title": "World Economic Outlook database",
 		"page": "https://data.imf.org/en/datasets/IMF.RES:WEO",
-		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/{geo}.GGR+GGX+GGXCNL+LP+NGDP+PCPI.A?startPeriod=1995",
+		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/{geo}.GGR+GGX+GGXCNL+LP+NGDP+NGDPD+PCPI.A?startPeriod=1995",
 		"licence": "IMF copyright and terms of use: free non-commercial redistribution with attribution",
 		"credit": "Source: International Monetary Fund, World Economic Outlook database, https://data.imf.org/en/datasets/IMF.RES:WEO"
 	}

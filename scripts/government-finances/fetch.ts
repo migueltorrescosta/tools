@@ -3,8 +3,10 @@
 // data/sources/sources.json. Source files keep native codes and units; the mapping onto the
 // page's categories is in src/lib/government-finances/build.ts.
 //
-// Requests are sequential, paced and retried with backoff. Each Eurostat dataset is one request
-// for all countries (split by geo), exchange rates one request, IMF WEO one request per country.
+// The queries themselves, and the sources.json templates built from them, are in
+// src/lib/government-finances/queries.ts. Requests are sequential, paced and retried with
+// backoff. Each Eurostat dataset is one request for all countries (split by geo), exchange rates
+// one request, IMF WEO one request per country.
 // IMF queries are always filtered by country, sector, indicator list and unit (an unfiltered
 // GFS_COFOG call is about 190 MB).
 //
@@ -18,9 +20,24 @@ import {
 	methodOf,
 	type CountryInfo,
 	type SourceFile,
-	type SourceInfo,
 	type SourceSeries
 } from '../../src/lib/government-finances/schema.ts';
+import {
+	COFOG_CODE,
+	ESTAT_DENOMINATORS,
+	ESTAT_GOV,
+	OECD_QUERIES,
+	SOURCES,
+	START,
+	WEO_DENOMINATORS,
+	WEO_TOTALS,
+	countryQueries,
+	eurostatUrl,
+	needsRate,
+	rateParams,
+	usesWeo,
+	type Params
+} from '../../src/lib/government-finances/queries.ts';
 import {
 	formatSourceFile,
 	roundSignificant,
@@ -29,10 +46,6 @@ import {
 import { parseCsv } from '../../src/lib/symbolic-regression/csv.ts';
 
 const OUT = 'src/routes/government-finances/data/sources';
-const START = 1995;
-const ESTAT = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data';
-const IMF = 'https://api.imf.org/external/sdmx/2.1/data';
-const OECD = 'https://sdmx.oecd.org/public/rest/data';
 
 const arg = (name: string): string | undefined => {
 	const i = process.argv.indexOf(name);
@@ -90,15 +103,9 @@ interface Row {
 	flag?: string;
 }
 
-type Params = Record<string, string | string[]>;
-
 /** Rows of a Eurostat query; null when the API refuses it (any answer but 200). */
 async function eurostat(dataset: string, params: Params): Promise<Row[] | null> {
-	const qs = new URLSearchParams({ format: 'JSON', lang: 'EN', sinceTimePeriod: String(START) });
-	for (const [k, v] of Object.entries(params))
-		for (const x of Array.isArray(v) ? v : [v]) qs.append(k, x);
-	const url = `${ESTAT}/${dataset}?${qs}`;
-	const res = await get(url);
+	const res = await get(eurostatUrl(dataset, params));
 	if (res.status !== 200) return null;
 	const d = JSON.parse(res.body) as {
 		id: string[];
@@ -190,16 +197,14 @@ function csvRecords(text: string): Record<string, string>[] {
 	return rows.map((c) => Object.fromEntries(header.map((h, i) => [h, c[i]])));
 }
 
-async function imfGfs(flow: 'GFS_SOO' | 'GFS_COFOG', iso3: string, indicators: string[] | RegExp) {
-	const key = Array.isArray(indicators) ? indicators.join('+') : '';
-	const url = `${IMF}/IMF.STA,${flow}/${iso3}.S13..${key}.XDC.A?startPeriod=${START}`;
+/** Series of an IMF GFS query, keeping the indicators that match `keep`. */
+async function imfGfs(source: 'imf:gfs_soo' | 'imf:gfs_cofog', url: string, keep = /./) {
 	const res = await get(url);
 	const series: SourceSeries[] = [];
 	const cash: Record<string, number[]> = {};
 	if (res.status !== 200) return { series, cash };
-	const source = flow === 'GFS_SOO' ? 'imf:gfs_soo' : 'imf:gfs_cofog';
 	for (const s of parseSdmxMl(res.body)) {
-		if (!Array.isArray(indicators) && !indicators.test(s.attrs.INDICATOR)) continue;
+		if (!keep.test(s.attrs.INDICATOR)) continue;
 		const values: Record<string, number> = {};
 		const flags: Record<string, string> = {};
 		let basis: string | undefined;
@@ -237,8 +242,7 @@ const IMF_NATURE: Record<string, string> = { P: 'p', E: 'e' };
  * (on its SDMX Group); years after it are IMF estimates or projections and are dropped. Where
  * the attribute is missing, keep years up to two before the country's WEO update year.
  */
-async function weo(iso3: string, indicators: string[]) {
-	const url = `${IMF}/IMF.RES,WEO/${iso3}.${indicators.join('+')}.A?startPeriod=${START}`;
+async function weo(url: string) {
 	const res = await get(url);
 	if (res.status !== 200) return { series: [] as SourceSeries[], lastYear: null as number | null };
 	const series: SourceSeries[] = [];
@@ -271,13 +275,8 @@ async function weo(iso3: string, indicators: string[]) {
 
 const OECD_FLAGS: Record<string, string> = { P: 'p', E: 'e', B: 'b' };
 
-async function oecd(
-	flowRef: string,
-	key: string,
-	source: string,
-	codeOf: (r: Record<string, string>) => string | null
-) {
-	const url = `${OECD}/${flowRef}/${key}?startPeriod=${START}&format=csvfile`;
+async function oecd(source: string, url: string) {
+	const { codeOf } = OECD_QUERIES[source];
 	const res = await get(url);
 	if (res.status !== 200) return [];
 	const rows: Row[] = csvRecords(res.body)
@@ -292,79 +291,6 @@ async function oecd(
 }
 
 // ---- Per-country queries ------------------------------------------------------------------
-
-// gov_10a_main items used by build.ts (ESA 2010, receivable side).
-const MAIN_ITEMS = [
-	'TR',
-	'TE',
-	'B9',
-	'D2REC',
-	'D211REC',
-	'D5REC',
-	'D51A_C1REC',
-	'D51B_C2REC',
-	'D91REC',
-	'D61REC',
-	'D7REC',
-	'D9REC',
-	'D92_D99REC',
-	'P11_P12_P131',
-	'D4REC',
-	'D39REC'
-];
-// gov_10a_taxag fallback for the household/corporate income-tax split.
-const TAXAG_ITEMS = ['D51A_C1', 'D51B_C2'];
-
-const SOO_ITEMS = [
-	'G1',
-	'G11',
-	'G111',
-	'G1111',
-	'G1112',
-	'G11411',
-	'G12',
-	'G13',
-	'G14',
-	'G141',
-	'G142',
-	'G143',
-	'G145',
-	'G2',
-	'G2M',
-	'G31_A',
-	'GNLB'
-].map((c) => `${c}_T`);
-
-// COFOG in IMF GFS: total outlays (TOTOUT), level 1 GF01..GF10, level 2 as GF + 2 digits + 1
-// digit (individual or mixed services, GF071) or + 1 digit + 0 (collective services, GF0140),
-// and some level 3 lines. Listing all of them overflows the API's 260-character key segment, so
-// the COFOG query leaves the indicator open; it is still filtered by country, sector and unit
-// (about 1 MB per country).
-const COFOG_CODE = /^(TOTOUT|GF\d{2,4})_T$/;
-
-const WEO_TOTALS = ['GGR', 'GGX', 'GGXCNL'];
-const WEO_DENOMINATORS = ['LP', 'NGDP', 'NGDPD', 'PCPI'];
-
-/** Eurostat queries shared by all countries: one request per dataset, split by geo. */
-const GOV = { sector: 'S13', unit: 'MIO_EUR' };
-const ESTAT_GOV: Record<string, Params> = {
-	gov_10a_main: { ...GOV, na_item: MAIN_ITEMS },
-	gov_10a_taxag: { ...GOV, na_item: TAXAG_ITEMS },
-	gov_10a_exp: { ...GOV, na_item: 'TE' },
-	// EDP notification balance: fallback where gov_10a_main leaves B9 blank (DK 2024-25).
-	gov_10dd_edpt1: { ...GOV, na_item: 'B9' }
-};
-const ESTAT_DENOMINATORS: Record<string, Params> = {
-	demo_pjan: { age: 'TOTAL', sex: 'T', unit: 'NR' },
-	// GDP in national currency too, kept for Eurostat GFS countries: CP_MNAC / CP_MEUR is the
-	// rate Eurostat converted with (for euro members, euros at the irrevocable rate per ECU or
-	// euro before adoption), which build.ts uses to express real terms in national currency.
-	nama_10_gdp: { na_item: 'B1GQ', unit: ['CP_MEUR', 'CP_MNAC'] },
-	prc_ppp_ind: { na_item: 'PLI_EU27_2020', ppp_cat: 'GDP' },
-	prc_hicp_aind: { coicop: 'CP00', unit: 'INX_A_AVG' },
-	lfst_hhnhtych: { n_child: 'TOTAL', phhcomp: 'TOTAL', agechild: 'TOTAL', unit: 'THS_HH' },
-	ilc_lvph01: { unit: 'AVG' }
-};
 
 interface Shared {
 	/** dataset -> geo -> rows */
@@ -384,16 +310,9 @@ async function fetchShared(targets: CountryInfo[]): Promise<Shared> {
 	for (const [dataset, params] of Object.entries(ESTAT_DENOMINATORS))
 		estat.set(dataset, await eurostatByGeo(dataset, den, params));
 	// USD too: build.ts falls back to the rate implied by WEO GDP in national currency and USD.
-	const currencies = [
-		...new Set(
-			targets
-				.filter((c) => c.plan !== 'eurostat' && c.plan !== 'none' && c.currency !== 'EUR')
-				.map((c) => c.currency)
-		)
-	];
+	const currencies = [...new Set(targets.filter(needsRate).map((c) => c.currency))];
 	const rates = currencies.length
-		? ((await eurostat('ert_bil_eur_a', { currency: [...currencies, 'USD'], statinfo: 'AVG' })) ??
-			[])
+		? ((await eurostat('ert_bil_eur_a', rateParams(currencies))) ?? [])
 		: [];
 	return { estat, rates };
 }
@@ -427,6 +346,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 	const series: SourceSeries[] = [];
 	const notes: string[] = [];
 	const geo = c.eurostat as string;
+	const q = countryQueries(c);
 
 	if (c.plan === 'eurostat') {
 		const rows = (dataset: string) => shared.estat.get(dataset)?.get(geo) ?? [];
@@ -440,41 +360,16 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 	}
 
 	if (c.plan === 'oecd') {
-		const blanks = (n: number) => Array(n).fill('');
-		series.push(
-			...(await oecd(
-				'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_REV,',
-				['A', c.iso3, 'S13', ...blanks(10)].join('.'),
-				'oecd:table12_rev',
-				(r) => (r.UNIT_MEASURE === 'XDC' && r.ACCOUNTING_ENTRY === 'C' ? r.TRANSACTION : null)
-			)),
-			...(await oecd(
-				'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE11,',
-				`A.${c.iso3}.S13._Z.D.OTE._Z..XDC....`,
-				'oecd:table11',
-				(r) => r.EXPENDITURE
-			)),
-			...(await oecd(
-				'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_EXP,',
-				['A', c.iso3, 'S13', '_Z', 'D', 'OTE', ...blanks(7)].join('.'),
-				'oecd:table12_exp',
-				(r) => (r.UNIT_MEASURE === 'XDC' ? r.TRANSACTION : null)
-			)),
-			...(await oecd(
-				'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_BAL,',
-				['A', c.iso3, 'S13', '', '', 'B9', ...blanks(7)].join('.'),
-				'oecd:table12_bal',
-				(r) => (r.UNIT_MEASURE === 'XDC' ? r.TRANSACTION : null)
-			))
-		);
+		for (const s of ['oecd:table12_rev', 'oecd:table11', 'oecd:table12_exp', 'oecd:table12_bal'])
+			series.push(...(await oecd(s, q[s])));
 		notes.push(
 			'Eurostat no longer publishes UK government statistics, so every year comes from the OECD (ESA 2010 general government, in GBP): revenue, spending and the balance from SNA Table 12, spending by function from Table 11.'
 		);
 	}
 
 	if (c.plan === 'imf') {
-		const soo = await imfGfs('GFS_SOO', c.iso3, SOO_ITEMS);
-		const cofog = await imfGfs('GFS_COFOG', c.iso3, COFOG_CODE);
+		const soo = await imfGfs('imf:gfs_soo', q['imf:gfs_soo']);
+		const cofog = await imfGfs('imf:gfs_cofog', q['imf:gfs_cofog'], COFOG_CODE);
 		series.push(...soo.series, ...cofog.series);
 		const cashRev = soo.cash.G1 ?? [];
 		const cashExp = soo.cash.G2M ?? soo.cash.G2 ?? [];
@@ -490,16 +385,11 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 			failures.push(`${c.id}: IMF GFS_SOO returned no general government data`);
 	}
 
-	// One WEO request per country: totals for the WEO plans, denominators outside Eurostat GFS.
+	// One WEO request per country outside Eurostat GFS: totals for the WEO plans, denominators
+	// for all of them.
 	const totals = c.plan === 'weo' || c.plan === 'weo-rs';
-	const denominators = c.plan !== 'eurostat' && c.plan !== 'none';
-	const w =
-		totals || denominators
-			? await weo(c.iso3, [
-					...(totals ? WEO_TOTALS : []),
-					...(denominators ? WEO_DENOMINATORS : [])
-				])
-			: null;
+	const denominators = usesWeo(c);
+	const w = denominators ? await weo(q['imf:weo']) : null;
 	const weoSeries = (codes: string[]) => (w?.series ?? []).filter((s) => codes.includes(s.code));
 
 	if (totals) {
@@ -509,17 +399,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 		);
 	}
 	if (c.plan === 'weo-rs') {
-		series.push(
-			...(await oecd(
-				'OECD.CTP.TPS,DSD_REV_COMP_GLOBAL@DF_RSGLOBAL,',
-				`${c.iso3}.TAX_REV.S13.._T.XDC.A`,
-				'oecd:rs_global',
-				(r) =>
-					['TOTALTAX', '1100', '1200', '2000', '5111'].includes(r.REVENUE_CODE)
-						? r.REVENUE_CODE
-						: null
-			))
-		);
+		series.push(...(await oecd('oecd:rs_global', q['oecd:rs_global'])));
 		notes.push('Taxes by type come from OECD Global Revenue Statistics.');
 	}
 
@@ -542,148 +422,6 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 		notes
 	};
 }
-
-// ---- sources.json -----------------------------------------------------------------------------
-
-const ESTAT_LICENCE =
-	'Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool';
-const estat = (dataset: string, title: string, query: string): SourceInfo => ({
-	publisher: 'Eurostat',
-	dataset,
-	title,
-	doi: `https://doi.org/10.2908/${dataset}`,
-	page: `https://ec.europa.eu/eurostat/databrowser/view/${dataset}/default/table?lang=en`,
-	api: `${ESTAT}/${dataset}?format=JSON&lang=EN&geo={geo}${query}`,
-	licence: ESTAT_LICENCE,
-	credit: `Source: Eurostat, ${title} (${dataset}), https://doi.org/10.2908/${dataset}`
-});
-const IMF_LICENCE =
-	'IMF copyright and terms of use: free non-commercial redistribution with attribution';
-const OECD_LICENCE = 'CC BY 4.0';
-
-const SOURCES: Record<string, SourceInfo> = {
-	'eurostat:gov_10a_main': estat(
-		'gov_10a_main',
-		'Government revenue, expenditure and main aggregates',
-		'&sector=S13'
-	),
-	'eurostat:gov_10a_taxag': estat(
-		'gov_10a_taxag',
-		'Main national accounts tax aggregates',
-		'&sector=S13'
-	),
-	'eurostat:gov_10a_exp': estat(
-		'gov_10a_exp',
-		'General government expenditure by function (COFOG)',
-		'&sector=S13&na_item=TE'
-	),
-	'eurostat:gov_10dd_edpt1': estat(
-		'gov_10dd_edpt1',
-		'Government deficit/surplus, debt and associated data (EDP notification)',
-		'&sector=S13&na_item=B9'
-	),
-	'eurostat:demo_pjan': estat(
-		'demo_pjan',
-		'Population on 1 January by age and sex',
-		'&age=TOTAL&sex=T&unit=NR'
-	),
-	'eurostat:nama_10_gdp': estat('nama_10_gdp', 'GDP and main components', '&na_item=B1GQ'),
-	'eurostat:prc_ppp_ind': estat(
-		'prc_ppp_ind',
-		'Purchasing power parities, price level indices',
-		'&na_item=PLI_EU27_2020&ppp_cat=GDP'
-	),
-	'eurostat:prc_hicp_aind': estat(
-		'prc_hicp_aind',
-		'HICP, annual data (average index)',
-		'&coicop=CP00&unit=INX_A_AVG'
-	),
-	'eurostat:ert_bil_eur_a': {
-		...estat('ert_bil_eur_a', 'Euro/ECU exchange rates, annual data', ''),
-		api: `${ESTAT}/ert_bil_eur_a?format=JSON&lang=EN&currency={geo}&statinfo=AVG`
-	},
-	'eurostat:lfst_hhnhtych': estat(
-		'lfst_hhnhtych',
-		'Number of households by household composition (EU-LFS)',
-		'&n_child=TOTAL&phhcomp=TOTAL&agechild=TOTAL&unit=THS_HH'
-	),
-	'eurostat:ilc_lvph01': estat('ilc_lvph01', 'Average household size (EU-SILC)', '&unit=AVG'),
-	'oecd:table11': {
-		publisher: 'OECD',
-		dataset: 'DSD_NASEC10@DF_TABLE11',
-		title: 'Annual government expenditure by function (COFOG)',
-		page: 'https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NASEC10%40DF_TABLE11&df[ag]=OECD.SDD.NAD',
-		api: `${OECD}/OECD.SDD.NAD,DSD_NASEC10@DF_TABLE11,/A.{geo}.S13._Z.D.OTE._Z..XDC....?startPeriod=${START}&format=csvfile`,
-		licence: OECD_LICENCE,
-		credit: 'Source: OECD, Annual government expenditure by function (COFOG), OECD Data Explorer'
-	},
-	'oecd:table12_rev': {
-		publisher: 'OECD',
-		dataset: 'DSD_NASEC10@DF_TABLE12_REV',
-		title: 'Annual government revenue (SNA Table 12)',
-		page: 'https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NASEC10%40DF_TABLE12_REV&df[ag]=OECD.SDD.NAD',
-		api: `${OECD}/OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_REV,/A.{geo}.S13..........?startPeriod=${START}&format=csvfile`,
-		licence: OECD_LICENCE,
-		credit: 'Source: OECD, Annual government revenue (Table 12), OECD Data Explorer'
-	},
-	'oecd:table12_exp': {
-		publisher: 'OECD',
-		dataset: 'DSD_NASEC10@DF_TABLE12_EXP',
-		title: 'Annual government expenditure (SNA Table 12)',
-		page: 'https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NASEC10%40DF_TABLE12_EXP&df[ag]=OECD.SDD.NAD',
-		api: `${OECD}/OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_EXP,/A.{geo}.S13._Z.D.OTE.......?startPeriod=${START}&format=csvfile`,
-		licence: OECD_LICENCE,
-		credit: 'Source: OECD, Annual government expenditure (Table 12), OECD Data Explorer'
-	},
-	'oecd:table12_bal': {
-		publisher: 'OECD',
-		dataset: 'DSD_NASEC10@DF_TABLE12_BAL',
-		title: 'Annual government balance (SNA Table 12)',
-		page: 'https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NASEC10%40DF_TABLE12_BAL&df[ag]=OECD.SDD.NAD',
-		api: `${OECD}/OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_BAL,/A.{geo}.S13...B9.......?startPeriod=${START}&format=csvfile`,
-		licence: OECD_LICENCE,
-		credit: 'Source: OECD, Annual government balance (Table 12), OECD Data Explorer'
-	},
-	'oecd:rs_global': {
-		publisher: 'OECD',
-		dataset: 'DSD_REV_COMP_GLOBAL@DF_RSGLOBAL',
-		title: 'Global Revenue Statistics',
-		page: 'https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_REV_COMP_GLOBAL%40DF_RSGLOBAL&df[ag]=OECD.CTP.TPS',
-		api: `${OECD}/OECD.CTP.TPS,DSD_REV_COMP_GLOBAL@DF_RSGLOBAL,/{geo}.TAX_REV.S13.._T.XDC.A?startPeriod=${START}&format=csvfile`,
-		licence: OECD_LICENCE,
-		credit: 'Source: OECD, Global Revenue Statistics Database, OECD Data Explorer'
-	},
-	'imf:gfs_soo': {
-		publisher: 'IMF',
-		dataset: 'GFS_SOO',
-		title: 'Government Finance Statistics, Statement of Operations',
-		page: 'https://data.imf.org/en/datasets/IMF.STA:GFS_SOO',
-		api: `${IMF}/IMF.STA,GFS_SOO/{geo}.S13..G1_T+G11_T+G12_T+G13_T+G14_T+G2M_T+GNLB_T.XDC.A?startPeriod=${START}`,
-		licence: IMF_LICENCE,
-		credit:
-			'Source: International Monetary Fund, Government Finance Statistics (GFS_SOO), https://data.imf.org/en/datasets/IMF.STA:GFS_SOO'
-	},
-	'imf:gfs_cofog': {
-		publisher: 'IMF',
-		dataset: 'GFS_COFOG',
-		title: 'Government Finance Statistics, Expenditure by Function of Government',
-		page: 'https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG',
-		api: `${IMF}/IMF.STA,GFS_COFOG/{geo}.S13..TOTOUT_T+GF01_T+GF02_T+GF03_T+GF04_T+GF05_T+GF06_T+GF07_T+GF08_T+GF09_T+GF10_T.XDC.A?startPeriod=${START}`,
-		licence: IMF_LICENCE,
-		credit:
-			'Source: International Monetary Fund, Government Finance Statistics (GFS_COFOG), https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG'
-	},
-	'imf:weo': {
-		publisher: 'IMF',
-		dataset: 'WEO',
-		title: 'World Economic Outlook database',
-		page: 'https://data.imf.org/en/datasets/IMF.RES:WEO',
-		api: `${IMF}/IMF.RES,WEO/{geo}.GGR+GGX+GGXCNL+LP+NGDP+PCPI.A?startPeriod=${START}`,
-		licence: IMF_LICENCE,
-		credit:
-			'Source: International Monetary Fund, World Economic Outlook database, https://data.imf.org/en/datasets/IMF.RES:WEO'
-	}
-};
 
 // ---- Main ---------------------------------------------------------------------------------
 

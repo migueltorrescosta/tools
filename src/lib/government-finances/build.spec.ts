@@ -17,15 +17,17 @@ import {
 	type SourceInfo,
 	type Summary
 } from './schema.ts';
+import { SOURCES, countryQueries, fillTemplate } from './queries.ts';
 
 const DATA = 'src/routes/government-finances/data';
-const SOURCES = join(DATA, 'sources');
+const SOURCE_DIR = join(DATA, 'sources');
 
 const read = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
-const files = readdirSync(join(SOURCES, 'countries'))
+const files = readdirSync(join(SOURCE_DIR, 'countries'))
 	.sort()
-	.map((f) => read<SourceFile>(join(SOURCES, 'countries', f)));
-const sources = read<Record<string, SourceInfo>>(join(SOURCES, 'sources.json'));
+	.map((f) => read<SourceFile>(join(SOURCE_DIR, 'countries', f)));
+const sourcesText = readFileSync(join(SOURCE_DIR, 'sources.json'), 'utf8');
+const sources = JSON.parse(sourcesText) as Record<string, SourceInfo>;
 const summaryText = readFileSync(join(DATA, 'summary.json'), 'utf8');
 const summary = JSON.parse(summaryText) as Summary;
 const detailTexts = summary.countries.map((c) =>
@@ -335,10 +337,25 @@ describe('government finances data', () => {
 	it('gives every source a page, an API template and a credit', () => {
 		for (const [key, s] of Object.entries(sources)) {
 			expect(s.page, key).toMatch(/^https:\/\//);
-			expect(s.api, key).toContain('{geo}');
+			expect(s.api, key).toMatch(/\{(geo|currency)\}/);
 			expect(s.credit, key).not.toBe('');
 			expect(s.licence, key).not.toBe('');
 		}
+	});
+
+	it('has sources.json as written from the query definitions', () => {
+		expect(sourcesText).toBe(JSON.stringify(SOURCES, null, '\t') + '\n');
+	});
+
+	it('gives each source an API template that is, filled in, the query fetch sends', () => {
+		const used = new Set<string>();
+		for (const c of COUNTRIES)
+			for (const [key, url] of Object.entries(countryQueries(c))) {
+				used.add(key);
+				expect(sources[key], `${c.id} ${key}`).toBeDefined();
+				expect(fillTemplate(sources[key].api, c), `${c.id} ${key}`).toBe(url);
+			}
+		expect([...used].sort()).toEqual(Object.keys(sources).sort());
 	});
 
 	it('has every series as long as the year range, and leaves out series with no data', () => {
