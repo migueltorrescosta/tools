@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import {
 	COUNTRIES,
 	methodOf,
@@ -18,7 +19,12 @@ import {
 	type SourceInfo,
 	type SourceSeries
 } from '../../src/lib/government-finances/schema.ts';
-import { formatSourceFile } from '../../src/lib/government-finances/build.ts';
+import {
+	formatSourceFile,
+	roundSignificant,
+	yearRanges
+} from '../../src/lib/government-finances/build.ts';
+import { parseCsv } from '../../src/lib/symbolic-regression/csv.ts';
 
 const OUT = 'src/routes/government-finances/data/sources';
 const START = 1995;
@@ -36,7 +42,6 @@ if (cacheDir) mkdirSync(cacheDir, { recursive: true });
 
 // ---- HTTP with cache, pacing and retries ---------------------------------------------------
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let lastRequest = 0;
 
 interface Response_ {
@@ -131,13 +136,11 @@ function toSeries(
 		const code = codeOf(r);
 		let s = by.get(code);
 		if (!s) by.set(code, (s = { source, code, unit, values: {} }));
-		s.values[r.year] = round(r.value * scale);
+		s.values[r.year] = roundSignificant(r.value * scale, 10);
 		if (r.flag) (s.flags ??= {})[r.year] = r.flag;
 	}
 	return [...by.values()];
 }
-
-const round = (v: number) => Number(v.toPrecision(10));
 
 // ---- SDMX-ML (IMF) and SDMX CSV (OECD) --------------------------------------------------------
 
@@ -157,39 +160,22 @@ function parseSdmxMl(xml: string) {
 	return out;
 }
 
-function parseCsv(text: string): Record<string, string>[] {
-	const lines = text.split(/\r?\n/).filter(Boolean);
-	if (lines.length < 2) return [];
-	const split = (line: string) => {
-		const cells: string[] = [];
-		let cur = '';
-		let quoted = false;
-		for (const ch of line) {
-			if (ch === '"') quoted = !quoted;
-			else if (ch === ',' && !quoted) {
-				cells.push(cur);
-				cur = '';
-			} else cur += ch;
-		}
-		cells.push(cur);
-		return cells;
-	};
-	const head = split(lines[0]);
-	return lines.slice(1).map((l) => {
-		const c = split(l);
-		return Object.fromEntries(head.map((h, i) => [h, c[i] ?? '']));
-	});
+/** SDMX CSV rows as records keyed by the header. */
+function csvRecords(text: string): Record<string, string>[] {
+	const { header, rows } = parseCsv(text, ',');
+	return rows.map((c) => Object.fromEntries(header.map((h, i) => [h, c[i]])));
 }
 
 async function imfGfs(flow: 'GFS_SOO' | 'GFS_COFOG', iso3: string, indicators: string[] | RegExp) {
 	const key = Array.isArray(indicators) ? indicators.join('+') : '';
 	const url = `${IMF}/IMF.STA,${flow}/${iso3}.S13..${key}.XDC.A?startPeriod=${START}`;
 	const res = await get(url);
-	if (res.status !== 200) return [];
-	const source = flow === 'GFS_SOO' ? 'imf:gfs_soo' : 'imf:gfs_cofog';
 	const series: SourceSeries[] = [];
 	const cash: Record<string, number[]> = {};
+	if (res.status !== 200) return { series, cash };
+	const source = flow === 'GFS_SOO' ? 'imf:gfs_soo' : 'imf:gfs_cofog';
 	for (const s of parseSdmxMl(res.body)) {
+		if (!Array.isArray(indicators) && !indicators.test(s.attrs.INDICATOR)) continue;
 		const values: Record<string, number> = {};
 		const flags: Record<string, string> = {};
 		let basis: string | undefined;
@@ -198,7 +184,7 @@ async function imfGfs(flow: 'GFS_SOO' | 'GFS_COFOG', iso3: string, indicators: s
 			.sort((a, b) => Number(a.TIME_PERIOD) - Number(b.TIME_PERIOD));
 		for (const o of years) {
 			const y = o.TIME_PERIOD;
-			values[y] = round(Number(o.OBS_VALUE) / 1e6);
+			values[y] = roundSignificant(Number(o.OBS_VALUE) / 1e6, 10);
 			// NATURE_OF_DATA: P provisional, E estimated. A change of recording basis (cash CA,
 			// accrual AC) between consecutive years is a break.
 			let f = IMF_NATURE[o.NATURE_OF_DATA] ?? '';
@@ -209,7 +195,6 @@ async function imfGfs(flow: 'GFS_SOO' | 'GFS_COFOG', iso3: string, indicators: s
 			if (b === 'CA') (cash[s.attrs.INDICATOR.replace(/_T$/, '')] ??= []).push(Number(y));
 		}
 		if (Object.keys(values).length === 0) continue;
-		if (!Array.isArray(indicators) && !indicators.test(s.attrs.INDICATOR)) continue;
 		series.push({
 			source,
 			code: s.attrs.INDICATOR.replace(/_T$/, ''),
@@ -222,18 +207,6 @@ async function imfGfs(flow: 'GFS_SOO' | 'GFS_COFOG', iso3: string, indicators: s
 }
 
 const IMF_NATURE: Record<string, string> = { P: 'p', E: 'e' };
-
-/** "2005-2010, 2012" from a sorted list of years. */
-function yearRanges(years: number[]): string {
-	const out: string[] = [];
-	for (let i = 0; i < years.length;) {
-		let j = i;
-		while (j + 1 < years.length && years[j + 1] === years[j] + 1) j++;
-		out.push(i === j ? `${years[i]}` : `${years[i]}-${years[j]}`);
-		i = j + 1;
-	}
-	return out.join(', ');
-}
 
 /**
  * WEO mixes actuals and projections. Each country and indicator carries LATEST_ACTUAL_ANNUAL_DATA
@@ -264,7 +237,7 @@ async function weo(iso3: string, indicators: string[]) {
 		const values: Record<string, number> = {};
 		for (const o of s.obs) {
 			if (!o.OBS_VALUE || Number(o.TIME_PERIOD) > cut) continue;
-			values[o.TIME_PERIOD] = round(Number(o.OBS_VALUE) * scale);
+			values[o.TIME_PERIOD] = roundSignificant(Number(o.OBS_VALUE) * scale, 10);
 		}
 		if (Object.keys(values).length)
 			series.push({ source: 'imf:weo', code: s.attrs.INDICATOR, unit, values });
@@ -283,17 +256,15 @@ async function oecd(
 	const url = `${OECD}/${flowRef}/${key}?startPeriod=${START}&format=csvfile`;
 	const res = await get(url);
 	if (res.status !== 200) return [];
-	const by = new Map<string, SourceSeries>();
-	for (const r of parseCsv(res.body)) {
-		const code = codeOf(r);
-		if (!code || r.OBS_VALUE === '') continue;
-		let s = by.get(code);
-		if (!s) by.set(code, (s = { source, code, unit: 'MIO_NAC', values: {} }));
-		s.values[r.TIME_PERIOD] = round(Number(r.OBS_VALUE) * 10 ** (Number(r.UNIT_MULT || 0) - 6));
-		const f = OECD_FLAGS[r.OBS_STATUS];
-		if (f) (s.flags ??= {})[r.TIME_PERIOD] = f;
-	}
-	return [...by.values()];
+	const rows: Row[] = csvRecords(res.body)
+		.filter((r) => r.OBS_VALUE !== '' && codeOf(r))
+		.map((r) => ({
+			dims: r,
+			year: r.TIME_PERIOD,
+			value: Number(r.OBS_VALUE) * 10 ** (Number(r.UNIT_MULT || 0) - 6),
+			flag: OECD_FLAGS[r.OBS_STATUS]
+		}));
+	return toSeries(rows, source, 'MIO_NAC', (r) => codeOf(r.dims) as string);
 }
 
 // ---- Per-country queries ------------------------------------------------------------------

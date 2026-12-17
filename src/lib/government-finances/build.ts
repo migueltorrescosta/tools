@@ -515,18 +515,19 @@ const orElse = (a: V, b: V): V => a.map((x, i) => x ?? b[i]);
 const zeroIfMissing = (a: V, like: V): V => a.map((x, i) => (like[i] === null ? null : (x ?? 0)));
 const scale = (a: V, k: number): V => a.map((x) => (x === null ? null : x * k));
 const isEmpty = (a: V) => a.every((x) => x === null);
-/** "2005-2010, 2012" for the indexes where `pick` is true. */
-export function yearText(years: number[], pick: boolean[]): string {
-	const ys = years.filter((_, i) => pick[i]);
+/** "2005-2010, 2012" from a sorted list of years. */
+export function yearRanges(years: number[]): string {
 	const out: string[] = [];
-	for (let i = 0; i < ys.length;) {
+	for (let i = 0; i < years.length;) {
 		let j = i;
-		while (j + 1 < ys.length && ys[j + 1] === ys[j] + 1) j++;
-		out.push(i === j ? `${ys[i]}` : `${ys[i]}-${ys[j]}`);
+		while (j + 1 < years.length && years[j + 1] === years[j] + 1) j++;
+		out.push(i === j ? `${years[i]}` : `${years[i]}-${years[j]}`);
 		i = j + 1;
 	}
 	return out.join(', ');
 }
+/** yearRanges of the years where `pick` is true. */
+const yearText = (years: number[], pick: boolean[]) => yearRanges(years.filter((_, i) => pick[i]));
 const flagWhere = (years: number[], pick: boolean[], flag: string) =>
 	Object.fromEntries(years.filter((_, i) => pick[i]).map((y) => [String(y), flag]));
 const nulls = (len: number): V => Array(len).fill(null);
