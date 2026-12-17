@@ -22,11 +22,12 @@ Same shape as `/company-trends`: generated source files, pure build rules in `sr
 3. `scripts/government-finances/build.ts` reads the source files and writes `data/summary.json` and `data/detail/<ISO2>.json`.
 4. `src/routes/government-finances/build.spec.ts` checks:
    - the output matches a fresh build of the sources;
-   - revenue groups sum to total revenue and functions sum to total spending, within 0.5 % (or a recorded exception);
-   - sub-functions sum to their function;
+   - revenue groups sum to total revenue, within 0.5 % (or a recorded exception);
+   - functions sum to their own source's COFOG total (`gov_10a_exp` TOTAL, OECD Table 11 `_T`, IMF `TOTOUT`, kept as `total` in the detail file), else to total spending;
+   - sub-functions sum to their function, except IMF years where the published groups add up to less than the function while some groups are missing (IMF COFOG then publishes only some groups; a generated note names those years);
    - revenue − spending = balance;
    - every series names a source in `sources.json`.
-     Sum-check failures that are in the published data are listed with their reason in `SUM_CHECK_EXCEPTIONS` (`build.ts`); the spec also fails on an exception that no longer matches a failure. The checks allow the larger of 0.5 % and 0.05 million per summed part (publishers round each value to 0.1 million).
+     Sum-check failures that are in the published data are listed with their reason in `SUM_CHECK_EXCEPTIONS` (`build.ts`: AL and BY functions against TOTOUT, SM 2003 economic affairs groups); the spec also fails on an exception that no longer matches a failure. Where the functions' COFOG total differs from total spending (TE, OTE, G2M) by more than 0.5 %, the build writes a note with those years instead of listing an exception. The checks allow the larger of 0.5 % and 0.05 million per summed part (publishers round each value to 0.1 million).
 5. Each country's check against its national source is recorded in `data/sources/verification/<ISO2>.md`, and `VERIFICATION.md` indexes them.
 
 ### Source file (one per country)
@@ -99,7 +100,7 @@ type Country = {
 type Series = (number | null)[];
 ```
 
-`data/detail/<ISO2>.json` holds the COFOG sub-functions (`GF0101`…), loaded when a function is opened: `{ id, firstYear, functions: Record<Cofog2, Series>, sources, flags }` (only sub-functions with data).
+`data/detail/<ISO2>.json` holds the COFOG sub-functions (`GF0101`…), loaded when a function is opened: `{ id, firstYear, total?, functions: Record<Cofog2, Series>, sources, flags }` (only sub-functions with data). `total` is the functions' own COFOG total as the source publishes it, in years with functions; it can differ from total spending.
 
 Denominators are kept only between a country's first and last year with money data.
 
@@ -130,7 +131,7 @@ GFSM spending is `G2M` (expense + net investment in non-financial assets), else 
 
 GFSM totals run 1-3 % below ESA for the same country (sales 13-25 % lower; same balance), because GFSM leaves out some own-account and non-market output that ESA counts on both sides; tax groups agree within about 1 %. This is a method note on the page.
 
-LI has taxes by OECD code (1100, 1200, 5111, 2000, the rest) and no split of non-tax revenue; ME has totals only.
+LI has taxes by OECD code (1100, 1200, 5111, 2000, the rest); its non-tax revenue (WEO revenue − OECD `TOTALTAX`) has no breakdown and is counted in sales, the same rule as IMF countries whose other revenue is not broken down. ME has totals only.
 
 IMF COFOG codes are mapped to the Eurostat form: `GF071` and `GF0140` (two-digit function, one-digit group, optional trailing 0 for collective services) become `GF0701` and `GF0104`; `GF0712` is the IMF's code for 07.1 and becomes `GF0701`; other level-3 lines only fill a missing group as their sum; `TOTOUT` (total outlays) is used only as MD's 2002 spending. Sub-functions are dropped in years where their function is missing.
 
@@ -138,10 +139,10 @@ IMF COFOG codes are mapped to the Eurostat form: `GF071` and `GF0140` (two-digit
 
 All in `src/lib/government-finances/build.ts`, from the December 2026 verification (`data/sources/VERIFICATION.md`):
 
-- `OVERRIDES`: published values left out, each with its page note (XK functions 2019, a copy of 2017; UA functions 2011; TR sub-functions 2014; XK GF0107 2022; VAT for SM, which has no VAT, and BA, where the IMF series holds all indirect taxes; BA income tax 2005-08). A left-out split's money stays in Other taxes. The build fails if an override matches no data.
-- `FLAG_OVERRIDES`: breaks the publishers do not flag (RS 2013 coverage, IT 1998 IRAP, NL 2006 health reform and others). The build also flags `b` where population or the average household size moves more than 5 % in a year (`BREAK_LIMIT`).
-- `COUNTRY_NOTES`: one-offs, definitions and breaks a citizen would otherwise misread; `METHOD_NOTES` (summary `methodNotes`) for every country: general government vs state budget, market-rate conversion, GFSM vs ESA, COFOG vs NATO defence, vintages, household breaks.
-- Sum-check exceptions also become page notes.
+- `OVERRIDES`: published values left out, each with its page note (XK functions 2019, a copy of 2017; UA functions 2011; TR sub-functions 2014; XK GF0107 2022; VAT for SM, which has no VAT, and BA, where the IMF series holds all indirect taxes; BA income tax 2005-08). Years are inclusive, and a `null` end means every later year. A left-out split's money stays in Other taxes, and the generic "not published separately" note skips it. The build fails if an override matches no data.
+- `BREAKS`: breaks the publishers do not flag (RS 2013 coverage, IT 1998 IRAP, NL 2006 health reform and others), each `{ country, year, keys, note }`: it adds a `b` flag to those keys and its note to the page. The build also flags `b` where population or the average household size moves more than 5 % in a year (`BREAK_LIMIT`).
+- `COUNTRY_NOTES`: one-offs, definitions and context a citizen would otherwise misread; `METHOD_NOTES` (summary `methodNotes`) for every country: general government vs state budget, market-rate conversion, GFSM vs ESA, COFOG vs NATO defence, vintages, household breaks.
+- Generated notes: coverage ("Published for fewer years than revenue and spending: spending by function for …; households for …; population for …", or "No spending by function is published"), years where the functions' COFOG total differs from total spending, IMF years with only some sub-functions, missing splits, estimated households, exchange-rate fallbacks. Sum-check exceptions also become page notes.
 
 ## Currency and denominators
 

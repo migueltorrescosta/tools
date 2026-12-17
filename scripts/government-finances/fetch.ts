@@ -520,9 +520,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 						: null
 			))
 		);
-		notes.push(
-			'Taxes by type come from OECD Global Revenue Statistics; non-tax revenue is not split into transfers and sales.'
-		);
+		notes.push('Taxes by type come from OECD Global Revenue Statistics.');
 	}
 
 	if (c.plan === 'none') {

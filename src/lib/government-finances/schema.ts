@@ -281,6 +281,12 @@ export interface Summary {
 export interface Detail {
 	id: string;
 	firstYear: number;
+	/**
+	 * The functions' own COFOG total as their source publishes it (gov_10a_exp TOTAL, OECD Table 11
+	 * total, IMF TOTOUT), in years with functions; absent when there are none. It can differ from
+	 * total spending.
+	 */
+	total?: Series;
 	functions: Record<string, Series>;
 	sources: string[];
 	flags: Record<string, Record<string, string>>;

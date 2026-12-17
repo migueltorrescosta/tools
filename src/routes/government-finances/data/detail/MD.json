@@ -1,4 +1,4 @@
-{"id":"MD","firstYear":1995,"functions":{
+{"id":"MD","firstYear":1995,"total":[null,null,null,null,null,null,null,565.5,555.5,731.75,891.49,1094.8,1348.3,1702.8,1758.9,1789.7,1964.7,2278.2,2315.8,2387.3,2228.1,2197.7,2617.7,3003.6,3353.7,3709.7,3920,5044,6000.6,6386.6,7138.8],"functions":{
 "GF0101":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,124.78,106.31,102.31,105.52,138.45,158.49,173.42,172.52,180.97,222.07,254.42,278.52,309.35],
 "GF0102":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,0,0,0,0,0,0,0],
 "GF0103":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,6.462,2.4368,26.157,19.857,21.652,29.172,28.879,27.316,28.82,38.197,47.15,40.738],

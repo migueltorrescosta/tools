@@ -6,7 +6,7 @@
 	"currency": "CHF",
 	"notes": [
 		"Revenue, spending and balance are totals from the IMF World Economic Outlook (years to 2024; later years are IMF estimates or projections and are left out).",
-		"Taxes by type come from OECD Global Revenue Statistics; non-tax revenue is not split into transfers and sales."
+		"Taxes by type come from OECD Global Revenue Statistics."
 	],
 	"series": [
 		{"source":"imf:weo","code":"GGR","unit":"MIO_NAC","values":{"2000":959.568,"2001":992.902,"2002":958.386,"2003":912.643,"2004":909.394,"2005":972.131,"2006":1051.82,"2007":1155.003,"2008":1223.909,"2009":1150.14,"2010":1164.732,"2011":1711.252,"2012":1746.87,"2013":1525.586,"2014":1620.886,"2015":1679.898,"2016":1674.072,"2017":1697.746,"2018":1735.966,"2019":1802.521,"2020":2328.8,"2021":1854.2,"2022":1929.5,"2023":2106.6,"2024":2131.713}},

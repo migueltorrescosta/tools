@@ -1,4 +1,4 @@
-{"id":"UA","firstYear":1995,"functions":{
+{"id":"UA","firstYear":1995,"total":[null,null,null,null,null,null,15415,16875,17146,21430,30176,38332,45041,55928,40529,49659,null,66240,65660,45309,35019,34038,41122,45949,56711,61494,68058,100720,123230,null,null],"functions":{
 "GF0101":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,1166.1,564.64,1024,1462.4,1722.8,2234.4,2179.5,2598.4,2169.6,2081.6,null,null],
 "GF0102":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0,0,0,0.33274,0.31128,0,0,0,0,0,null,null],
 "GF0103":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,156.78,151.59,164.24,196.97,138.62,214.49,154.2,168.79,215.44,177.17,null,null],

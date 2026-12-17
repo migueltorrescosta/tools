@@ -53,13 +53,14 @@
 //   spliced to the nearest counted year and flagged as estimated. Denominators are kept only in
 //   the years between the first and last year with money data.
 // - Breaks: population and households get a "b" flag where the population or the average
-//   household size moves more than 5 % in a year; FLAG_OVERRIDES adds known breaks.
+//   household size moves more than 5 % in a year; BREAKS adds known breaks, each with its note.
 import {
 	COUNTRIES,
 	FUNCTIONS,
 	REVENUE_GROUPS,
 	SUB_FUNCTIONS,
 	type Cofog1,
+	type Plan,
 	type Country,
 	type Detail,
 	type RevenueGroup,
@@ -74,6 +75,29 @@ const FIRST_YEAR = 1995;
 const SPLITS: readonly RevenueGroup[] = ['incomeTax', 'corporateTax', 'vat'];
 /** Relative tolerance of the sum checks. */
 const TOLERANCE = 0.005;
+/**
+ * Within TOLERANCE of `base`, or within the rounding of the parts: publishers round each value
+ * to 0.1 million, so `parts` values can be off by up to 0.05 each.
+ */
+const close = (sum: number, total: number, base = Math.abs(total), parts = 1) =>
+	Math.abs(sum - total) <= Math.max(TOLERANCE * base, 0.05 * Math.max(parts, 1));
+
+/** COFOG level 2 codes of a level 1 function. */
+const groupsOf = (fn: string) => SUB_FUNCTIONS.filter((g) => g.id.startsWith(fn)).map((g) => g.id);
+
+/**
+ * A function whose published sub-functions (`subs`, every COFOG group of it, null where missing)
+ * add up to less than it while some groups are missing that year: IMF COFOG then publishes only
+ * some groups. Not a sum-check failure.
+ */
+function partialL2(total: number | null, subs: (number | null)[]): boolean {
+	if (total === null || !subs.some((v) => v === null) || subs.every((v) => v === null))
+		return false;
+	const sum = subs.reduce<number>((a, v) => a + (v ?? 0), 0);
+	return (
+		sum < total && !close(sum, total, Math.abs(total), subs.filter((v) => v !== null).length + 1)
+	);
+}
 /** Significant digits kept in the output (rounding error well under 0.01 %). */
 const SIGNIFICANT_DIGITS = 5;
 
@@ -91,16 +115,10 @@ interface SumCheckException {
 
 /**
  * Sum-check failures that are in the published data, each with the reason found. The spec fails
- * on any failure not listed here and on any entry that no longer matches a failure.
+ * on any failure not listed here and on any entry that no longer matches a failure. Functions are
+ * checked against their own source's COFOG total (gov_10a_exp TOTAL, OECD Table 11 total, IMF
+ * TOTOUT); where that total differs from total spending, a generated note says so.
  */
-const COFOG_VS_TE =
-	"gov_10a_exp's COFOG total differs from TE in gov_10a_main: the functions add up to the COFOG total, and the two tables are revised separately";
-const UK_T11_VINTAGE =
-	"OECD Table 11's COFOG total is an older vintage than Table 12's total spending (OTE); the functions add up to the COFOG total";
-const UK_T11_NOTE = "the OECD's spending by function is an older release than total spending";
-const IMF_TOTOUT_NOTE =
-	"the IMF's spending by function adds up to its own total outlays, which differ from total spending";
-const IMF_PARTIAL_L2 = 'IMF GFS_COFOG publishes only some groups of these functions in these years';
 const e = (
 	country: string,
 	check: Check,
@@ -116,86 +134,55 @@ const e = (
 	...(note ? { note } : {})
 });
 export const SUM_CHECK_EXCEPTIONS: SumCheckException[] = [
-	e('HR', 'functions', 2023, 2024, COFOG_VS_TE),
-	e('CZ', 'functions', 2022, 2024, COFOG_VS_TE),
-	e('EE', 'functions', 2024, 2024, COFOG_VS_TE),
-	e(
-		'LV',
-		'functions',
-		2018,
-		2023,
-		"Eurostat's COFOG table is one vintage behind the national release (CSB, December 2026), where functions add up to total spending; re-check at the next Eurostat COFOG update"
-	),
-	e('LT', 'functions', 2023, 2024, COFOG_VS_TE),
-	e('LU', 'functions', 2009, 2025, COFOG_VS_TE),
-	e('CH', 'functions', 2024, 2024, COFOG_VS_TE),
-	e(
-		'UA',
-		'functions',
-		2001,
-		2010,
-		'IMF COFOG total outlays (TOTOUT) exceed expenditure (G2M) by about 1 %; the functions add up to TOTOUT',
-		IMF_TOTOUT_NOTE
-	),
 	e(
 		'AL',
 		'functions',
 		2007,
 		2010,
 		'IMF COFOG functions add up to 1-2 % less than total outlays (TOTOUT, equal to G2M)',
-		"the IMF's spending by function adds up to 1-2 % less than its total"
-	),
-	e('UK', 'functions', 1995, 1996, UK_T11_VINTAGE, UK_T11_NOTE),
-	e('UK', 'functions', 2024, 2024, UK_T11_VINTAGE, UK_T11_NOTE),
-	e(
-		'XK',
-		'functions',
-		2020,
-		2022,
-		'IMF COFOG total outlays (TOTOUT) are up to 15 % below expenditure (G2M); the functions add up to TOTOUT',
-		IMF_TOTOUT_NOTE
+		'the IMF publishes functions that add up to 1-2 % less than its total outlays'
 	),
 	e(
 		'BY',
 		'functions',
-		2003,
-		2010,
-		'IMF COFOG functions exceed expenditure (G2M) by up to 1 %; in some years they also differ from total outlays (TOTOUT)',
-		IMF_TOTOUT_NOTE
+		2004,
+		2006,
+		'IMF COFOG functions differ from total outlays (TOTOUT) by up to 1 %',
+		'the IMF publishes functions that differ from its total outlays by up to 1 %'
 	),
-	e('GE', 'subfunctions', 1995, 2004, IMF_PARTIAL_L2),
-	e('BY', 'subfunctions', 2003, 2013, IMF_PARTIAL_L2),
-	e('MD', 'subfunctions', 2002, 2012, IMF_PARTIAL_L2),
-	e('UA', 'subfunctions', 2001, 2013, IMF_PARTIAL_L2),
-	e('AL', 'subfunctions', 2005, 2010, IMF_PARTIAL_L2),
-	e('SM', 'subfunctions', 2002, 2004, IMF_PARTIAL_L2),
-	e('RS', 'subfunctions', 2007, 2012, IMF_PARTIAL_L2),
 	e(
-		'LI',
-		'revenueGroups',
-		2011,
-		2024,
-		'Non-tax revenue (WEO revenue minus OECD taxes) has no breakdown, so the groups cover taxes only',
-		'non-tax revenue has no breakdown'
+		'SM',
+		'subfunctions',
+		2003,
+		2003,
+		'IMF GFS_COFOG economic affairs groups add up to 9 % more than the function'
 	)
 ];
+
+/** Why the functions' own COFOG total differs from total spending, by plan (page note). */
+const COFOG_GAP: Partial<Record<Plan, string>> = {
+	eurostat:
+		"Eurostat's spending by function adds up to its own COFOG total, which is revised separately from total spending",
+	oecd: "the OECD's spending by function is an older release than total spending",
+	imf: "the IMF's spending by function adds up to its own total outlays, which differ from total spending"
+};
 
 /**
  * Published values left out because the source is wrong or not comparable, found in the
  * December 2026 verification (data/sources/verification/<ISO2>.md). `codes` are output keys:
  * 'functions' (every COFOG level 1 and 2 code), 'subfunctions' (level 2 only), a COFOG code, or
- * a revenue group id.
+ * a revenue group id. `years` is inclusive; a null end means every later year.
  */
 interface Override {
 	country: string;
 	codes: string[];
-	years: [number, number];
+	years: [number, number | null];
 	note: string;
 }
-const o = (country: string, codes: string[], from: number, to: number, note: string) => ({
+const o = (country: string, codes: string[], from: number, to: number | null, note: string) => ({
 	country,
 	codes,
-	years: [from, to] as [number, number],
+	years: [from, to] as [number, number | null],
 	note
 });
 export const OVERRIDES: Override[] = [
@@ -231,14 +218,14 @@ export const OVERRIDES: Override[] = [
 		'SM',
 		['vat'],
 		1995,
-		2100,
+		null,
 		'San Marino has no VAT: its single-stage import tax (imposta monofase) is counted in Other taxes.'
 	),
 	o(
 		'BA',
 		['vat'],
 		1995,
-		2100,
+		null,
 		'The IMF does not separate VAT from the other indirect taxes (excises, customs, road tolls), so VAT is counted in Other taxes.'
 	),
 	o(
@@ -250,72 +237,143 @@ export const OVERRIDES: Override[] = [
 	)
 ];
 
-/** Breaks and definition changes the publishers do not flag; `key` as in Country.flags. */
-export const FLAG_OVERRIDES: { country: string; keys: string[]; year: number; flag: string }[] = [
-	{ country: 'RS', keys: ['revenue', 'spending', 'revenueGroups.sales'], year: 2013, flag: 'b' },
+/**
+ * Breaks and definition changes the publishers do not flag: each adds a "b" flag in `year` to
+ * `keys` (as in Country.flags) and its note to the page.
+ */
+interface Break {
+	country: string;
+	year: number;
+	keys: string[];
+	note: string;
+}
+const BY_CLASSIFICATION =
+	'In 2014-2015 spending moves between general public services and housing (classification).';
+export const BREAKS: Break[] = [
 	{
-		country: 'GE',
-		keys: ['revenueGroups.incomeTax', 'revenueGroups.socialContributions'],
-		year: 2008,
-		flag: 'b'
+		country: 'AT',
+		year: 1997,
+		keys: ['revenueGroups.sales', 'functions.GF05', 'functions.GF06'],
+		note: '1997: municipal enterprises (waste, water, housing) left general government, so sales, environmental protection and housing drop; this is not a spending cut.'
 	},
-	{ country: 'HR', keys: ['revenueGroups.vat', 'revenueGroups.otherTaxes'], year: 1998, flag: 'b' },
-	{ country: 'SI', keys: ['revenueGroups.vat', 'revenueGroups.otherTaxes'], year: 1999, flag: 'b' },
+	{
+		country: 'HR',
+		year: 1998,
+		keys: ['revenueGroups.vat', 'revenueGroups.otherTaxes'],
+		note: 'VAT was introduced in January 1998; before that, sales tax is counted in Other taxes.'
+	},
+	{
+		country: 'FR',
+		year: 2014,
+		keys: ['households'],
+		note: 'The household count covers metropolitan France only until 2013 and adds the overseas departments from 2014.'
+	},
+	{
+		country: 'IE',
+		year: 2015,
+		keys: ['gdp'],
+		note: 'GDP is inflated by multinational companies, sharply from 2015. Irish authorities use modified gross national income (GNI*), about 55-60 % of GDP, so ratios to GDP understate the size of government.'
+	},
 	{
 		country: 'IT',
+		year: 1998,
 		keys: [
 			'revenueGroups.corporateTax',
 			'revenueGroups.otherTaxes',
 			'revenueGroups.socialContributions'
 		],
-		year: 1998,
-		flag: 'b'
-	},
-	{
-		country: 'SE',
-		keys: ['revenueGroups.socialContributions', 'revenueGroups.otherTaxes'],
-		year: 1998,
-		flag: 'b'
+		note: '1998: the regional tax on productive activities (IRAP) replaced local income tax and health contributions, so money moves from corporate tax and social contributions to Other taxes.'
 	},
 	{
 		country: 'NL',
-		keys: ['functions.GF07', 'revenueGroups.socialContributions'],
 		year: 2006,
-		flag: 'b'
+		keys: ['functions.GF07', 'revenueGroups.socialContributions'],
+		note: '2006: the health insurance reform (Zvw) brought basic health insurance into government, raising health spending and social contributions.'
 	},
 	{
-		country: 'AT',
-		keys: ['revenueGroups.sales', 'functions.GF05', 'functions.GF06'],
-		year: 1997,
-		flag: 'b'
+		country: 'SK',
+		year: 2013,
+		keys: ['functions.GF07', 'functions.GF10'],
+		note: 'Health and social protection before 2013 are not comparable with later years (reclassification).'
 	},
-	{ country: 'IE', keys: ['gdp'], year: 2015, flag: 'b' },
-	{ country: 'SK', keys: ['functions.GF07', 'functions.GF10'], year: 2013, flag: 'b' },
-	{ country: 'BY', keys: ['functions.GF01', 'functions.GF06'], year: 2014, flag: 'b' },
-	{ country: 'BY', keys: ['functions.GF01', 'functions.GF06'], year: 2015, flag: 'b' },
-	{ country: 'XK', keys: ['functions.GF04'], year: 2020, flag: 'b' },
-	{ country: 'XK', keys: ['functions.GF02', 'functions.GF09'], year: 2023, flag: 'b' },
 	{
-		country: 'LI',
-		keys: ['revenueGroups.incomeTax', 'revenueGroups.otherTaxes'],
-		year: 2014,
-		flag: 'b'
+		country: 'SI',
+		year: 1999,
+		keys: ['revenueGroups.vat', 'revenueGroups.otherTaxes'],
+		note: 'VAT was introduced on 1 July 1999; before that, sales tax is counted in Other taxes.'
 	},
-	{ country: 'TR', keys: ['functions.GF1002', 'functions.GF1003'], year: 2018, flag: 'b' },
+	{
+		country: 'ES',
+		year: 2001,
+		keys: ['functions.GF0702', 'functions.GF0703'],
+		note: 'Before 2001, hospital services are counted under outpatient services.'
+	},
+	{
+		country: 'SE',
+		year: 1998,
+		keys: ['revenueGroups.socialContributions', 'revenueGroups.otherTaxes'],
+		note: "Most employers' social fees (arbetsgivaravgifter) are taxes on production in ESA 2010, so they are in Other taxes, not social contributions; the 1998 pension reform moved more of them there."
+	},
+	{
+		country: 'TR',
+		year: 2018,
+		keys: ['functions.GF1002', 'functions.GF1003'],
+		note: 'From 2018, survivors’ pensions are a separate line rather than part of old age.'
+	},
+	{
+		country: 'GE',
+		year: 2008,
+		keys: ['revenueGroups.incomeTax', 'revenueGroups.socialContributions'],
+		note: '2008: the social tax was abolished and merged into personal income tax.'
+	},
 	{
 		country: 'MD',
-		keys: ['functions.GF0702', 'functions.GF0703', 'functions.GF0704'],
 		year: 2014,
-		flag: 'b'
+		keys: ['functions.GF0702', 'functions.GF0703', 'functions.GF0704'],
+		note: 'Before 2014 nearly all health spending is under public health services.'
 	},
-	{ country: 'ES', keys: ['functions.GF0702', 'functions.GF0703'], year: 2001, flag: 'b' },
+	{
+		country: 'BY',
+		year: 2014,
+		keys: ['functions.GF01', 'functions.GF06'],
+		note: BY_CLASSIFICATION
+	},
+	{
+		country: 'BY',
+		year: 2015,
+		keys: ['functions.GF01', 'functions.GF06'],
+		note: BY_CLASSIFICATION
+	},
+	{
+		country: 'XK',
+		year: 2020,
+		keys: ['functions.GF04'],
+		note: '2020: classification break in economic affairs.'
+	},
+	{
+		country: 'XK',
+		year: 2023,
+		keys: ['functions.GF02', 'functions.GF09'],
+		note: '2023: classification breaks in defence and education.'
+	},
 	{
 		country: 'SM',
-		keys: ['revenueGroups.incomeTax', 'revenueGroups.corporateTax', 'revenueGroups.otherTaxes'],
 		year: 2021,
-		flag: 'b'
+		keys: ['revenueGroups.incomeTax', 'revenueGroups.corporateTax', 'revenueGroups.otherTaxes'],
+		note: 'Corporate tax is published separately only from 2021; before that, income taxes are counted in Other taxes.'
 	},
-	{ country: 'FR', keys: ['households'], year: 2014, flag: 'b' }
+	{
+		country: 'RS',
+		year: 2013,
+		keys: ['revenue', 'spending', 'revenueGroups.sales'],
+		note: 'From 2013 the IMF data cover a wider set of government units: revenue and spending levels are not comparable with 2012 and earlier; the balance is.'
+	},
+	{
+		country: 'LI',
+		year: 2014,
+		keys: ['revenueGroups.incomeTax', 'revenueGroups.otherTaxes'],
+		note: '2014: the OECD moves money from Other taxes into income tax on people, probably a reclassification after the 2011 tax law.'
+	}
 ];
 
 /**
@@ -335,15 +393,11 @@ export const DENOMINATOR_SOURCE: Record<
 
 /** Country notes for readers: real one-offs, definitions and breaks found in verification. */
 export const COUNTRY_NOTES: Record<string, string[]> = {
-	AT: [
-		'1997: municipal enterprises (waste, water, housing) left general government, so sales, environmental protection and housing drop; this is not a spending cut.'
-	],
 	BG: [
 		'Bulgaria adopted the euro on 1 January 2026.',
 		'2007: foreign economic aid includes a one-off of about €0.9 billion, most likely a debt write-off.'
 	],
 	HR: [
-		'VAT was introduced in January 1998; before that, sales tax is counted in Other taxes.',
 		'1995-2001 figures are Eurostat back-calculations from before Croatia reported under ESA 2010.'
 	],
 	CY: [
@@ -356,19 +410,16 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 		'Population has a census break in 2000.'
 	],
 	FR: [
-		'Income tax on people includes the CSG and CRDS social levies, so it is far larger than the impôt sur le revenu; the 1998 shift from social contributions to income tax is the CSG reform.',
-		'The household count covers metropolitan France only until 2013 and adds the overseas departments from 2014.'
+		'Income tax on people includes the CSG and CRDS social levies, so it is far larger than the impôt sur le revenu; the 1998 shift from social contributions to income tax is the CSG reform.'
 	],
 	DE: [
 		'1995: spending includes the Treuhand debt assumption (about €119 billion, a capital transfer), so the deficit is 9.4 % of GDP.'
 	],
 	GR: ['Economic affairs includes bank recapitalisation in 2012-2015 (€30.6 billion in 2013).'],
 	IE: [
-		'GDP is inflated by multinational companies, sharply from 2015. Irish authorities use modified gross national income (GNI*), about 55-60 % of GDP, so ratios to GDP understate the size of government.',
 		'2024: transfers received and the surplus include the one-off €14.2 billion Apple state-aid recovery, recorded as a capital transfer.'
 	],
 	IT: [
-		'1998: the regional tax on productive activities (IRAP) replaced local income tax and health contributions, so money moves from corporate tax and social contributions to Other taxes.',
 		'Housing in 2020-2023 includes the Superbonus building tax credits, recorded as capital transfers.'
 	],
 	LT: [
@@ -378,8 +429,7 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 		'About 47 % of the people working in Luxembourg live abroad: they pay Luxembourg taxes and receive some benefits but are not in its population, so amounts per person are high.'
 	],
 	NL: [
-		'1995: housing includes the one-off settlement with housing corporations (bruteringsoperatie), so the deficit is 8.7 % of GDP.',
-		'2006: the health insurance reform (Zvw) brought basic health insurance into government, raising health spending and social contributions.'
+		'1995: housing includes the one-off settlement with housing corporations (bruteringsoperatie), so the deficit is 8.7 % of GDP.'
 	],
 	PL: [
 		'1996: transfers received and economic affairs include a one-off capital transfer of €4.4 billion.'
@@ -389,18 +439,10 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 		'The household count repeats the same survey value in 2014-2016.'
 	],
 	SK: [
-		'Spending by function is published from 2010 only, and every year is provisional.',
-		'Health and social protection before 2013 are not comparable with later years (reclassification).',
+		'Every year of spending by function is provisional.',
 		'2023: defence includes the donation of fighter jets and air defence systems to Ukraine (military defence negative, foreign military aid €1.5 billion).'
 	],
-	SI: [
-		'VAT was introduced on 1 July 1999; before that, sales tax is counted in Other taxes.',
-		'1995: general public services include one-off transfers (deficit 8.1 % of GDP).'
-	],
-	ES: ['Before 2001, hospital services are counted under outpatient services.'],
-	SE: [
-		"Most employers' social fees (arbetsgivaravgifter) are taxes on production in ESA 2010, so they are in Other taxes, not social contributions; the 1998 pension reform moved more of them there."
-	],
+	SI: ['1995: general public services include one-off transfers (deficit 8.1 % of GDP).'],
 	NO: [
 		'Sales, fees and property income is mostly the return of the Government Pension Fund Global and petroleum dividends; corporate tax is mostly petroleum tax.'
 	],
@@ -414,57 +456,45 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 	],
 	UK: [
 		'One-off receipts: the BNFL nuclear liabilities transfer (2005), Bank of England Asset Purchase Facility transfers recorded as dividends (2013) and a capital transfer of £20.9 billion (2022).',
-		'Households end in 2019, when Eurostat stopped collecting UK survey data.'
+		'Eurostat stopped collecting UK household survey data after 2019.'
 	],
 	TR: [
-		'From 2018, survivors’ pensions are a separate line rather than part of old age.',
 		'Sales, fees and property income includes property income and miscellaneous revenue; it jumps in 2023.',
 		'TÜİK’s headline general government balance (ESA 2010) differs from these IMF GFS figures.'
 	],
 	GE: [
-		'Economic affairs is negative in 2005-2007: sales of non-financial assets (privatisation, land) are netted against it.',
-		'2008: the social tax was abolished and merged into personal income tax.'
+		'Economic affairs is negative in 2005-2007: sales of non-financial assets (privatisation, land) are netted against it.'
 	],
 	MD: [
-		'Before 2014 nearly all health spending is under public health services.',
 		'Population is the IMF WEO usual-resident series; Eurostat’s series counts long-term emigrants until 2013.'
 	],
 	UA: [
 		'From 2014 the figures exclude Crimea, Sevastopol and the occupied parts of Donbas, and from 2022 all territory occupied by Russia.',
 		'From 2022, transfers received are mainly foreign grants, and defence excludes weapons donated in kind.',
 		'Early-2000s IMF GFS figures differ from the IMF WEO compilation.',
-		'Population ends on 1 January 2022 (Eurostat): the IMF counts later years as estimates.'
+		'Population after 1 January 2022 is left out: the IMF counts it as an estimate.'
 	],
 	AL: [
-		'2016: IMF income tax data are incomplete; the Ministry of Finance reports revenue of 407.0 billion ALL against the IMF’s 389.5 billion.',
-		'No spending by function is published for 2009.'
+		'2016: IMF income tax data are incomplete; the Ministry of Finance reports revenue of 407.0 billion ALL against the IMF’s 389.5 billion.'
 	],
 	BY: [
-		'IMF COFOG puts most health spending under public health services and most social protection, pensions included, under not elsewhere classified, so these sub-functions are not comparable with other countries.',
-		'In 2014-2015 spending moves between general public services and housing (classification).'
+		'IMF COFOG puts most health spending under public health services and most social protection, pensions included, under not elsewhere classified, so these sub-functions are not comparable with other countries.'
 	],
 	XK: [
 		'2022: IMF spending is 172 million above the Ministry of Finance figure, so the deficit is about 2 points of GDP larger.',
-		'Population falls 9 % in 2023 because the IMF series moves to the 2024 census basis without revising earlier years.',
-		'Classification breaks in spending by function: economic affairs in 2020, defence and education in 2023.'
+		'Population falls 9 % in 2023 because the IMF series moves to the 2024 census basis without revising earlier years.'
 	],
 	SM: [
-		'Corporate tax is published separately only from 2021; before that, income taxes are counted in Other taxes.',
 		'San Marino publishes no general government accounts of its own; national figures cover central government only.'
 	],
 	AD: [
 		'Figures are consolidated (transfers between levels of government are counted once), so they are lower than the IMF Article IV totals.'
 	],
-	RS: [
-		'From 2013 the IMF data cover a wider set of government units: revenue and spending levels are not comparable with 2012 and earlier; the balance is.',
-		'Grants received are negative in 2013-2014 in the IMF source.',
-		'Spending by function is published only for 2007-2012.'
-	],
+	RS: ['Grants received are negative in 2013-2014 in the IMF source.'],
 	MK: [
-		'The IMF publishes no figures for 2008-2012 and no spending by function.',
+		'The IMF publishes no figures for 2008-2012.',
 		'Population and GDP are IMF WEO series, consistent with the IMF fiscal data.'
 	],
-	BA: ['No spending by function is published.'],
 	ME: ['Figures for 2002-2005, before independence, may not be comparable with 2006 onwards.'],
 	LI: [
 		'WEO figures are not consolidated: transfers between the Land, the municipalities and social insurance count twice, so revenue and spending are 10-20 % above the consolidated national figures. The balance is not affected.',
@@ -609,6 +639,8 @@ interface Money {
 	balance: V;
 	groups: Record<RevenueGroup, V>;
 	functions: Record<string, V>; // level 1 and 2
+	/** The functions' own source's COFOG total (gov_10a_exp TOTAL, Table 11 total, IMF TOTOUT). */
+	cofogTotal: V;
 	sources: Record<string, string[]>;
 	flags: Flags;
 	notes: string[];
@@ -625,6 +657,7 @@ const emptyMoney = (len: number): Money => ({
 	balance: nulls(len),
 	groups: emptyGroups(len),
 	functions: {},
+	cofogTotal: nulls(len),
 	sources: {},
 	flags: {},
 	notes: []
@@ -755,6 +788,7 @@ function eurostatMoney(r: Reader): Money {
 		balance,
 		groups,
 		functions,
+		cofogTotal: r.get(EXP, 'TOTAL', 'MIO_EUR'),
 		sources: {
 			revenue: [MAIN, ...extra],
 			spending: [MAIN],
@@ -804,6 +838,7 @@ function oecdMoney(r: Reader): Money {
 		balance: r.eur(BAL, 'B9'),
 		groups,
 		functions,
+		cofogTotal: r.eur(T11, '_T'),
 		sources: {
 			revenue: [REV, ...rate],
 			spending: [EXPT, ...rate],
@@ -938,6 +973,7 @@ function imfMoney(r: Reader): Money {
 		balance: orElse(s('GNLB'), minus(revenue, full)),
 		groups,
 		functions,
+		cofogTotal: totout,
 		sources: {
 			revenue: [SOO, ...rate],
 			spending: [SOO, ...(outlaysOnly.some(Boolean) ? [COFOG] : []), ...rate],
@@ -971,6 +1007,8 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 			groups.vat,
 			groups.socialContributions
 		);
+		// Non-tax revenue is not broken down: all of it counts as sales, as in imfMoney.
+		groups.sales = minus(revenue, total);
 	}
 	const rate = r.rateSources(revenue);
 	return {
@@ -979,11 +1017,12 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 		balance: map2(r.eur(W, 'GGXCNL'), spending, (x) => x),
 		groups,
 		functions: {},
+		cofogTotal: nulls(r.years.length),
 		sources: {
 			revenue: [W, ...rate],
 			spending: [W, ...rate],
 			balance: [W, ...rate],
-			revenueGroups: withTaxes ? [RS, ...rate] : [],
+			revenueGroups: withTaxes ? [RS, W, ...rate] : [],
 			functions: []
 		},
 		flags: {},
@@ -1184,9 +1223,18 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 			money = emptyMoney(len);
 	}
 	// Overrides: published values left out (OVERRIDES), with their note.
-	const notes = [...file.notes, ...(COUNTRY_NOTES[info.id] ?? []), ...money.notes];
-	for (const ov of OVERRIDES.filter((x) => x.country === info.id)) {
-		const inRange = (i: number) => years[i] >= ov.years[0] && years[i] <= ov.years[1];
+	const breaks = BREAKS.filter((x) => x.country === info.id);
+	const notes = [
+		...file.notes,
+		...(COUNTRY_NOTES[info.id] ?? []),
+		...new Set(breaks.map((b) => b.note)),
+		...money.notes
+	];
+	const overrides = OVERRIDES.filter((x) => x.country === info.id);
+	const overridden = (ov: Override, i: number) =>
+		years[i] >= ov.years[0] && years[i] <= (ov.years[1] ?? Infinity);
+	for (const ov of overrides) {
+		const inRange = (i: number) => overridden(ov, i);
 		const targets = ov.codes.flatMap((c) =>
 			c === 'functions'
 				? Object.keys(money.functions)
@@ -1223,10 +1271,14 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const moneyYears = years.map((_, i) => money.revenue[i] !== null || money.spending[i] !== null);
 	const den = denominators(r, moneyYears, info.plan);
 	const groupsPresent = (id: RevenueGroup) => !isEmpty(money.groups[id]);
-	const missingSplit = SPLITS.filter(
-		(g) =>
-			!isEmpty(money.groups.otherTaxes) &&
-			money.groups[g].some((x, i) => x === null && money.groups.otherTaxes[i] !== null)
+	// A split left out by an override already has its note.
+	const missingSplit = SPLITS.filter((g) =>
+		money.groups[g].some(
+			(x, i) =>
+				x === null &&
+				money.groups.otherTaxes[i] !== null &&
+				!overrides.some((ov) => ov.codes.includes(g) && overridden(ov, i))
+		)
 	);
 	if (missingSplit.length && info.plan !== 'none')
 		notes.push(
@@ -1247,22 +1299,65 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		notes.push(
 			'Households are not available in the sources used, so amounts per household are not shown.'
 		);
+	const anyFunction = years.map((_, i) =>
+		FUNCTIONS.some((f) => (money.functions[f.id]?.[i] ?? null) !== null)
+	);
 	const noGroups = REVENUE_GROUPS.every((g) => !groupsPresent(g.id));
+	const onlyTotals = noGroups && !anyFunction.some(Boolean);
 	if (info.plan !== 'none' && !isEmpty(money.revenue)) {
-		if (noGroups && FUNCTIONS.every((f) => isEmpty(money.functions[f.id] ?? [])))
+		if (onlyTotals)
 			notes.push(
 				'Only totals are published: revenue is not broken down by type, nor spending by function.'
 			);
-		else if (!groupsPresent('transfers') && info.plan !== 'weo-rs')
-			notes.push('Non-tax revenue is not broken down into transfers and sales.');
+		else if (!groupsPresent('transfers') && groupsPresent('sales'))
+			notes.push(
+				'Non-tax revenue is not broken down: all of it is counted in Sales, fees and property income.'
+			);
 	}
+	// Coverage: series published for fewer years than revenue and spending.
+	if (info.plan !== 'none') {
+		const shorter = (label: string, has: boolean[]) => {
+			const ys = moneyYears.map((m, i) => m && has[i]);
+			return ys.some(Boolean) && ys.filter(Boolean).length < moneyYears.filter(Boolean).length
+				? [`${label} for ${yearText(years, ys)}`]
+				: [];
+		};
+		const parts = [
+			...shorter('spending by function', anyFunction),
+			...shorter(
+				'households',
+				den.households.map((x) => x !== null)
+			),
+			...shorter(
+				'population',
+				den.population.map((x) => x !== null)
+			)
+		];
+		if (parts.length)
+			notes.push(`Published for fewer years than revenue and spending: ${parts.join('; ')}.`);
+		if (!anyFunction.some(Boolean) && !onlyTotals)
+			notes.push('No spending by function is published.');
+	}
+	// Functions add up to their source's own COFOG total; where that total differs from total
+	// spending, say so.
+	const gap = years.map(
+		(_, i) =>
+			anyFunction[i] &&
+			money.cofogTotal[i] !== null &&
+			money.spending[i] !== null &&
+			!close(money.cofogTotal[i] as number, money.spending[i] as number)
+	);
+	if (gap.some(Boolean))
+		notes.push(
+			`In ${yearText(years, gap)}, spending by function does not add up exactly to total spending (${COFOG_GAP[info.plan]}).`
+		);
 	for (const ex of SUM_CHECK_EXCEPTIONS.filter(
 		(x) => x.country === info.id && x.check !== 'subfunctions'
 	)) {
 		const span = ex.years[0] === ex.years[1] ? `${ex.years[0]}` : `${ex.years[0]}-${ex.years[1]}`;
 		notes.push(
 			ex.check === 'functions'
-				? `In ${span}, spending by function does not add up exactly to total spending (${ex.note ?? 'the publisher revises the two separately'}).`
+				? `In ${span}, spending by function does not add up exactly to its total (${ex.note ?? ex.reason}).`
 				: `In ${span}, revenue by type does not add up to total revenue (${ex.note ?? ex.reason}).`
 		);
 	}
@@ -1275,11 +1370,28 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		const v = money.functions[f.id];
 		if (v && !isEmpty(v)) l2[f.id] = roundAll(v);
 	}
+	const total = roundAll(money.cofogTotal.map((x, i) => (anyFunction[i] ? x : null)));
+	// IMF COFOG publishes only some groups of a function in some years: say so (the sum check
+	// skips those years).
+	if (file.method === 'GFSM2014') {
+		const partial = years.map((_, i) =>
+			FUNCTIONS.some((f) =>
+				partialL2(
+					l1[f.id][i],
+					groupsOf(f.id).map((k) => l2[k]?.[i] ?? null)
+				)
+			)
+		);
+		if (partial.some(Boolean))
+			notes.push(
+				`In ${yearText(years, partial)}, the IMF publishes only some sub-functions of some functions, so the sub-functions shown add up to less than their function.`
+			);
+	}
 	const flags: Flags = {};
 	const detailFlags: Flags = {};
 	const allFlags: Flags = { ...money.flags, ...den.flags };
-	for (const f of FLAG_OVERRIDES.filter((x) => x.country === info.id))
-		for (const k of f.keys) allFlags[k] = mergeFlags(allFlags[k] ?? {}, { [f.year]: f.flag });
+	for (const b of breaks)
+		for (const k of b.keys) allFlags[k] = mergeFlags(allFlags[k] ?? {}, { [b.year]: 'b' });
 	for (const [k, v] of Object.entries(allFlags)) {
 		if (Object.keys(v).length === 0) continue;
 		if (/^functions\.GF\d{4}$/.test(k)) detailFlags[k] = v;
@@ -1317,6 +1429,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const detail: Detail = {
 		id: info.id,
 		firstYear,
+		...(isEmpty(total) ? {} : { total }),
 		functions: l2,
 		sources: Object.keys(l2).length ? (sources.functions ?? []) : [],
 		flags: detailFlags
@@ -1371,13 +1484,6 @@ interface Issue {
 	detail: string;
 }
 
-/**
- * Within TOLERANCE of `base`, or within the rounding of the parts: publishers round each value
- * to 0.1 million, so `parts` values can be off by up to 0.05 each.
- */
-const close = (sum: number, total: number, base = Math.abs(total), parts = 1) =>
-	Math.abs(sum - total) <= Math.max(TOLERANCE * base, 0.05 * Math.max(parts, 1));
-
 export function sumIssues(country: Country, detail: Detail, firstYear: number): Issue[] {
 	const out: Issue[] = [];
 	const m = country.money;
@@ -1394,11 +1500,14 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 		if (rev !== null && sp !== null && bal !== null && !close(rev - sp, bal, Math.abs(rev)))
 			issue('balance', i, `revenue - spending ${(rev - sp).toFixed(1)} vs balance ${bal}`);
 	});
+	// Functions against their source's own COFOG total, else total spending.
 	m.spending.forEach((sp, i) => {
 		const fns = Object.values(m.functions).map((f) => f[i]);
-		if (sp !== null && fns.some((f) => f !== null)) {
+		const total = detail.total?.[i] ?? sp;
+		if (total !== null && fns.some((f) => f !== null)) {
 			const sum = fns.reduce<number>((a, f) => a + (f ?? 0), 0);
-			if (!close(sum, sp)) issue('functions', i, `functions ${sum.toFixed(1)} vs spending ${sp}`);
+			if (!close(sum, total))
+				issue('functions', i, `functions ${sum.toFixed(1)} vs COFOG total ${total}`);
 		}
 	});
 	for (const f of FUNCTIONS) {
@@ -1406,6 +1515,14 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 		m.functions[f.id].forEach((total, i) => {
 			const vals = subs.map(([, v]) => v[i]);
 			if (total === null || vals.every((v) => v === null)) return;
+			if (
+				country.method === 'GFSM2014' &&
+				partialL2(
+					total,
+					groupsOf(f.id).map((k) => detail.functions[k]?.[i] ?? null)
+				)
+			)
+				return;
 			const sum = vals.reduce<number>((a, v) => a + (v ?? 0), 0);
 			const parts = vals.filter((v) => v !== null).length + 1;
 			if (!close(sum, total, Math.abs(total), parts))
@@ -1461,5 +1578,6 @@ export function formatSummary(s: Summary): string {
 
 export function formatDetail(d: Detail): string {
 	const fns = Object.entries(d.functions).map(([k, v]) => `${line(k)}:${line(v)}`);
-	return `{"id":${line(d.id)},"firstYear":${d.firstYear},"functions":{\n${fns.join(',\n')}\n},"sources":${line(d.sources)},"flags":${line(d.flags)}}\n`;
+	const total = d.total ? `"total":${line(d.total)},` : '';
+	return `{"id":${line(d.id)},"firstYear":${d.firstYear},${total}"functions":{\n${fns.join(',\n')}\n},"sources":${line(d.sources)},"flags":${line(d.flags)}}\n`;
 }
