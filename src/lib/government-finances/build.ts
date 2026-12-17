@@ -65,18 +65,21 @@ import {
 	type RevenueGroup,
 	type Series,
 	type SourceFile,
+	type SourceSeries,
 	type Summary
 } from './schema.ts';
 
-export const FIRST_YEAR = 1995;
+const FIRST_YEAR = 1995;
+/** Revenue groups split out of taxes; where one is not published its money stays in otherTaxes. */
+const SPLITS: readonly RevenueGroup[] = ['incomeTax', 'corporateTax', 'vat'];
 /** Relative tolerance of the sum checks. */
-export const TOLERANCE = 0.005;
+const TOLERANCE = 0.005;
 /** Significant digits kept in the output (rounding error well under 0.01 %). */
-export const SIGNIFICANT_DIGITS = 5;
+const SIGNIFICANT_DIGITS = 5;
 
-export type Check = 'revenueGroups' | 'functions' | 'subfunctions' | 'balance';
+type Check = 'revenueGroups' | 'functions' | 'subfunctions' | 'balance';
 
-export interface SumCheckException {
+interface SumCheckException {
 	country: string;
 	check: Check;
 	/** Inclusive year range the exception covers. */
@@ -92,6 +95,11 @@ export interface SumCheckException {
  */
 const COFOG_VS_TE =
 	"gov_10a_exp's COFOG total differs from TE in gov_10a_main: the functions add up to the COFOG total, and the two tables are revised separately";
+const UK_T11_VINTAGE =
+	"OECD Table 11's COFOG total is an older vintage than Table 12's total spending (OTE); the functions add up to the COFOG total";
+const UK_T11_NOTE = "the OECD's spending by function is an older release than total spending";
+const IMF_TOTOUT_NOTE =
+	"the IMF's spending by function adds up to its own total outlays, which differ from total spending";
 const IMF_PARTIAL_L2 = 'IMF GFS_COFOG publishes only some groups of these functions in these years';
 const e = (
 	country: string,
@@ -127,7 +135,7 @@ export const SUM_CHECK_EXCEPTIONS: SumCheckException[] = [
 		2001,
 		2010,
 		'IMF COFOG total outlays (TOTOUT) exceed expenditure (G2M) by about 1 %; the functions add up to TOTOUT',
-		"the IMF's spending by function adds up to its own total outlays, which differ from total spending"
+		IMF_TOTOUT_NOTE
 	),
 	e(
 		'AL',
@@ -137,29 +145,15 @@ export const SUM_CHECK_EXCEPTIONS: SumCheckException[] = [
 		'IMF COFOG functions add up to 1-2 % less than total outlays (TOTOUT, equal to G2M)',
 		"the IMF's spending by function adds up to 1-2 % less than its total"
 	),
-	e(
-		'UK',
-		'functions',
-		1995,
-		1996,
-		"OECD Table 11's COFOG total is an older vintage than Table 12's total spending (OTE); the functions add up to the COFOG total",
-		"the OECD's spending by function is an older release than total spending"
-	),
-	e(
-		'UK',
-		'functions',
-		2024,
-		2024,
-		"OECD Table 11's COFOG total is an older vintage than Table 12's total spending (OTE); the functions add up to the COFOG total",
-		"the OECD's spending by function is an older release than total spending"
-	),
+	e('UK', 'functions', 1995, 1996, UK_T11_VINTAGE, UK_T11_NOTE),
+	e('UK', 'functions', 2024, 2024, UK_T11_VINTAGE, UK_T11_NOTE),
 	e(
 		'XK',
 		'functions',
 		2020,
 		2022,
 		'IMF COFOG total outlays (TOTOUT) are up to 15 % below expenditure (G2M); the functions add up to TOTOUT',
-		"the IMF's spending by function adds up to its own total outlays, which differ from total spending"
+		IMF_TOTOUT_NOTE
 	),
 	e(
 		'BY',
@@ -167,7 +161,7 @@ export const SUM_CHECK_EXCEPTIONS: SumCheckException[] = [
 		2003,
 		2010,
 		'IMF COFOG functions exceed expenditure (G2M) by up to 1 %; in some years they also differ from total outlays (TOTOUT)',
-		"the IMF's spending by function adds up to its own total outlays, which differ from total spending"
+		IMF_TOTOUT_NOTE
 	),
 	e('GE', 'subfunctions', 1995, 2004, IMF_PARTIAL_L2),
 	e('BY', 'subfunctions', 2003, 2013, IMF_PARTIAL_L2),
@@ -192,7 +186,7 @@ export const SUM_CHECK_EXCEPTIONS: SumCheckException[] = [
  * 'functions' (every COFOG level 1 and 2 code), 'subfunctions' (level 2 only), a COFOG code, or
  * a revenue group id.
  */
-export interface Override {
+interface Override {
 	country: string;
 	codes: string[];
 	years: [number, number];
@@ -505,7 +499,6 @@ export function roundSignificant(value: number, digits = SIGNIFICANT_DIGITS): nu
 // ---- Series arithmetic (null means no data) ------------------------------------------------
 
 type V = Series;
-const n = (a: V) => a.length;
 const map2 = (a: V, b: V, f: (x: number, y: number) => number): V =>
 	a.map((x, i) => (x === null || b[i] === null ? null : f(x, b[i] as number)));
 const plus = (...xs: V[]): V => xs.reduce((a, b) => map2(a, b, (x, y) => x + y));
@@ -513,6 +506,9 @@ const minus = (a: V, b: V): V => map2(a, b, (x, y) => x - y);
 const orElse = (a: V, b: V): V => a.map((x, i) => x ?? b[i]);
 /** Missing values count as zero where the base `like` has data. */
 const zeroIfMissing = (a: V, like: V): V => a.map((x, i) => (like[i] === null ? null : (x ?? 0)));
+/** `total` minus its published parts (a missing part counts as zero). */
+const rest = (total: V, ...parts: V[]): V =>
+	minus(total, plus(...parts.map((p) => zeroIfMissing(p, total))));
 const scale = (a: V, k: number): V => a.map((x) => (x === null ? null : x * k));
 const isEmpty = (a: V) => a.every((x) => x === null);
 /** "2005-2010, 2012" from a sorted list of years. */
@@ -532,64 +528,78 @@ const flagWhere = (years: number[], pick: boolean[], flag: string) =>
 	Object.fromEntries(years.filter((_, i) => pick[i]).map((y) => [String(y), flag]));
 const nulls = (len: number): V => Array(len).fill(null);
 
+const mergeFlags = (...fs: Record<string, string>[]) => {
+	const out: Record<string, string> = {};
+	for (const f of fs)
+		for (const [y, v] of Object.entries(f))
+			out[y] = [...new Set((out[y] ?? '') + v)].sort().join('');
+	return out;
+};
+
 class Reader {
 	file: SourceFile;
 	years: number[];
-	used = new Set<string>();
+	private index = new Map<string, SourceSeries>();
+	/** Eurostat's national currency per EUR, the WEO-implied rate, and rate() (both combined). */
+	private estatRate: V;
+	private weoRate: V;
+	private nacPerEur: V;
 	constructor(file: SourceFile, years: number[]) {
 		this.file = file;
 		this.years = years;
+		for (const s of file.series) {
+			const key = `${s.source}|${s.code}|${s.unit}`;
+			if (!this.index.has(key)) this.index.set(key, s);
+		}
+		// Eurostat's annual average, else the rate implied by IMF WEO GDP in national currency and
+		// in USD, times Eurostat's USD per EUR.
+		this.estatRate = this.get('eurostat:ert_bil_eur_a', `EUR_${file.currency}`, 'NAC_PER_EUR');
+		this.weoRate = map2(
+			map2(
+				this.get('imf:weo', 'NGDP', 'MIO_NAC'),
+				this.get('imf:weo', 'NGDPD', 'MIO_USD'),
+				(nac, usd) => nac / usd
+			),
+			this.get('eurostat:ert_bil_eur_a', 'EUR_USD', 'NAC_PER_EUR'),
+			(a, b) => a * b
+		);
+		this.nacPerEur =
+			file.currency === 'EUR' ? years.map(() => 1) : orElse(this.estatRate, this.weoRate);
 	}
 	find(source: string, code: string, unit: string) {
-		return this.file.series.find((s) => s.source === source && s.code === code && s.unit === unit);
+		return this.index.get(`${source}|${code}|${unit}`);
 	}
 	get(source: string, code: string, unit: string): V {
 		const s = this.find(source, code, unit);
 		if (!s) return nulls(this.years.length);
-		this.used.add(source);
 		return this.years.map((y) => s.values[y] ?? null);
 	}
 	flags(source: string, codes: string[], unit: string): Record<string, string> {
-		const out: Record<string, string> = {};
-		for (const code of codes) {
-			for (const [y, f] of Object.entries(this.find(source, code, unit)?.flags ?? {})) {
-				if (Number(y) < this.years[0] || Number(y) > this.years[this.years.length - 1]) continue;
-				out[y] = [...new Set((out[y] ?? '') + f)].sort().join('');
-			}
-		}
-		return out;
+		const [first, last] = [this.years[0], this.years[this.years.length - 1]];
+		return mergeFlags(
+			...codes.map((code) =>
+				Object.fromEntries(
+					Object.entries(this.find(source, code, unit)?.flags ?? {}).filter(
+						([y]) => Number(y) >= first && Number(y) <= last
+					)
+				)
+			)
+		);
 	}
-	/**
-	 * National currency per EUR: Eurostat's annual average, else the rate implied by IMF WEO GDP
-	 * in national currency and in USD, times Eurostat's USD per EUR.
-	 */
+	/** National currency per EUR. */
 	rate(): V {
-		if (this.file.currency === 'EUR') return this.years.map(() => 1);
-		const estat = this.get('eurostat:ert_bil_eur_a', `EUR_${this.file.currency}`, 'NAC_PER_EUR');
-		return orElse(estat, this.weoRate());
-	}
-	weoRate(): V {
-		const perUsd = map2(
-			this.get('imf:weo', 'NGDP', 'MIO_NAC'),
-			this.get('imf:weo', 'NGDPD', 'MIO_USD'),
-			(nac, usd) => nac / usd
-		);
-		return map2(
-			perUsd,
-			this.get('eurostat:ert_bil_eur_a', 'EUR_USD', 'NAC_PER_EUR'),
-			(a, b) => a * b
-		);
+		return this.nacPerEur;
 	}
 	/** Sources behind rate() in the years where `values` has data. */
 	rateSources(values: V): string[] {
 		if (this.file.currency === 'EUR') return [];
-		const estat = this.get('eurostat:ert_bil_eur_a', `EUR_${this.file.currency}`, 'NAC_PER_EUR');
-		const weo = this.weoRate();
-		const usesWeo = values.some((v, i) => v !== null && estat[i] === null && weo[i] !== null);
+		const usesWeo = values.some(
+			(v, i) => v !== null && this.estatRate[i] === null && this.weoRate[i] !== null
+		);
 		return ['eurostat:ert_bil_eur_a', ...(usesWeo ? ['imf:weo'] : [])];
 	}
 	eur(source: string, code: string): V {
-		return map2(this.get(source, code, 'MIO_NAC'), this.rate(), (x, r) => x / r);
+		return map2(this.get(source, code, 'MIO_NAC'), this.nacPerEur, (x, r) => x / r);
 	}
 }
 
@@ -600,12 +610,49 @@ interface Money {
 	groups: Record<RevenueGroup, V>;
 	functions: Record<string, V>; // level 1 and 2
 	sources: Record<string, string[]>;
-	flags: Record<string, Record<string, string>>;
+	flags: Flags;
 	notes: string[];
 }
 
+type Flags = Record<string, Record<string, string>>;
+
 const emptyGroups = (len: number) =>
 	Object.fromEntries(REVENUE_GROUPS.map((g) => [g.id, nulls(len)])) as Record<RevenueGroup, V>;
+
+const emptyMoney = (len: number): Money => ({
+	revenue: nulls(len),
+	spending: nulls(len),
+	balance: nulls(len),
+	groups: emptyGroups(len),
+	functions: {},
+	sources: {},
+	flags: {},
+	notes: []
+});
+
+const ALL_COFOG = [...FUNCTIONS, ...SUB_FUNCTIONS].map((f) => f.id);
+
+/** COFOG levels 1 and 2 from a source that uses the Eurostat codes, with their flags. */
+function cofogFrom(r: Reader, source: string, unit: string, get: (code: string) => V) {
+	const functions: Record<string, V> = {};
+	const flags: Flags = {};
+	for (const code of ALL_COFOG) {
+		functions[code] = get(code);
+		flags[`functions.${code}`] = r.flags(source, [code], unit);
+	}
+	return { functions, flags };
+}
+
+/** Flags of each revenue group: those of the source codes it is built from. */
+const groupFlags = (
+	r: Reader,
+	source: string,
+	unit: string,
+	codes: Record<RevenueGroup, string[]>
+): Flags =>
+	Object.fromEntries(
+		Object.entries(codes).map(([g, c]) => [`revenueGroups.${g}`, r.flags(source, c, unit)])
+	);
 
 function esaGroups(p: {
 	D2: V;
@@ -623,10 +670,7 @@ function esaGroups(p: {
 		incomeTax: p.income,
 		corporateTax: p.corp,
 		vat: p.D211,
-		otherTaxes: minus(
-			plus(base, zeroIfMissing(p.D91, base)),
-			plus(zeroIfMissing(p.D211, base), zeroIfMissing(p.income, base), zeroIfMissing(p.corp, base))
-		),
+		otherTaxes: rest(plus(base, zeroIfMissing(p.D91, base)), p.D211, p.income, p.corp),
 		socialContributions: p.D61,
 		transfers: p.transfers,
 		sales: p.sales
@@ -650,29 +694,27 @@ function eurostatMoney(r: Reader): Money {
 		sales: plus(sales, m('D4REC'), zeroIfMissing(m('D39REC'), sales))
 	});
 	const EXP = 'eurostat:gov_10a_exp';
-	const functions: Record<string, V> = {};
-	const flags: Record<string, Record<string, string>> = {
+	const cofog = cofogFrom(r, EXP, 'MIO_EUR', (code) => r.get(EXP, code, 'MIO_EUR'));
+	const functions = cofog.functions;
+	const flags: Flags = {
 		revenue: r.flags(MAIN, ['TR'], 'MIO_EUR'),
 		spending: r.flags(MAIN, ['TE'], 'MIO_EUR'),
-		balance: r.flags(MAIN, ['B9'], 'MIO_EUR')
+		balance: r.flags(MAIN, ['B9'], 'MIO_EUR'),
+		...cofog.flags,
+		...groupFlags(r, MAIN, 'MIO_EUR', {
+			incomeTax: ['D51A_C1REC'],
+			corporateTax: ['D51B_C2REC'],
+			vat: ['D211REC'],
+			otherTaxes: ['D2REC', 'D5REC', 'D91REC'],
+			socialContributions: ['D61REC'],
+			transfers: ['D7REC', 'D92_D99REC'],
+			sales: ['P11_P12_P131', 'D4REC', 'D39REC']
+		})
 	};
-	for (const code of [...FUNCTIONS.map((f) => f.id), ...SUB_FUNCTIONS.map((f) => f.id)]) {
-		functions[code] = r.get(EXP, code, 'MIO_EUR');
-		flags[`functions.${code}`] = r.flags(EXP, [code], 'MIO_EUR');
-	}
-	const groupCodes: Record<RevenueGroup, string[]> = {
-		incomeTax: ['D51A_C1REC'],
-		corporateTax: ['D51B_C2REC'],
-		vat: ['D211REC'],
-		otherTaxes: ['D2REC', 'D5REC', 'D91REC'],
-		socialContributions: ['D61REC'],
-		transfers: ['D7REC', 'D92_D99REC'],
-		sales: ['P11_P12_P131', 'D4REC', 'D39REC']
+	const fills = (main: string, alt: string) => {
+		const fallback = t(alt);
+		return m(main).some((x, i) => x === null && fallback[i] !== null);
 	};
-	for (const [g, codes] of Object.entries(groupCodes))
-		flags[`revenueGroups.${g}`] = r.flags(MAIN, codes, 'MIO_EUR');
-	const fills = (main: string, alt: string) =>
-		m(main).some((x, i) => x === null && t(alt)[i] !== null);
 	const taxag =
 		fills('D51A_C1REC', 'D51A_C1') || fills('D51B_C2REC', 'D51B_C2')
 			? ['eurostat:gov_10a_taxag']
@@ -698,10 +740,7 @@ function eurostatMoney(r: Reader): Money {
 	// a partial breakdown is never read as complete.
 	const partial = revenue.map(
 		(x, i) =>
-			x !== null &&
-			REVENUE_GROUPS.some(
-				(g) => groups[g.id][i] === null && !['incomeTax', 'corporateTax', 'vat'].includes(g.id)
-			)
+			x !== null && REVENUE_GROUPS.some((g) => groups[g.id][i] === null && !SPLITS.includes(g.id))
 	);
 	if (partial.some(Boolean)) {
 		for (const g of REVENUE_GROUPS)
@@ -742,7 +781,7 @@ function oecdMoney(r: Reader): Money {
 		income: x('D51M'),
 		corp: x('D51O'),
 		D61: x('D61'),
-		transfers: plus(x('D7'), minus(x('D9'), zeroIfMissing(x('D91'), x('D9')))),
+		transfers: plus(x('D7'), rest(x('D9'), x('D91'))),
 		sales: plus(sales, x('D4'), zeroIfMissing(x('D39'), sales))
 	});
 	// Spending and balance from Table 12, the same vintage as revenue; Table 11's COFOG total
@@ -750,16 +789,14 @@ function oecdMoney(r: Reader): Money {
 	const EXPT = 'oecd:table12_exp';
 	const BAL = 'oecd:table12_bal';
 	const spending = r.eur(EXPT, 'OTE');
-	const functions: Record<string, V> = {};
-	const flags: Record<string, Record<string, string>> = {
+	const cofog = cofogFrom(r, T11, 'MIO_NAC', (code) => r.eur(T11, code));
+	const functions = cofog.functions;
+	const flags: Flags = {
 		revenue: r.flags(REV, ['OTR'], 'MIO_NAC'),
 		spending: r.flags(EXPT, ['OTE'], 'MIO_NAC'),
-		balance: r.flags(BAL, ['B9'], 'MIO_NAC')
+		balance: r.flags(BAL, ['B9'], 'MIO_NAC'),
+		...cofog.flags
 	};
-	for (const code of [...FUNCTIONS.map((f) => f.id), ...SUB_FUNCTIONS.map((f) => f.id)]) {
-		functions[code] = r.eur(T11, code);
-		flags[`functions.${code}`] = r.flags(T11, [code], 'MIO_NAC');
-	}
 	const rate = r.rateSources(orElse(revenue, spending));
 	return {
 		revenue,
@@ -809,10 +846,7 @@ function imfMoney(r: Reader): Money {
 		zeroIfMissing(s('G143'), G14),
 		zeroIfMissing(s('G145'), G14)
 	);
-	const G144 = orElse(
-		s('G144'),
-		orElse(minus(G14, parts), zeroIfMissing(nulls(r.years.length), G14))
-	);
+	const G144 = orElse(minus(G14, parts), zeroIfMissing(nulls(r.years.length), G14));
 	const noParts = G14.map((x, i) => x !== null && parts[i] === null);
 	if (noParts.some(Boolean))
 		notes.push(
@@ -820,28 +854,19 @@ function imfMoney(r: Reader): Money {
 		);
 	// A split published as 0 while the other split holds the whole parent is not published.
 	const G111 = s('G111');
-	const unsplit = map2(
-		zeroIfMissing(s('G1112'), G111),
-		zeroIfMissing(s('G1111'), G111),
-		(corp, inc) => (corp === 0 ? inc : NaN)
-	).map(
-		(inc, i) =>
-			inc !== null &&
-			G111[i] !== null &&
-			G111[i] > 0 &&
-			Math.abs((inc as number) - (G111[i] as number)) < 1e-9
+	const G1111 = s('G1111');
+	const G1112 = s('G1112');
+	const unsplit = G111.map(
+		(p, i) => p !== null && p > 0 && (G1112[i] ?? 0) === 0 && Math.abs((G1111[i] ?? 0) - p) < 1e-9
 	);
-	const income = s('G1111').map((x, i) => (unsplit[i] ? null : x));
-	const corp = s('G1112').map((x, i) => (unsplit[i] ? null : x));
+	const income = G1111.map((x, i) => (unsplit[i] ? null : x));
+	const corp = G1112.map((x, i) => (unsplit[i] ? null : x));
 	const vat = s('G11411');
 	const groups: Record<RevenueGroup, V> = {
 		incomeTax: income,
 		corporateTax: corp,
 		vat,
-		otherTaxes: minus(
-			G11,
-			plus(zeroIfMissing(income, G11), zeroIfMissing(corp, G11), zeroIfMissing(vat, G11))
-		),
+		otherTaxes: rest(G11, income, corp, vat),
 		socialContributions: G12,
 		transfers: plus(G13, G144),
 		sales: minus(G14, G144)
@@ -849,12 +874,12 @@ function imfMoney(r: Reader): Money {
 	const revenue = G1;
 	// Spending: G2M, else expense plus net investment; then, flagged d, expense alone or COFOG
 	// total outlays. The balance is never computed from those last two.
-	const full = orElse(s('G2M'), plus(s('G2'), s('G31_A')));
-	const expenseOnly = full.map((x, i) => x === null && s('G2')[i] !== null);
-	const outlaysOnly = full.map(
-		(x, i) => x === null && !expenseOnly[i] && r.eur(COFOG, 'TOTOUT')[i] !== null
-	);
-	const spending = orElse(full, orElse(s('G2'), r.eur(COFOG, 'TOTOUT')));
+	const G2 = s('G2');
+	const totout = r.eur(COFOG, 'TOTOUT');
+	const full = orElse(s('G2M'), plus(G2, s('G31_A')));
+	const expenseOnly = full.map((x, i) => x === null && G2[i] !== null);
+	const outlaysOnly = full.map((x, i) => x === null && !expenseOnly[i] && totout[i] !== null);
+	const spending = orElse(full, orElse(G2, totout));
 	if (expenseOnly.some(Boolean))
 		notes.push(
 			`The IMF publishes no total expenditure for ${yearText(r.years, expenseOnly)}: spending there is expense only (net investment in non-financial assets is not published) and the balance is not shown.`
@@ -864,26 +889,24 @@ function imfMoney(r: Reader): Money {
 			`In ${yearText(r.years, outlaysOnly)} spending is total outlays from the IMF's spending by function, and the balance is not shown.`
 		);
 	const functions: Record<string, V> = {};
-	const flags: Record<string, Record<string, string>> = {
+	const flags: Flags = {
 		revenue: r.flags(SOO, ['G1'], 'MIO_NAC'),
 		spending: {
 			...r.flags(SOO, ['G2M'], 'MIO_NAC'),
 			...flagWhere(r.years, expenseOnly, 'd'),
 			...flagWhere(r.years, outlaysOnly, 'd')
 		},
-		balance: r.flags(SOO, ['GNLB'], 'MIO_NAC')
+		balance: r.flags(SOO, ['GNLB'], 'MIO_NAC'),
+		...groupFlags(r, SOO, 'MIO_NAC', {
+			incomeTax: ['G1111'],
+			corporateTax: ['G1112'],
+			vat: ['G11411'],
+			otherTaxes: ['G11'],
+			socialContributions: ['G12'],
+			transfers: ['G13'],
+			sales: ['G14']
+		})
 	};
-	const groupCodes: Record<RevenueGroup, string[]> = {
-		incomeTax: ['G1111'],
-		corporateTax: ['G1112'],
-		vat: ['G11411'],
-		otherTaxes: ['G11'],
-		socialContributions: ['G12'],
-		transfers: ['G13'],
-		sales: ['G14']
-	};
-	for (const [g, codes] of Object.entries(groupCodes))
-		flags[`revenueGroups.${g}`] = r.flags(SOO, codes, 'MIO_NAC');
 	const level3: Record<string, V[]> = {};
 	for (const series of r.file.series) {
 		if (series.source !== COFOG) continue;
@@ -941,14 +964,12 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 		groups.corporateTax = t('1200');
 		groups.vat = t('5111');
 		groups.socialContributions = t('2000');
-		groups.otherTaxes = minus(
+		groups.otherTaxes = rest(
 			total,
-			plus(
-				zeroIfMissing(t('1100'), total),
-				zeroIfMissing(t('1200'), total),
-				zeroIfMissing(t('5111'), total),
-				zeroIfMissing(t('2000'), total)
-			)
+			groups.incomeTax,
+			groups.corporateTax,
+			groups.vat,
+			groups.socialContributions
 		);
 	}
 	const rate = r.rateSources(revenue);
@@ -969,12 +990,6 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 		notes: []
 	};
 }
-
-/** Any level 1 function value, year by year. */
-const l1Any = (fns: Record<string, V>): V => {
-	const l1 = FUNCTIONS.map((f) => fns[f.id]).filter(Boolean);
-	return l1.length ? l1.reduce((a, b) => orElse(a, b)) : [null];
-};
 
 const coverage = (a: V, years: boolean[]) => a.filter((x, i) => x !== null && years[i]).length;
 
@@ -1003,20 +1018,12 @@ const jumps = (a: V, years: number[], limit: number): Record<string, string> => 
 	return out;
 };
 
-const mergeFlags = (...fs: Record<string, string>[]) => {
-	const out: Record<string, string> = {};
-	for (const f of fs)
-		for (const [y, v] of Object.entries(f))
-			out[y] = [...new Set((out[y] ?? '') + v)].sort().join('');
-	return out;
-};
-
 /** Relative change above which population or average household size gets a break flag. */
 export const BREAK_LIMIT = 0.05;
 
 function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 	const sources: Record<string, string[]> = {};
-	const flags: Record<string, Record<string, string>> = {};
+	const flags: Flags = {};
 	const prefer = DENOMINATOR_SOURCE[r.file.country] ?? {};
 	type Cand = { v: V; source: string; code: string; unit: string };
 	const pick = (name: string, a: Cand, b: Cand | null, choice?: 'eurostat' | 'weo'): V => {
@@ -1041,29 +1048,23 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 	const weo = r.file.series.some(
 		(s) => s.source === 'imf:weo' && ['LP', 'NGDP', 'PCPI'].includes(s.code)
 	);
+	const W = (code: string, unit: string, v = r.get('imf:weo', code, unit)): Cand | null =>
+		weo ? { v, source: 'imf:weo', code, unit } : null;
 	const population = pick(
 		'population',
 		E('demo_pjan', 'POP', 'PERSON'),
-		weo
-			? { v: r.get('imf:weo', 'LP', 'PERSON'), source: 'imf:weo', code: 'LP', unit: 'PERSON' }
-			: null,
+		W('LP', 'PERSON'),
 		prefer.population
 	);
 	flags.population = mergeFlags(flags.population ?? {}, jumps(population, r.years, BREAK_LIMIT));
 	const gdp = pick(
 		'gdp',
 		E('nama_10_gdp', 'B1GQ', 'MIO_EUR'),
-		weo ? { v: r.eur('imf:weo', 'NGDP'), source: 'imf:weo', code: 'NGDP', unit: 'MIO_NAC' } : null,
+		W('NGDP', 'MIO_NAC', r.eur('imf:weo', 'NGDP')),
 		prefer.gdp
 	);
 	const priceLevel = pick('priceLevel', E('prc_ppp_ind', 'PLI_EU27_2020', 'INDEX'), null);
-	const cpi = pick(
-		'prices',
-		E('prc_hicp_aind', 'CP00', 'INDEX'),
-		weo
-			? { v: r.get('imf:weo', 'PCPI', 'INDEX'), source: 'imf:weo', code: 'PCPI', unit: 'INDEX' }
-			: null
-	);
+	const cpi = pick('prices', E('prc_hicp_aind', 'CP00', 'INDEX'), W('PCPI', 'INDEX'));
 	// National currency per EUR behind the money: for Eurostat GFS countries the rate behind
 	// MIO_EUR (GDP in national currency over GDP in EUR), else the rate build.ts converts with.
 	const GDP = 'eurostat:nama_10_gdp';
@@ -1153,7 +1154,7 @@ function roundAll(a: V): V {
 	return a.map((x) => (x === null ? null : roundSignificant(Math.abs(x) < 1e-6 ? 0 : x)));
 }
 
-export interface Built {
+interface Built {
 	country: Country;
 	detail: Detail;
 }
@@ -1164,25 +1165,24 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
 	const r = new Reader(file, years);
 	const len = years.length;
-	const money: Money =
-		info.plan === 'eurostat'
-			? eurostatMoney(r)
-			: info.plan === 'oecd'
-				? oecdMoney(r)
-				: info.plan === 'imf'
-					? imfMoney(r)
-					: info.plan === 'weo' || info.plan === 'weo-rs'
-						? weoMoney(r, info.plan === 'weo-rs')
-						: {
-								revenue: nulls(len),
-								spending: nulls(len),
-								balance: nulls(len),
-								groups: emptyGroups(len),
-								functions: {},
-								sources: {},
-								flags: {},
-								notes: []
-							};
+	let money: Money;
+	switch (info.plan) {
+		case 'eurostat':
+			money = eurostatMoney(r);
+			break;
+		case 'oecd':
+			money = oecdMoney(r);
+			break;
+		case 'imf':
+			money = imfMoney(r);
+			break;
+		case 'weo':
+		case 'weo-rs':
+			money = weoMoney(r, info.plan === 'weo-rs');
+			break;
+		case 'none':
+			money = emptyMoney(len);
+	}
 	// Overrides: published values left out (OVERRIDES), with their note.
 	const notes = [...file.notes, ...(COUNTRY_NOTES[info.id] ?? []), ...money.notes];
 	for (const ov of OVERRIDES.filter((x) => x.country === info.id)) {
@@ -1203,7 +1203,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 			if (b.some((x, i) => x !== a[i])) hit = true;
 			if (isGroup) {
 				// The money of a left-out split stays in Other taxes.
-				if (['incomeTax', 'corporateTax', 'vat'].includes(t))
+				if (SPLITS.includes(t as RevenueGroup))
 					money.groups.otherTaxes = money.groups.otherTaxes.map((x, i) =>
 						x === null || !inRange(i) ? x : x + (a[i] ?? 0)
 					);
@@ -1223,7 +1223,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const moneyYears = years.map((_, i) => money.revenue[i] !== null || money.spending[i] !== null);
 	const den = denominators(r, moneyYears, info.plan);
 	const groupsPresent = (id: RevenueGroup) => !isEmpty(money.groups[id]);
-	const missingSplit = (['incomeTax', 'corporateTax', 'vat'] as const).filter(
+	const missingSplit = SPLITS.filter(
 		(g) =>
 			!isEmpty(money.groups.otherTaxes) &&
 			money.groups[g].some((x, i) => x === null && money.groups.otherTaxes[i] !== null)
@@ -1249,7 +1249,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		);
 	const noGroups = REVENUE_GROUPS.every((g) => !groupsPresent(g.id));
 	if (info.plan !== 'none' && !isEmpty(money.revenue)) {
-		if (noGroups && isEmpty(l1Any(money.functions)))
+		if (noGroups && FUNCTIONS.every((f) => isEmpty(money.functions[f.id] ?? [])))
 			notes.push(
 				'Only totals are published: revenue is not broken down by type, nor spending by function.'
 			);
@@ -1275,9 +1275,9 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		const v = money.functions[f.id];
 		if (v && !isEmpty(v)) l2[f.id] = roundAll(v);
 	}
-	const flags: Record<string, Record<string, string>> = {};
-	const detailFlags: Record<string, Record<string, string>> = {};
-	const allFlags: Record<string, Record<string, string>> = { ...money.flags, ...den.flags };
+	const flags: Flags = {};
+	const detailFlags: Flags = {};
+	const allFlags: Flags = { ...money.flags, ...den.flags };
 	for (const f of FLAG_OVERRIDES.filter((x) => x.country === info.id))
 		for (const k of f.keys) allFlags[k] = mergeFlags(allFlags[k] ?? {}, { [f.year]: f.flag });
 	for (const [k, v] of Object.entries(allFlags)) {
@@ -1325,7 +1325,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 }
 
 /** Last year with any revenue or spending figure across the source files. */
-export function lastMoneyYear(files: SourceFile[]): number {
+function lastMoneyYear(files: SourceFile[]): number {
 	const MONEY = /^(eurostat:gov_10a_main|eurostat:gov_10a_exp|oecd:table1|imf:gfs|imf:weo$)/;
 	let last = FIRST_YEAR;
 	for (const f of files)
@@ -1352,8 +1352,8 @@ export function buildAll(
 			generated,
 			firstYear: FIRST_YEAR,
 			lastYear,
-			revenueGroups: REVENUE_GROUPS.map((g) => ({ id: g.id, label: g.label })),
-			functions: FUNCTIONS.map((f) => ({ id: f.id, label: f.label })),
+			revenueGroups: [...REVENUE_GROUPS],
+			functions: [...FUNCTIONS],
 			subFunctions: SUB_FUNCTIONS,
 			methodNotes: METHOD_NOTES,
 			countries: built.map((b) => b.country)
@@ -1364,7 +1364,7 @@ export function buildAll(
 
 // ---- Sum checks ---------------------------------------------------------------------------
 
-export interface Issue {
+interface Issue {
 	country: string;
 	check: Check;
 	year: number;
@@ -1431,6 +1431,10 @@ export function unexplained(issues: Issue[], exceptions = SUM_CHECK_EXCEPTIONS) 
 
 const line = (v: unknown) => JSON.stringify(v);
 
+/** One `"key":value` line per entry, comma-separated. */
+const obj = (o: object) =>
+	Object.entries(o).map(([k, v], i, a) => `${line(k)}:${line(v)}${i < a.length - 1 ? ',' : ''}`);
+
 export function formatSummary(s: Summary): string {
 	const country = (c: Country) => {
 		const rows: string[] = [
@@ -1439,17 +1443,11 @@ export function formatSummary(s: Summary): string {
 			`"spending":${line(c.money.spending)},`,
 			`"balance":${line(c.money.balance)},`,
 			`"revenueGroups":{`,
-			...Object.entries(c.money.revenueGroups).map(
-				([k, v], i, a) => `${line(k)}:${line(v)}${i < a.length - 1 ? ',' : ''}`
-			),
+			...obj(c.money.revenueGroups),
 			`},"functions":{`,
-			...Object.entries(c.money.functions).map(
-				([k, v], i, a) => `${line(k)}:${line(v)}${i < a.length - 1 ? ',' : ''}`
-			),
+			...obj(c.money.functions),
 			`}},"denominators":{`,
-			...Object.entries(c.denominators).map(
-				([k, v], i, a) => `${line(k)}:${line(v)}${i < a.length - 1 ? ',' : ''}`
-			),
+			...obj(c.denominators),
 			`},"sources":${line(c.sources)},`,
 			`"flags":${line(c.flags)},`,
 			`"notes":${line(c.notes)}`

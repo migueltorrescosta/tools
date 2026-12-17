@@ -28,7 +28,10 @@ const files = readdirSync(join(SOURCES, 'countries'))
 const sources = read<Record<string, SourceInfo>>(join(SOURCES, 'sources.json'));
 const summaryText = readFileSync(join(DATA, 'summary.json'), 'utf8');
 const summary = JSON.parse(summaryText) as Summary;
-const details = summary.countries.map((c) => read<Detail>(join(DATA, 'detail', `${c.id}.json`)));
+const detailTexts = summary.countries.map((c) =>
+	readFileSync(join(DATA, 'detail', `${c.id}.json`), 'utf8')
+);
+const details = detailTexts.map((t) => JSON.parse(t) as Detail);
 
 describe('imfCofog', () => {
 	it.each([
@@ -168,9 +171,7 @@ describe('government finances data', () => {
 	it('matches a rebuild from the sources', () => {
 		const rebuilt = buildAll(files, summary.generated);
 		expect(formatSummary(rebuilt.summary)).toBe(summaryText);
-		rebuilt.details.forEach((d) => {
-			expect(formatDetail(d)).toBe(readFileSync(join(DATA, 'detail', `${d.id}.json`), 'utf8'));
-		});
+		expect(rebuilt.details.map(formatDetail)).toEqual(detailTexts);
 	});
 
 	it('names a known source for every series and every block', () => {
