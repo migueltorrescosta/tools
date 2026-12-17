@@ -7,3 +7,6 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Generated government finances data (compact JSON written by scripts/government-finances)
+/src/routes/government-finances/data/

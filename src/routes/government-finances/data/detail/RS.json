@@ -1,0 +1,12 @@
+{"id":"RS","firstYear":1995,"functions":{
+"GF0107":[null,null,null,null,null,null,null,null,null,null,null,null,223.77,200.45,238.18,331.84,439.49,602.91,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0108":[null,null,null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0402":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,269.92,342,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0403":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,17.389,14.692,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0404":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,23.867,13.912,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0405":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,902.83,1004,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0406":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,15.52,14.586,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0901":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,678.68,662.79,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0902":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,316.78,308.4,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0904":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,229.63,226.25,null,null,null,null,null,null,null,null,null,null,null,null,null]
+},"sources":["imf:gfs_cofog","eurostat:ert_bil_eur_a"],"flags":{"functions.GF0107":{"2012":"bp"},"functions.GF0108":{"2012":"bp"},"functions.GF0402":{"2012":"bp"},"functions.GF0403":{"2012":"bp"},"functions.GF0404":{"2012":"bp"},"functions.GF0405":{"2012":"bp"},"functions.GF0406":{"2012":"bp"},"functions.GF0901":{"2012":"bp"},"functions.GF0902":{"2012":"bp"},"functions.GF0904":{"2012":"bp"}}}
