@@ -1,0 +1,12 @@
+{"id":"RS","firstYear":1995,"total":[null,null,null,null,null,null,null,null,null,null,null,null,13370,15280,13820,13710,14930,14850,null,null,null,null,null,null,null,null,null,null,null,null,null],"functions":{
+"GF0107":[null,null,null,null,null,null,null,null,null,null,null,null,223.8,200.4,238.2,331.8,439.5,602.9,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0108":[null,null,null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0402":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,269.9,342,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0403":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,17.39,14.69,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0404":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,23.87,13.91,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0405":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,902.8,1004,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0406":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,15.52,14.59,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0901":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,678.7,662.8,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0902":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,316.8,308.4,null,null,null,null,null,null,null,null,null,null,null,null,null],
+"GF0904":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,229.6,226.3,null,null,null,null,null,null,null,null,null,null,null,null,null]
+},"sources":["imf:gfs_cofog","eurostat:ert_bil_eur_a"],"flags":{"functions.GF0107":{"2012":"bp"},"functions.GF0108":{"2012":"bp"},"functions.GF0402":{"2012":"bp"},"functions.GF0403":{"2012":"bp"},"functions.GF0404":{"2012":"bp"},"functions.GF0405":{"2012":"bp"},"functions.GF0406":{"2012":"bp"},"functions.GF0901":{"2012":"bp"},"functions.GF0902":{"2012":"bp"},"functions.GF0904":{"2012":"bp"}}}
