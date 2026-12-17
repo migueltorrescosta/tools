@@ -235,31 +235,33 @@ export interface SourceInfo {
 
 // ---- Output -------------------------------------------------------------------------------
 
+/** Values by year (index = year − firstYear); null means no data that year. */
 export type Series = (number | null)[];
 
 export interface Country {
 	id: string;
 	name: string;
 	method: Method;
+	/** Every series is optional: one with no data in any year is left out. */
 	money: {
-		revenue: Series;
-		spending: Series;
-		balance: Series;
-		revenueGroups: Record<RevenueGroup, Series>;
-		functions: Record<Cofog1, Series>;
+		revenue?: Series;
+		spending?: Series;
+		balance?: Series;
+		revenueGroups: Partial<Record<RevenueGroup, Series>>;
+		functions: Partial<Record<Cofog1, Series>>;
 	};
 	denominators: {
-		population: Series;
-		households: Series;
+		population?: Series;
+		households?: Series;
 		/** Years where households are population / average household size, not a count. */
 		householdsEstimated: number[];
-		gdp: Series;
-		priceLevel: Series;
+		gdp?: Series;
+		priceLevel?: Series;
 		/**
 		 * Consumer prices in euro terms: the consumer price index divided by national currency per
 		 * EUR, latest year = 100. Today's euros = value × prices[last] / prices[y].
 		 */
-		prices: Series;
+		prices?: Series;
 	};
 	sources: Record<string, string[]>;
 	flags: Record<string, Record<string, string>>;

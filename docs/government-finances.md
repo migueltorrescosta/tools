@@ -60,7 +60,7 @@ IMF flags come from `NATURE_OF_DATA` (P provisional, E estimated), and a change 
 
 ### Output
 
-`data/summary.json` is loaded with the page; target under 320 KB raw (about 105 KB gzipped; raised from 300 KB for the verification notes and flags). Arrays are indexed by `year − firstYear`, and `null` means no data.
+`data/summary.json` is loaded with the page: about 276 KB raw and 92 KB gzipped (December 2026), target under 300 KB raw. Arrays are indexed by `year − firstYear`, and `null` means no data that year. A series with no data in any year is left out, so an absent key also means no data. Every value, population and households included, keeps 4 significant digits (rounding error at most 0.05 %, inside the 0.5 % sum checks).
 
 ```ts
 type Summary = {
@@ -79,19 +79,20 @@ type Country = {
 	method: 'ESA2010' | 'GFSM2014' | 'none';
 	money: {
 		// million EUR, current prices
-		revenue: Series;
-		spending: Series;
-		balance: Series;
-		revenueGroups: Record<RevenueGroup, Series>;
-		functions: Record<Cofog1, Series>;
+		// every series is optional: absent means no data in any year
+		revenue?: Series;
+		spending?: Series;
+		balance?: Series;
+		revenueGroups: Partial<Record<RevenueGroup, Series>>;
+		functions: Partial<Record<Cofog1, Series>>;
 	};
 	denominators: {
-		population: Series; // persons, 1 January (WEO: annual)
-		households: Series; // count
+		population?: Series; // persons, 1 January (WEO: annual)
+		households?: Series; // count
 		householdsEstimated: number[]; // years where households are population / average household size
-		gdp: Series; // million EUR
-		priceLevel: Series; // price level index, EU27 = 100 (PPS = EUR / (priceLevel / 100))
-		prices: Series; // CPI / national currency per EUR, latest = 100; today's euros = value × prices[last] / prices[y]
+		gdp?: Series; // million EUR
+		priceLevel?: Series; // price level index, EU27 = 100 (PPS = EUR / (priceLevel / 100))
+		prices?: Series; // CPI / national currency per EUR, latest = 100; today's euros = value × prices[last] / prices[y]
 	};
 	sources: Record<string, string[]>; // block (revenue, functions, households...) -> source keys
 	flags: Record<string, Record<number, string>>; // "functions.GF07" -> { 2024: "p" }

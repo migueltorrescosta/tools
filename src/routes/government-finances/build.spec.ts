@@ -193,20 +193,26 @@ describe('government finances data', () => {
 		}
 	});
 
-	it('has every series as long as the year range', () => {
+	it('has every series as long as the year range, and leaves out series with no data', () => {
 		const len = summary.lastYear - summary.firstYear + 1;
 		for (const c of summary.countries) {
+			const { revenueGroups, functions, ...totals } = c.money;
+			const { householdsEstimated, ...denominators } = c.denominators;
 			const all = [
-				c.money.revenue,
-				c.money.spending,
-				c.money.balance,
-				...Object.values(c.money.revenueGroups),
-				...Object.values(c.money.functions),
-				...Object.entries(c.denominators)
-					.filter(([k]) => k !== 'householdsEstimated')
-					.map(([, v]) => v)
+				...Object.values(totals),
+				...Object.values(revenueGroups),
+				...Object.values(functions),
+				...Object.values(denominators)
 			];
-			for (const s of all) expect(s, c.id).toHaveLength(len);
+			for (const s of all) {
+				expect(s, c.id).toHaveLength(len);
+				expect(
+					s.some((x) => x !== null),
+					c.id
+				).toBe(true);
+			}
+			for (const y of householdsEstimated)
+				expect(c.denominators.households?.[y - summary.firstYear], c.id).not.toBeNull();
 		}
 	});
 

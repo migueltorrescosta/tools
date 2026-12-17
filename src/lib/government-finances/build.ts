@@ -98,8 +98,11 @@ function partialL2(total: number | null, subs: (number | null)[]): boolean {
 		sum < total && !close(sum, total, Math.abs(total), subs.filter((v) => v !== null).length + 1)
 	);
 }
-/** Significant digits kept in the output (rounding error well under 0.01 %). */
-const SIGNIFICANT_DIGITS = 5;
+/**
+ * Significant digits kept in the output, population and households included (rounding error at
+ * most 0.05 %, well inside the sum checks' 0.5 %).
+ */
+const SIGNIFICANT_DIGITS = 4;
 
 type Check = 'revenueGroups' | 'functions' | 'subfunctions' | 'balance';
 
@@ -1188,6 +1191,10 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 	};
 }
 
+/** The series of `o` that have any data: an absent series means no data. */
+const present = <K extends string>(o: Record<K, V>) =>
+	Object.fromEntries(Object.entries<V>(o).filter(([, v]) => !isEmpty(v))) as Partial<Record<K, V>>;
+
 /** Significant digits, after dropping float residue of derived sums (3e-08 becomes 0). */
 function roundAll(a: V): V {
 	return a.map((x) => (x === null ? null : roundSignificant(Math.abs(x) < 1e-6 ? 0 : x)));
@@ -1406,21 +1413,27 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		name: info.name,
 		method: file.method,
 		money: {
-			revenue: roundAll(money.revenue),
-			spending: roundAll(money.spending),
-			balance: roundAll(money.balance),
-			revenueGroups: Object.fromEntries(
-				REVENUE_GROUPS.map((g) => [g.id, roundAll(money.groups[g.id])])
-			) as Record<RevenueGroup, Series>,
-			functions: l1
+			...present({
+				revenue: roundAll(money.revenue),
+				spending: roundAll(money.spending),
+				balance: roundAll(money.balance)
+			}),
+			revenueGroups: present(
+				Object.fromEntries(REVENUE_GROUPS.map((g) => [g.id, roundAll(money.groups[g.id])]))
+			),
+			functions: present(l1)
 		},
 		denominators: {
-			population: den.population.map((x) => (x === null ? null : Math.round(x))),
-			households: den.households.map((x) => (x === null ? null : Math.round(x))),
+			...present({
+				population: roundAll(den.population),
+				households: roundAll(den.households)
+			}),
 			householdsEstimated: years.filter((_, i) => den.householdsEstimated[i]),
-			gdp: roundAll(den.gdp),
-			priceLevel: roundAll(den.priceLevel),
-			prices: roundAll(den.prices)
+			...present({
+				gdp: roundAll(den.gdp),
+				priceLevel: roundAll(den.priceLevel),
+				prices: roundAll(den.prices)
+			})
 		},
 		sources,
 		flags,
@@ -1489,21 +1502,22 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 	const m = country.money;
 	const issue = (check: Check, i: number, text: string) =>
 		out.push({ country: country.id, check, year: firstYear + i, detail: text });
-	m.revenue.forEach((rev, i) => {
+	m.revenue?.forEach((rev, i) => {
 		const groups = Object.values(m.revenueGroups).map((g) => g[i]);
 		if (rev !== null && groups.some((g) => g !== null)) {
 			const sum = groups.reduce<number>((a, g) => a + (g ?? 0), 0);
 			if (!close(sum, rev)) issue('revenueGroups', i, `groups ${sum.toFixed(1)} vs revenue ${rev}`);
 		}
-		const sp = m.spending[i];
-		const bal = m.balance[i];
+		const sp = m.spending?.[i] ?? null;
+		const bal = m.balance?.[i] ?? null;
 		if (rev !== null && sp !== null && bal !== null && !close(rev - sp, bal, Math.abs(rev)))
 			issue('balance', i, `revenue - spending ${(rev - sp).toFixed(1)} vs balance ${bal}`);
 	});
 	// Functions against their source's own COFOG total, else total spending.
-	m.spending.forEach((sp, i) => {
-		const fns = Object.values(m.functions).map((f) => f[i]);
-		const total = detail.total?.[i] ?? sp;
+	const fnSeries = Object.values(m.functions);
+	fnSeries[0]?.forEach((_, i) => {
+		const fns = fnSeries.map((f) => f[i]);
+		const total = detail.total?.[i] ?? m.spending?.[i] ?? null;
 		if (total !== null && fns.some((f) => f !== null)) {
 			const sum = fns.reduce<number>((a, f) => a + (f ?? 0), 0);
 			if (!close(sum, total))
@@ -1512,7 +1526,7 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 	});
 	for (const f of FUNCTIONS) {
 		const subs = Object.entries(detail.functions).filter(([k]) => k.startsWith(f.id));
-		m.functions[f.id].forEach((total, i) => {
+		m.functions[f.id]?.forEach((total, i) => {
 			const vals = subs.map(([, v]) => v[i]);
 			if (total === null || vals.every((v) => v === null)) return;
 			if (
@@ -1543,26 +1557,28 @@ export function unexplained(issues: Issue[], exceptions = SUM_CHECK_EXCEPTIONS) 
 }
 
 // ---- Output formatting --------------------------------------------------------------------
-// Compact JSON (one series per line) keeps summary.json under the 300 KB budget and readable in
+// Compact JSON (one series per line) keeps summary.json small and readable in
 // diffs; data/ is excluded from Prettier.
 
 const line = (v: unknown) => JSON.stringify(v);
 
 /** One `"key":value` line per entry, comma-separated. */
-const obj = (o: object) =>
-	Object.entries(o).map(([k, v], i, a) => `${line(k)}:${line(v)}${i < a.length - 1 ? ',' : ''}`);
+const obj = (o: object, trailingComma = false) =>
+	Object.entries(o).map(
+		([k, v], i, a) => `${line(k)}:${line(v)}${i < a.length - 1 || trailingComma ? ',' : ''}`
+	);
 
 export function formatSummary(s: Summary): string {
 	const country = (c: Country) => {
+		const { revenueGroups, functions, ...totals } = c.money;
 		const rows: string[] = [
 			`"id":${line(c.id)},"name":${line(c.name)},"method":${line(c.method)},`,
-			`"money":{"revenue":${line(c.money.revenue)},`,
-			`"spending":${line(c.money.spending)},`,
-			`"balance":${line(c.money.balance)},`,
+			`"money":{`,
+			...obj(totals, true),
 			`"revenueGroups":{`,
-			...obj(c.money.revenueGroups),
+			...obj(revenueGroups),
 			`},"functions":{`,
-			...obj(c.money.functions),
+			...obj(functions),
 			`}},"denominators":{`,
 			...obj(c.denominators),
 			`},"sources":${line(c.sources)},`,
