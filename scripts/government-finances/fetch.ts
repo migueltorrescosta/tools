@@ -3,8 +3,10 @@
 // data/sources/sources.json. Source files keep native codes and units; the mapping onto the
 // page's categories is in src/lib/government-finances/build.ts.
 //
-// Requests are sequential, paced and retried with backoff. IMF queries are always filtered by
-// country, sector, indicator list and unit (an unfiltered GFS_COFOG call is about 190 MB).
+// Requests are sequential, paced and retried with backoff. Each Eurostat dataset is one request
+// for all countries (split by geo), exchange rates one request, IMF WEO one request per country.
+// IMF queries are always filtered by country, sector, indicator list and unit (an unfiltered
+// GFS_COFOG call is about 190 MB).
 //
 // Usage: node scripts/government-finances/fetch.ts [--country PT] [--cache <dir>]
 import { createHash } from 'node:crypto';
@@ -88,13 +90,16 @@ interface Row {
 	flag?: string;
 }
 
-async function eurostat(dataset: string, params: Record<string, string | string[]>) {
+type Params = Record<string, string | string[]>;
+
+/** Rows of a Eurostat query; null when the API refuses it (any answer but 200). */
+async function eurostat(dataset: string, params: Params): Promise<Row[] | null> {
 	const qs = new URLSearchParams({ format: 'JSON', lang: 'EN', sinceTimePeriod: String(START) });
 	for (const [k, v] of Object.entries(params))
 		for (const x of Array.isArray(v) ? v : [v]) qs.append(k, x);
 	const url = `${ESTAT}/${dataset}?${qs}`;
 	const res = await get(url);
-	if (res.status !== 200) return [];
+	if (res.status !== 200) return null;
 	const d = JSON.parse(res.body) as {
 		id: string[];
 		size: number[];
@@ -140,6 +145,25 @@ function toSeries(
 		if (r.flag) (s.flags ??= {})[r.year] = r.flag;
 	}
 	return [...by.values()];
+}
+
+/**
+ * One Eurostat query for every geo (repeated geo= parameters), split by geo. If the API refuses
+ * the combined query, each geo is asked on its own.
+ */
+async function eurostatByGeo(dataset: string, geos: string[], params: Params) {
+	const out = new Map<string, Row[]>(geos.map((g) => [g, []]));
+	if (geos.length === 0) return out;
+	const rows = await eurostat(dataset, { geo: geos, ...params });
+	if (rows) {
+		for (const r of rows) out.get(r.dims.geo)?.push(r);
+		return out;
+	}
+	if (geos.length > 1) {
+		console.warn(`  ${dataset}: combined query refused, asking each geo`);
+		for (const g of geos) out.set(g, (await eurostat(dataset, { geo: g, ...params })) ?? []);
+	}
+	return out;
 }
 
 // ---- SDMX-ML (IMF) and SDMX CSV (OECD) --------------------------------------------------------
@@ -269,7 +293,7 @@ async function oecd(
 
 // ---- Per-country queries ------------------------------------------------------------------
 
-// gov_10a_main items used by build.ts (ESA 2010, receivable side) plus EU receipts for notes.
+// gov_10a_main items used by build.ts (ESA 2010, receivable side).
 const MAIN_ITEMS = [
 	'TR',
 	'TE',
@@ -286,10 +310,7 @@ const MAIN_ITEMS = [
 	'D92_D99REC',
 	'P11_P12_P131',
 	'D4REC',
-	'D39REC',
-	'D3REC_S212',
-	'D7REC_S212',
-	'D9REC_S212'
+	'D39REC'
 ];
 // gov_10a_taxag fallback for the household/corporate income-tax split.
 const TAXAG_ITEMS = ['D51A_C1', 'D51B_C2'];
@@ -300,7 +321,6 @@ const SOO_ITEMS = [
 	'G111',
 	'G1111',
 	'G1112',
-	'G1113',
 	'G11411',
 	'G12',
 	'G13',
@@ -308,7 +328,6 @@ const SOO_ITEMS = [
 	'G141',
 	'G142',
 	'G143',
-	'G144',
 	'G145',
 	'G2',
 	'G2M',
@@ -323,74 +342,101 @@ const SOO_ITEMS = [
 // (about 1 MB per country).
 const COFOG_CODE = /^(TOTOUT|GF\d{2,4})_T$/;
 
-async function eurostatDenominators(c: CountryInfo): Promise<SourceSeries[]> {
-	const geo = c.eurostat;
-	if (!geo) return [];
-	const out: SourceSeries[] = [];
-	const add = async (
-		dataset: string,
-		params: Record<string, string | string[]>,
-		code: string,
-		unit: string,
-		scale = 1
-	) =>
-		out.push(
-			...toSeries(
-				await eurostat(dataset, { geo, ...params }),
-				`eurostat:${dataset}`,
-				unit,
-				() => code,
-				scale
-			)
-		);
-	await add('demo_pjan', { age: 'TOTAL', sex: 'T', unit: 'NR' }, 'POP', 'PERSON');
-	await add('nama_10_gdp', { na_item: 'B1GQ', unit: 'CP_MEUR' }, 'B1GQ', 'MIO_EUR');
-	// GDP in national currency too, for Eurostat GFS countries: CP_MNAC / CP_MEUR is the rate
-	// Eurostat converted with (for euro members, euros at the irrevocable rate per ECU or euro
-	// before adoption), which build.ts uses to express real terms in national currency.
-	if (c.plan === 'eurostat')
-		await add('nama_10_gdp', { na_item: 'B1GQ', unit: 'CP_MNAC' }, 'B1GQ', 'MIO_NAC');
-	await add('prc_ppp_ind', { na_item: 'PLI_EU27_2020', ppp_cat: 'GDP' }, 'PLI_EU27_2020', 'INDEX');
-	await add('prc_hicp_aind', { coicop: 'CP00', unit: 'INX_A_AVG' }, 'CP00', 'INDEX');
-	await add(
-		'lfst_hhnhtych',
-		{ n_child: 'TOTAL', phhcomp: 'TOTAL', agechild: 'TOTAL', unit: 'THS_HH' },
-		'HH',
-		'THS_HH'
-	);
-	await add('ilc_lvph01', { unit: 'AVG' }, 'HH_SIZE', 'PERSON');
-	return out;
+const WEO_TOTALS = ['GGR', 'GGX', 'GGXCNL'];
+const WEO_DENOMINATORS = ['LP', 'NGDP', 'NGDPD', 'PCPI'];
+
+/** Eurostat queries shared by all countries: one request per dataset, split by geo. */
+const GOV = { sector: 'S13', unit: 'MIO_EUR' };
+const ESTAT_GOV: Record<string, Params> = {
+	gov_10a_main: { ...GOV, na_item: MAIN_ITEMS },
+	gov_10a_taxag: { ...GOV, na_item: TAXAG_ITEMS },
+	gov_10a_exp: { ...GOV, na_item: 'TE' },
+	// EDP notification balance: fallback where gov_10a_main leaves B9 blank (DK 2024-25).
+	gov_10dd_edpt1: { ...GOV, na_item: 'B9' }
+};
+const ESTAT_DENOMINATORS: Record<string, Params> = {
+	demo_pjan: { age: 'TOTAL', sex: 'T', unit: 'NR' },
+	// GDP in national currency too, kept for Eurostat GFS countries: CP_MNAC / CP_MEUR is the
+	// rate Eurostat converted with (for euro members, euros at the irrevocable rate per ECU or
+	// euro before adoption), which build.ts uses to express real terms in national currency.
+	nama_10_gdp: { na_item: 'B1GQ', unit: ['CP_MEUR', 'CP_MNAC'] },
+	prc_ppp_ind: { na_item: 'PLI_EU27_2020', ppp_cat: 'GDP' },
+	prc_hicp_aind: { coicop: 'CP00', unit: 'INX_A_AVG' },
+	lfst_hhnhtych: { n_child: 'TOTAL', phhcomp: 'TOTAL', agechild: 'TOTAL', unit: 'THS_HH' },
+	ilc_lvph01: { unit: 'AVG' }
+};
+
+interface Shared {
+	/** dataset -> geo -> rows */
+	estat: Map<string, Map<string, Row[]>>;
+	/** ert_bil_eur_a rows for every currency needed, and USD. */
+	rates: Row[];
 }
 
-async function exchangeRates(c: CountryInfo): Promise<SourceSeries[]> {
-	if (c.currency === 'EUR') return [];
+async function fetchShared(targets: CountryInfo[]): Promise<Shared> {
+	const geos = (pick: (c: CountryInfo) => boolean) =>
+		targets.filter((c) => c.eurostat && pick(c)).map((c) => c.eurostat as string);
+	const gov = geos((c) => c.plan === 'eurostat');
+	const den = geos((c) => c.plan !== 'none');
+	const estat = new Map<string, Map<string, Row[]>>();
+	for (const [dataset, params] of Object.entries(ESTAT_GOV))
+		estat.set(dataset, await eurostatByGeo(dataset, gov, params));
+	for (const [dataset, params] of Object.entries(ESTAT_DENOMINATORS))
+		estat.set(dataset, await eurostatByGeo(dataset, den, params));
 	// USD too: build.ts falls back to the rate implied by WEO GDP in national currency and USD.
-	const rows = await eurostat('ert_bil_eur_a', { currency: [c.currency, 'USD'], statinfo: 'AVG' });
+	const currencies = [
+		...new Set(
+			targets
+				.filter((c) => c.plan !== 'eurostat' && c.plan !== 'none' && c.currency !== 'EUR')
+				.map((c) => c.currency)
+		)
+	];
+	const rates = currencies.length
+		? ((await eurostat('ert_bil_eur_a', { currency: [...currencies, 'USD'], statinfo: 'AVG' })) ??
+			[])
+		: [];
+	return { estat, rates };
+}
+
+function eurostatDenominators(c: CountryInfo, shared: Shared): SourceSeries[] {
+	const geo = c.eurostat;
+	if (!geo) return [];
+	const rows = (dataset: string) => shared.estat.get(dataset)?.get(geo) ?? [];
+	const series = (dataset: string, code: string, unit: string, keep = (_: Row) => true) =>
+		toSeries(rows(dataset).filter(keep), `eurostat:${dataset}`, unit, () => code);
+	return [
+		...series('demo_pjan', 'POP', 'PERSON'),
+		...series('nama_10_gdp', 'B1GQ', 'MIO_EUR', (r) => r.dims.unit === 'CP_MEUR'),
+		...(c.plan === 'eurostat'
+			? series('nama_10_gdp', 'B1GQ', 'MIO_NAC', (r) => r.dims.unit === 'CP_MNAC')
+			: []),
+		...series('prc_ppp_ind', 'PLI_EU27_2020', 'INDEX'),
+		...series('prc_hicp_aind', 'CP00', 'INDEX'),
+		...series('lfst_hhnhtych', 'HH', 'THS_HH'),
+		...series('ilc_lvph01', 'HH_SIZE', 'PERSON')
+	];
+}
+
+function exchangeRates(c: CountryInfo, shared: Shared): SourceSeries[] {
+	if (c.currency === 'EUR') return [];
+	const rows = shared.rates.filter((r) => [c.currency, 'USD'].includes(r.dims.currency));
 	return toSeries(rows, 'eurostat:ert_bil_eur_a', 'NAC_PER_EUR', (r) => `EUR_${r.dims.currency}`);
 }
 
-async function fetchCountry(c: CountryInfo): Promise<SourceFile> {
+async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile> {
 	const series: SourceSeries[] = [];
 	const notes: string[] = [];
 	const geo = c.eurostat as string;
 
 	if (c.plan === 'eurostat') {
-		const unit = 'MIO_EUR';
-		const main = await eurostat('gov_10a_main', { geo, sector: 'S13', unit, na_item: MAIN_ITEMS });
-		series.push(...toSeries(main, 'eurostat:gov_10a_main', unit, (r) => r.dims.na_item));
-		const taxag = await eurostat('gov_10a_taxag', {
-			geo,
-			sector: 'S13',
-			unit,
-			na_item: TAXAG_ITEMS
-		});
-		series.push(...toSeries(taxag, 'eurostat:gov_10a_taxag', unit, (r) => r.dims.na_item));
-		const exp = await eurostat('gov_10a_exp', { geo, sector: 'S13', unit, na_item: 'TE' });
-		series.push(...toSeries(exp, 'eurostat:gov_10a_exp', unit, (r) => r.dims.cofog99));
-		// EDP notification balance: fallback where gov_10a_main leaves B9 blank (DK 2024-25).
-		const edp = await eurostat('gov_10dd_edpt1', { geo, sector: 'S13', unit, na_item: 'B9' });
-		series.push(...toSeries(edp, 'eurostat:gov_10dd_edpt1', unit, (r) => r.dims.na_item));
-		if (main.length === 0) failures.push(`${c.id}: gov_10a_main returned no data`);
+		const rows = (dataset: string) => shared.estat.get(dataset)?.get(geo) ?? [];
+		const add = (dataset: string, codeOf: (r: Row) => string) =>
+			series.push(...toSeries(rows(dataset), `eurostat:${dataset}`, 'MIO_EUR', codeOf));
+		add('gov_10a_main', (r) => r.dims.na_item);
+		add('gov_10a_taxag', (r) => r.dims.na_item);
+		add('gov_10a_exp', (r) => r.dims.cofog99);
+		add('gov_10dd_edpt1', (r) => r.dims.na_item);
+		if (rows('gov_10a_main').length === 0) failures.push(`${c.id}: gov_10a_main returned no data`);
 	}
 
 	if (c.plan === 'oecd') {
@@ -444,11 +490,22 @@ async function fetchCountry(c: CountryInfo): Promise<SourceFile> {
 			failures.push(`${c.id}: IMF GFS_SOO returned no general government data`);
 	}
 
-	if (c.plan === 'weo' || c.plan === 'weo-rs') {
-		const w = await weo(c.iso3, ['GGR', 'GGX', 'GGXCNL']);
-		series.push(...w.series);
+	// One WEO request per country: totals for the WEO plans, denominators outside Eurostat GFS.
+	const totals = c.plan === 'weo' || c.plan === 'weo-rs';
+	const denominators = c.plan !== 'eurostat' && c.plan !== 'none';
+	const w =
+		totals || denominators
+			? await weo(c.iso3, [
+					...(totals ? WEO_TOTALS : []),
+					...(denominators ? WEO_DENOMINATORS : [])
+				])
+			: null;
+	const weoSeries = (codes: string[]) => (w?.series ?? []).filter((s) => codes.includes(s.code));
+
+	if (totals) {
+		series.push(...weoSeries(WEO_TOTALS));
 		notes.push(
-			`Revenue, spending and balance are totals from the IMF World Economic Outlook (years to ${w.lastYear ?? '?'}; later years are IMF estimates or projections and are left out).`
+			`Revenue, spending and balance are totals from the IMF World Economic Outlook (years to ${w?.lastYear ?? '?'}; later years are IMF estimates or projections and are left out).`
 		);
 	}
 	if (c.plan === 'weo-rs') {
@@ -473,11 +530,8 @@ async function fetchCountry(c: CountryInfo): Promise<SourceFile> {
 			'No comparable government finance statistics: the country does not report to Eurostat, the IMF or the OECD.'
 		);
 	} else {
-		series.push(...(await eurostatDenominators(c)));
-		if (c.plan !== 'eurostat') {
-			series.push(...(await exchangeRates(c)));
-			series.push(...(await weo(c.iso3, ['LP', 'NGDP', 'NGDPD', 'PCPI'])).series);
-		}
+		series.push(...eurostatDenominators(c, shared));
+		if (denominators) series.push(...exchangeRates(c, shared), ...weoSeries(WEO_DENOMINATORS));
 	}
 
 	return {
@@ -640,10 +694,12 @@ writeFileSync(join(OUT, 'sources.json'), JSON.stringify(SOURCES, null, '\t') + '
 
 const targets = onlyCountry ? COUNTRIES.filter((c) => c.id === onlyCountry) : COUNTRIES;
 if (targets.length === 0) throw new Error(`unknown country ${onlyCountry}`);
+console.log('Eurostat datasets and exchange rates');
+const shared = await fetchShared(targets);
 for (const c of targets) {
 	console.log(`${c.id} ${c.name}`);
 	try {
-		const file = await fetchCountry(c);
+		const file = await fetchCountry(c, shared);
 		writeFileSync(join(OUT, 'countries', `${c.id}.json`), formatSourceFile(file));
 		console.log(`  ${file.series.length} series`);
 	} catch (err) {
