@@ -68,13 +68,17 @@ test('Government finances - the chosen country is highlighted in the ranking', a
 	await expect(page.getByText(/^EU average/).first()).toBeVisible();
 });
 
-test('Government finances - without household counts it offers per person', async ({ page }) => {
+test('Government finances - without household counts it shows per person', async ({ page }) => {
 	await open(page, '?c=GE&y=2024&u=household');
-	await expect(page.getByTestId('answer')).toContainText('No household count for Georgia in 2024');
-	await expect(page.getByTestId('sankey')).toContainText('of €100');
-	await page.getByRole('button', { name: 'Show per person' }).click();
+	await expect(page.getByRole('radio', { name: 'Per household' })).toBeDisabled();
 	await expect(page.getByRole('radio', { name: 'Per person', exact: true })).toBeChecked();
 	await expect(page.getByTestId('answer')).toContainText('spent per person');
+	await expect(page.getByTestId('answer')).toContainText(
+		'no figure per household for Georgia in 2024, so amounts are per person'
+	);
+	// The choice is kept: Portugal has households, so it shows them.
+	await page.getByLabel('Country', { exact: true }).selectOption('PT');
+	await expect(page.getByRole('radio', { name: 'Per household' })).toBeChecked();
 });
 
 test('Government finances - every chart names its sources with a query link', async ({ page }) => {

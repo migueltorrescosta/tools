@@ -16,10 +16,24 @@ export type Side = 'revenue' | 'spending';
 export type Category = 'total' | RevenueGroup | Cofog1;
 
 /** The EU-27 members, for the EU average. */
-export const EU27 = [
+const EU27 = new Set([
 	'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE',
 	'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'
-]; // prettier-ignore
+]); // prettier-ignore
+
+/** Units in euros, which go to today's prices over the years; PPS and % of GDP don't. */
+export const isMoney = (unit: Unit) => unit === 'household' || unit === 'person';
+
+/** The country series (`Country.sources` keys) each unit divides by, for the source line. */
+export const UNIT_BLOCKS: Record<Unit, string[]> = {
+	household: ['households'],
+	person: ['population'],
+	pps: ['population', 'priceLevel'],
+	gdp: ['gdp']
+};
+
+/** The blocks behind the flows. */
+export const FLOW_BLOCKS = ['revenue', 'revenueGroups', 'spending', 'functions', 'balance'];
 
 export const at = (s: Series | undefined, i: number): number | null => s?.[i] ?? null;
 
@@ -35,7 +49,7 @@ export function moneySeries(c: Country, side: Side, cat: Category): Series | und
  * The denominator a unit divides by, in the year's index, as a factor that turns million EUR
  * into the unit: EUR per household, per person, PPS per person, or percent of GDP.
  */
-export function factor(c: Country, unit: Unit, i: number): number | null {
+function factor(c: Country, unit: Unit, i: number): number | null {
 	const d = c.denominators;
 	const v = (s: Series | undefined) => {
 		const x = at(s, i);
@@ -69,12 +83,24 @@ export function inUnit(
 	if (money === null) return null;
 	const f = factor(c, unit, i);
 	if (f === null) return null;
-	if (!real || unit === 'gdp' || unit === 'pps') return money * f;
+	if (!real || !isMoney(unit)) return money * f;
 	const p = at(c.denominators.prices, i);
 	return p === null || p <= 0 ? null : (money * f * 100) / p;
 }
 
 export const yearIndex = (s: Summary, year: number) => year - s.firstYear;
+
+/**
+ * The unit to show: the chosen one if the country-year has its denominator, else per person,
+ * else % of GDP; null when none applies.
+ */
+export function unitFor(c: Country, unit: Unit, i: number): Unit | null {
+	for (const u of [unit, 'person', 'gdp'] as const) if (factor(c, u, i) !== null) return u;
+	return null;
+}
+
+/** Whether the country-year has the unit's denominator. */
+export const hasUnit = (c: Country, unit: Unit, i: number) => factor(c, unit, i) !== null;
 
 /** Years a country has total revenue and spending. */
 export function yearsWithData(s: Summary, c: Country): number[] {
@@ -115,7 +141,7 @@ export function euAverage(
 	let den = 0;
 	let members = 0;
 	for (const c of s.countries) {
-		if (!EU27.includes(c.id)) continue;
+		if (!EU27.has(c.id)) continue;
 		const v = inUnit(c, at(moneySeries(c, side, cat), i), unit, i, real);
 		// Each member weighs by what the unit divides by: households, people or GDP.
 		const d = c.denominators;
@@ -153,22 +179,17 @@ export function ranking(
 	return { rows, missing };
 }
 
-/** A category's values over every year, in the unit, in today's euros for money units. */
-export function overTime(
-	s: Summary,
-	c: Country,
-	side: Side,
-	cat: Category,
-	unit: Unit
-): { country: Series; eu: Series } {
+const allYears = (s: Summary) => Array.from({ length: s.lastYear - s.firstYear + 1 }, (_, i) => i);
+
+/** A country's category over every year, in the unit, in today's euros for money units. */
+export function overTime(s: Summary, c: Country, side: Side, cat: Category, unit: Unit): Series {
 	const series = moneySeries(c, side, cat);
-	const country: Series = [];
-	const eu: Series = [];
-	for (let i = 0; i <= s.lastYear - s.firstYear; i++) {
-		country.push(inUnit(c, at(series, i), unit, i, true));
-		eu.push(euAverage(s, side, cat, unit, i, true)?.value ?? null);
-	}
-	return { country, eu };
+	return allYears(s).map((i) => inUnit(c, at(series, i), unit, i, true));
+}
+
+/** The EU average of a category over every year, as `overTime`. */
+export function euOverTime(s: Summary, side: Side, cat: Category, unit: Unit): Series {
+	return allYears(s).map((i) => euAverage(s, side, cat, unit, i, true)?.value ?? null);
 }
 
 // ---- Sankey -------------------------------------------------------------------------------------
@@ -188,14 +209,23 @@ export interface Flows {
 	sources: FlowNode[];
 	uses: FlowNode[];
 	total: number;
+	/** Revenue − spending, million EUR. */
+	balance: number;
 }
 
+/** A node the reader can pick: a revenue group or a function, not borrowing, surplus or Other. */
+export const pickable = (n: FlowNode) => !n.balance && !n.rest;
+
+/** Parts below this share of the total are left out of the drawing. */
 const SHARE_FLOOR = 0.0005;
+/** A gap between the parts and their total above this share gets an Other node. */
+const GAP_SHARE = 0.005;
 
 /**
  * The year's flows: revenue groups (plus borrowing in a deficit) into the pooled budget, and
  * out to the functions (plus a surplus). Revenue is not earmarked, so nothing links a tax to a
- * function. Parts that don't add up to their total get an "other" node, so the two sides meet.
+ * function. Parts that don't add up to their total get an "Other" node, so the two sides meet.
+ * A negative part (a function with net receipts) is drawn on the other side, never dropped.
  */
 export function flows(s: Summary, c: Country, i: number): Flows | null {
 	const revenue = at(c.money.revenue, i);
@@ -208,33 +238,46 @@ export function flows(s: Summary, c: Country, i: number): Flows | null {
 		parts: { id: string; label: string; value: number | null }[],
 		rest: string
 	): FlowNode[] => {
-		const known = parts.filter((p): p is FlowNode => p.value !== null && p.value > 0);
-		if (known.length === 0) return [{ id: 'rest', label: rest, value: total, rest: true }];
-		known.sort((a, b) => b.value - a.value);
-		const gap = total - known.reduce((n, p) => n + p.value, 0);
-		if (gap > total * 0.005) known.push({ id: 'rest', label: 'Other', value: gap, rest: true });
+		const all = parts.filter((p): p is FlowNode => p.value !== null && p.value !== 0);
+		if (all.length === 0) return [{ id: 'rest', label: rest, value: total, rest: true }];
+		const known = all.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
+		const gap = total - all.reduce((n, p) => n + p.value, 0);
+		if (gap > total * GAP_SHARE) known.push({ id: 'rest', label: 'Other', value: gap, rest: true });
 		return known.filter((p) => p.value > total * SHARE_FLOOR);
 	};
+	// Negative parts, moved to the other side with their sign flipped.
+	const flipped = (
+		parts: { id: string; label: string; value: number | null }[],
+		suffix: string
+	): FlowNode[] =>
+		parts
+			.filter((p) => p.value !== null && p.value < 0)
+			.map((p) => ({
+				id: `${p.id}-net`,
+				label: `${p.label} ${suffix}`,
+				value: -p.value!,
+				rest: true
+			}));
 
-	const sources = side(
-		revenue,
-		s.revenueGroups.map((g) => ({ ...g, value: at(c.money.revenueGroups[g.id], i) })),
-		'Revenue (no breakdown)'
-	);
-	const uses = side(
-		spending,
-		s.functions.map((f) => ({ ...f, value: at(c.money.functions[f.id], i) })),
-		'Spending (no breakdown)'
-	);
+	const groups = s.revenueGroups.map((g) => ({ ...g, value: at(c.money.revenueGroups[g.id], i) }));
+	const functions = s.functions.map((f) => ({ ...f, value: at(c.money.functions[f.id], i) }));
+	const sources = [
+		...side(revenue, groups, 'Revenue (no breakdown)'),
+		...flipped(functions, '(net receipts)')
+	];
+	const uses = [
+		...side(spending, functions, 'Spending (no breakdown)'),
+		...flipped(groups, '(net payments)')
+	];
 	if (balance < 0)
 		sources.push({ id: 'borrowing', label: 'Borrowing', value: -balance, balance: true });
 	if (balance > 0) uses.push({ id: 'surplus', label: 'Surplus', value: balance, balance: true });
 
 	const sum = (ns: FlowNode[]) => ns.reduce((n, x) => n + x.value, 0);
-	return { sources, uses, total: Math.max(sum(sources), sum(uses)) };
+	return { sources, uses, total: Math.max(sum(sources), sum(uses)), balance };
 }
 
-export interface PlacedNode extends FlowNode {
+interface PlacedNode extends FlowNode {
 	y: number;
 	h: number;
 	/** Where its label sits, pushed apart so labels never overlap. */
@@ -305,29 +348,25 @@ export function formatValue(v: number | null, unit: Unit): string {
 	return unit === 'pps' ? `${sign}PPS ${n}` : `${sign}€${n}`;
 }
 
+const compact = new Intl.NumberFormat('en-GB', {
+	notation: 'compact',
+	maximumSignificantDigits: 3
+});
+
 /** A short axis label: "€50k", "PPS 20k", "40%". */
 export function formatTick(v: number, unit: Unit): string {
 	if (unit === 'gdp') return `${Number(v.toPrecision(3))}%`;
-	const a = Math.abs(v);
-	const n = a >= 1000 ? `${Number((a / 1000).toPrecision(3))}k` : String(Math.round(a));
-	return `${v < 0 ? '−' : ''}${unit === 'pps' ? 'PPS ' : '€'}${n}`;
+	return `${v < 0 ? '−' : ''}${unit === 'pps' ? 'PPS ' : '€'}${compact.format(Math.abs(v))}`;
 }
 
 /** Names short enough for a chart's label column. */
-const SHORT_NAMES: Record<string, string> = {
-	BA: 'Bosnia-Herz.',
-	MK: 'N. Macedonia',
-	UK: 'UK',
-	VA: 'Vatican'
-};
+const SHORT_NAMES: Record<string, string> = { BA: 'Bosnia-Herz.', MK: 'N. Macedonia', UK: 'UK' };
 export const shortName = (id: string, name: string) => SHORT_NAMES[id] ?? name;
 
-/** "€26.7 bn" for million-EUR totals in the data table. */
+/** "€26.7bn" for million-EUR totals in the data table. */
 export function formatMillions(m: number | null): string {
 	if (m === null) return 'no data';
-	if (Math.abs(m) >= 1000)
-		return `€${Number((m / 1000).toPrecision(3)).toLocaleString('en-GB')} bn`;
-	return `€${Number(m.toPrecision(3)).toLocaleString('en-GB')} m`;
+	return `${m < 0 ? '−' : ''}€${compact.format(Math.abs(m) * 1e6)}`;
 }
 
 /** Share of a total, for "of every €100". */
@@ -375,7 +414,7 @@ const LANGUAGE_COUNTRY: Record<string, string> = {
 	hu: 'HU', ga: 'IE', it: 'IT', lv: 'LV', lt: 'LT', lb: 'LU', mt: 'MT', nl: 'NL', pl: 'PL',
 	pt: 'PT', ro: 'RO', sk: 'SK', sl: 'SI', es: 'ES', sv: 'SE', nb: 'NO', nn: 'NO', no: 'NO',
 	is: 'IS', tr: 'TR', ka: 'GE', uk: 'UA', be: 'BY', sq: 'AL', sr: 'RS', mk: 'MK', bs: 'BA',
-	cnr: 'ME', ca: 'AD', en: 'UK'
+	cnr: 'ME', ca: 'ES', en: 'UK'
 }; // prettier-ignore
 
 /** Region alternatives Eurostat spells differently (GB is UK, EL is Greece). */
@@ -405,43 +444,74 @@ const csvCell = (v: string | number) => {
 	return /[",\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 };
 
-/** One row per category for the country-year: million EUR and the value in the unit. */
-export function toCsv(s: Summary, c: Country, i: number, unit: Unit): string {
-	const year = s.firstYear + i;
-	const unitLabel = UNITS.find((u) => u.value === unit)!.label;
-	const rows: (string | number)[][] = [
-		['country', 'year', 'side', 'category', 'million_eur', unitLabel, 'source']
-	];
-	const add = (
-		side: Side | 'balance',
+export interface TableRow {
+	side: Side | 'balance';
+	label: string;
+	/** Million EUR, or null for no data. */
+	m: number | null;
+	total: boolean;
+	block: string;
+}
+
+/** The country-year's totals and parts, for the data table and the CSV. */
+export function rowsOf(s: Summary, c: Country, i: number): TableRow[] {
+	const row = (
+		side: TableRow['side'],
 		label: string,
 		series: Series | undefined,
-		block: string
-	) => {
-		const m = at(series, i);
-		if (m === null) return;
-		const v = inUnit(c, m, unit, i);
-		rows.push([
-			c.name,
-			year,
-			side,
-			label,
-			m,
-			v === null ? '' : Number(v.toPrecision(4)),
-			(c.sources[block] ?? []).join(' ')
-		]);
-	};
-	add('revenue', 'Total revenue', c.money.revenue, 'revenue');
-	for (const g of s.revenueGroups)
-		add('revenue', g.label, c.money.revenueGroups[g.id], 'revenueGroups');
-	add('spending', 'Total spending', c.money.spending, 'spending');
-	for (const f of s.functions) add('spending', f.label, c.money.functions[f.id], 'functions');
-	add('balance', 'Balance', c.money.balance, 'balance');
+		block: string,
+		total = false
+	) => ({
+		side,
+		label,
+		m: at(series, i),
+		total,
+		block
+	});
+	const balance = at(c.money.balance, i);
+	return [
+		row('revenue', 'Total revenue', c.money.revenue, 'revenue', true),
+		...s.revenueGroups.map((g) =>
+			row('revenue', g.label, c.money.revenueGroups[g.id], 'revenueGroups')
+		),
+		row('spending', 'Total spending', c.money.spending, 'spending', true),
+		...s.functions.map((f) => row('spending', f.label, c.money.functions[f.id], 'functions')),
+		row(
+			'balance',
+			balance !== null && balance < 0 ? 'Deficit' : 'Surplus',
+			c.money.balance,
+			'balance',
+			true
+		)
+	];
+}
+
+/** One row per category for the country-year: million EUR and the value in the unit. */
+export function toCsv(s: Summary, c: Country, i: number, unit: Unit): string {
+	const unitLabel = UNITS.find((u) => u.value === unit)!.label;
+	const rows: (string | number)[][] = [
+		['country', 'year', 'side', 'category', 'million_eur', unitLabel, 'source'],
+		...rowsOf(s, c, i)
+			.filter((r) => r.m !== null)
+			.map((r) => {
+				const v = inUnit(c, r.m, unit, i);
+				const label = r.side === 'balance' ? 'Balance' : r.label;
+				return [
+					c.name,
+					s.firstYear + i,
+					r.side,
+					label,
+					r.m!,
+					v === null ? '' : Number(v.toPrecision(4)),
+					(c.sources[r.block] ?? []).join(' ')
+				];
+			})
+	];
 	return rows.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 }
 
 /** Flags that apply to the year for the given blocks, as plain words without repeats. */
-export function flagWords(c: Country, year: number, blocks: string[]): string[] {
+export function flagWords(c: Pick<Country, 'flags'>, year: number, blocks: string[]): string[] {
 	const words: Record<string, string> = {
 		p: 'provisional',
 		e: 'estimated',

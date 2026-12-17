@@ -7,6 +7,7 @@
 		Answer,
 		Button,
 		Fold,
+		Legend,
 		PageHeader,
 		Panel,
 		SegmentedControl,
@@ -18,31 +19,33 @@
 	import RankChart from './lib/RankChart.svelte';
 	import TrendChart from './lib/TrendChart.svelte';
 	import SourceLine from './lib/SourceLine.svelte';
+	import type { Detail, SourceInfo, Summary } from '#lib/government-finances/schema.js';
 	import {
-		SUB_FUNCTIONS,
-		type Detail,
-		type SourceInfo,
-		type Summary
-	} from '#lib/government-finances/schema.js';
-	import {
+		FLOW_BLOCKS,
 		UNITS,
+		UNIT_BLOCKS,
 		at,
 		decodeState,
 		defaultYear,
 		encodeState,
 		euAverage,
+		euOverTime,
 		flagWords,
 		flows as flowsOf,
 		formatMillions,
 		formatTick,
 		formatValue,
 		guessCountry,
+		hasUnit,
 		inUnit,
-		moneySeries,
+		isMoney,
 		overTime,
 		per100,
+		pickable,
 		ranking,
+		rowsOf,
 		toCsv,
+		unitFor,
 		yearsWithData,
 		type Category,
 		type Side,
@@ -58,120 +61,123 @@
 	let hydrated = $state(false);
 
 	const FALLBACK_COUNTRY = 'DE';
-	const withData = summary.countries.filter((c) => yearsWithData(summary, c).length > 0);
-	const noData = summary.countries.filter((c) => yearsWithData(summary, c).length === 0);
+	const yearsOf = new Map(summary.countries.map((c) => [c.id, yearsWithData(summary, c)]));
+	const withData = summary.countries.filter((c) => yearsOf.get(c.id)!.length > 0);
+	const noData = summary.countries.filter((c) => yearsOf.get(c.id)!.length === 0);
 	const byId = new Map(summary.countries.map((c) => [c.id, c]));
-	const START: ViewState = {
-		country: FALLBACK_COUNTRY,
-		year: defaultYear(summary, byId.get(FALLBACK_COUNTRY)!)!,
+	const startFor = (id: string): ViewState => ({
+		country: id,
+		year: defaultYear(summary, byId.get(id)!)!,
 		unit: 'household',
 		revenue: 'total',
 		spending: 'total'
-	};
+	});
+	// The view a reset returns to: the reader's guessed country once the page has mounted.
+	let start = startFor(FALLBACK_COUNTRY);
 
-	let v = $state<ViewState>({ ...START });
+	let v = $state<ViewState>(startFor(FALLBACK_COUNTRY));
 
 	const country = $derived(byId.get(v.country)!);
 	const i = $derived(v.year - summary.firstYear);
-	const years = $derived(yearsWithData(summary, country));
 
-	const countryOptions = [...withData]
+	const countryOptions = withData
 		.sort((a, b) => a.name.localeCompare(b.name))
 		.map((c) => ({ value: c.id, label: c.name }));
 	const yearOptions = $derived(
-		[...years].reverse().map((y) => ({ value: String(y), label: String(y) }))
+		[...yearsOf.get(v.country)!].reverse().map((y) => ({ value: String(y), label: String(y) }))
 	);
 
 	function setCountry(id: string) {
-		const c = byId.get(id)!;
-		const ys = yearsWithData(summary, c);
 		v.country = id;
-		if (!ys.includes(v.year)) v.year = defaultYear(summary, c) ?? v.year;
+		if (!yearsOf.get(id)!.includes(v.year)) v.year = defaultYear(summary, byId.get(id)!) ?? v.year;
 	}
 
-	// The unit can't apply in a year without its denominator (households, mostly): amounts then
-	// show as "of every €100" and the answer offers per person.
-	const unitWorks = $derived(inUnit(country, 1, v.unit, i) !== null);
-	const unitLong = $derived(UNITS.find((u) => u.value === v.unit)!.long);
-	const fmt = (x: number) => formatValue(x, v.unit);
-	const tick = (x: number) => formatTick(x, v.unit);
+	// The unit shown: the chosen one where the country-year has its denominator (households are
+	// missing for some countries and years), else per person, else % of GDP. Units the
+	// country-year lacks can't be picked.
+	const shown = $derived(unitFor(country, v.unit, i));
+	const unit = $derived(shown ?? v.unit);
+	const unitInfo = $derived(UNITS.find((u) => u.value === unit)!);
+	const unitOptions = $derived(
+		UNITS.map((u) => {
+			const off = !hasUnit(country, u.value, i);
+			return {
+				...u,
+				disabled: off,
+				title: off ? `No data ${u.long} for ${country.name} in ${v.year}` : undefined
+			};
+		})
+	);
+	const fmt = (x: number) => formatValue(x, unit);
+	const tick = (x: number) => formatTick(x, unit);
+	/** Million EUR in the shown unit; plain euros when no unit applies. */
+	const money = (m: number) => (shown ? fmt(inUnit(country, m, shown, i)!) : formatMillions(m));
 
 	const flows = $derived(flowsOf(summary, country, i));
-	const sankeyFormat = $derived((m: number) =>
-		unitWorks
-			? fmt(inUnit(country, m, v.unit, i)!)
-			: `€${Math.round(per100(m, flows?.total ?? 1))} of €100`
-	);
-
 	const revenue = $derived(at(country.money.revenue, i));
 	const spending = $derived(at(country.money.spending, i));
-	const balance = $derived(
-		at(country.money.balance, i) ??
-			(revenue !== null && spending !== null ? revenue - spending : null)
-	);
-	const biggestUse = $derived(flows?.uses.find((n) => !n.balance && !n.rest));
-	const biggestSource = $derived(flows?.sources.find((n) => !n.balance && !n.rest));
 
 	const headline = $derived(
-		unitWorks && spending !== null
-			? `${fmt(inUnit(country, spending, v.unit, i)!)} spent ${v.unit === 'gdp' ? 'as a share of GDP' : unitLong}`
-			: `No ${v.unit === 'household' ? 'household count' : 'data for this unit'} for ${country.name} in ${v.year}`
+		spending === null
+			? `No data for ${country.name} in ${v.year}`
+			: `${money(spending)} spent${shown ? ` ${unitInfo.long}` : ''}`
 	);
-
 	const sentence = $derived.by(() => {
-		if (revenue === null || spending === null || balance === null) return '';
-		const u = (m: number) => fmt(inUnit(country, m, v.unit, i)!);
-		const per = v.unit === 'gdp' ? '' : ` ${unitLong}`;
-		const bal =
-			balance < 0
-				? `, so it borrowed ${u(-balance)}`
-				: balance > 0
-					? `, a surplus of ${u(balance)}`
-					: '';
+		if (revenue === null || !flows) return '';
+		const b = flows.balance;
+		const per = shown && shown !== 'gdp' ? ` ${unitInfo.long}` : '';
+		const bal = b < 0 ? `, so it borrowed ${money(-b)}` : b > 0 ? `, a surplus of ${money(b)}` : '';
+		const use = flows.uses.find(pickable);
+		const source = flows.sources.find(pickable);
 		const most =
-			biggestUse && biggestSource && flows
-				? ` ${biggestUse.label} took €${Math.round(per100(biggestUse.value, flows.total))} of every €100; ${biggestSource.label.toLowerCase()} brought in the most.`
+			use && source
+				? ` ${use.label} took €${Math.round(per100(use.value, spending ?? flows.total))} of every €100 spent; ${lower(source.label)} brought in the most.`
 				: '';
-		return `In ${v.year}, ${country.name}’s government collected ${u(revenue)}${per}${bal}.${most}`;
+		const chosen = UNITS.find((u) => u.value === v.unit)!.long;
+		const instead =
+			shown !== v.unit
+				? ` There is no figure ${chosen} for ${country.name} in ${v.year}, so amounts are ${shown ? unitInfo.long : 'totals'}.`
+				: '';
+		return `In ${v.year}, ${country.name}’s government collected ${money(revenue)}${per}${bal}.${most}${instead}`;
 	});
+
+	/** Lower case for mid-sentence, except an acronym such as VAT. */
+	const lower = (t: string) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
 
 	function pick(side: Side, id: string) {
 		v[side] = (v[side] === id ? 'total' : id) as Category;
 	}
 
-	const categoryOptions = (side: Side) => [
-		{ value: 'total', label: side === 'revenue' ? 'Total revenue' : 'Total spending' },
-		...(side === 'revenue' ? summary.revenueGroups : summary.functions).map((x) => ({
-			value: x.id as string,
-			label: x.label
-		}))
-	];
-	const label = (side: Side, cat: Category) =>
-		categoryOptions(side).find((o) => o.value === cat)!.label;
-
+	const CATEGORIES: Record<Side, { value: string; label: string }[]> = {
+		revenue: [
+			{ value: 'total', label: 'Total revenue' },
+			...summary.revenueGroups.map((g) => ({ value: g.id as string, label: g.label }))
+		],
+		spending: [
+			{ value: 'total', label: 'Total spending' },
+			...summary.functions.map((f) => ({ value: f.id as string, label: f.label }))
+		]
+	};
+	const label = (side: Side, cat: Category) => CATEGORIES[side].find((o) => o.value === cat)!.label;
 	const blocksFor = (side: Side, cat: Category) =>
 		cat === 'total' ? [side] : [side === 'revenue' ? 'revenueGroups' : 'functions'];
-	const unitBlocks = $derived(
-		v.unit === 'household'
-			? ['households']
-			: v.unit === 'gdp'
-				? ['gdp']
-				: v.unit === 'pps'
-					? ['population', 'priceLevel']
-					: ['population']
-	);
 
-	function compare(side: Side, cat: Category) {
-		const r = ranking(summary, side, cat, v.unit, i);
-		const t = overTime(summary, country, side, cat, v.unit);
-		return { ...r, eu: euAverage(summary, side, cat, v.unit, i), trend: t };
-	}
-	const rev = $derived(compare('revenue', v.revenue));
-	const spe = $derived(compare('spending', v.spending));
+	// The ranking depends on the year; the lines over the years don't.
+	const rankOf = (side: Side) => ({
+		...ranking(summary, side, v[side], unit, i),
+		eu: euAverage(summary, side, v[side], unit, i)
+	});
+	const rank = $derived({ revenue: rankOf('revenue'), spending: rankOf('spending') });
+	const trend = $derived({
+		revenue: overTime(summary, country, 'revenue', v.revenue, unit),
+		spending: overTime(summary, country, 'spending', v.spending, unit)
+	});
+	const euTrend = $derived({
+		revenue: euOverTime(summary, 'revenue', v.revenue, unit),
+		spending: euOverTime(summary, 'spending', v.spending, unit)
+	});
 	const realNote = $derived(
-		v.unit === 'household' || v.unit === 'person'
-			? `, in ${country.denominators.pricesBase ?? summary.lastYear} euros`
-			: ''
+		isMoney(unit) ? `, in ${country.denominators.pricesBase ?? summary.lastYear} euros` : ''
 	);
 
 	// Sub-functions load with the country's detail file when a spending function is picked.
@@ -180,20 +186,29 @@
 	$effect(() => {
 		const id = v.country;
 		if (v.spending === 'total') return;
-		const load = detailFiles[`./data/detail/${id}.json`];
-		if (!load) return;
-		load().then((d) => {
+		detailFiles[`./data/detail/${id}.json`]?.().then((d) => {
 			if (v.country === id) detail = d;
 		});
 	});
 	const subRows = $derived.by(() => {
 		if (v.spending === 'total' || !detail || detail.id !== v.country) return [];
-		return SUB_FUNCTIONS.filter((f) => f.id.startsWith(v.spending))
+		return summary.subFunctions
+			.filter((f) => f.id.startsWith(v.spending))
 			.map((f) => ({ ...f, money: at(detail!.functions[f.id], i) }))
 			.filter((f): f is typeof f & { money: number } => f.money !== null && f.money > 0)
 			.sort((a, b) => b.money - a.money);
 	});
 	const subMax = $derived(Math.max(1, ...subRows.map((r) => r.money)));
+	// The sub-functions' own flags (provisional, breaks) for the year.
+	const subFlags = $derived(
+		detail && detail.id === v.country
+			? flagWords(
+					{ flags: detail.flags },
+					v.year,
+					subRows.map((r) => `functions.${r.id}`)
+				)
+			: []
+	);
 
 	// Shareable URL, kept in sync without filling the back history.
 	let shareUrl = $state('');
@@ -207,65 +222,34 @@
 	});
 
 	onMount(() => {
-		const q = new URLSearchParams(window.location.search);
 		const guessed = guessCountry(
 			navigator.languages ?? [navigator.language],
 			withData.map((c) => c.id),
 			FALLBACK_COUNTRY
 		);
-		const start = {
-			...START,
-			country: guessed,
-			year: defaultYear(summary, byId.get(guessed)!) ?? START.year
-		};
-		v = decodeState(summary, q, start);
+		start = startFor(guessed);
+		v = decodeState(summary, new URLSearchParams(window.location.search), start);
 		hydrated = true;
-		const t = setTimeout(() => (routerReady = true));
-		return () => clearTimeout(t);
+		setTimeout(() => (routerReady = true));
 	});
 
-	function reset() {
-		v = { ...START };
-	}
-
 	function downloadCsv() {
-		const blob = new Blob([toCsv(summary, country, i, v.unit)], { type: 'text/csv' });
+		const blob = new Blob([toCsv(summary, country, i, unit)], { type: 'text/csv' });
 		const a = document.createElement('a');
 		a.href = URL.createObjectURL(blob);
 		a.download = `government-finances-${country.id}-${v.year}.csv`;
 		a.click();
-		URL.revokeObjectURL(a.href);
+		setTimeout(() => URL.revokeObjectURL(a.href));
 	}
 
-	const tableRows = $derived([
-		{ side: 'Revenue', label: 'Total revenue', m: revenue, total: true },
-		...summary.revenueGroups.map((g) => ({
-			side: 'Revenue',
-			label: g.label,
-			m: at(country.money.revenueGroups[g.id], i),
-			total: false
-		})),
-		{ side: 'Spending', label: 'Total spending', m: spending, total: true },
-		...summary.functions.map((f) => ({
-			side: 'Spending',
-			label: f.label,
-			m: at(moneySeries(country, 'spending', f.id), i),
-			total: false
-		})),
-		{
-			side: 'Balance',
-			label: balance !== null && balance < 0 ? 'Deficit' : 'Surplus',
-			m: balance,
-			total: true
-		}
-	]);
+	const tableRows = $derived(rowsOf(summary, country, i));
 </script>
 
 <div class="container" data-hydrated={hydrated || undefined}>
 	<PageHeader path="/government-finances">
 		{#snippet actions()}<ShareActions
 				url={shareUrl}
-				onClear={reset}
+				onClear={() => (v = { ...start })}
 				description="this country and year"
 			/>{/snippet}
 	</PageHeader>
@@ -287,57 +271,39 @@
 				/>
 				<SegmentedControl
 					legend="Unit"
-					options={UNITS}
-					bind:value={v.unit as Unit}
+					options={unitOptions}
+					bind:value={() => unit, (u: Unit) => (v.unit = u)}
 					info={HELP.unit}
 				/>
 			</div>
 
-			<Answer {headline} data-testid="answer">
-				{#if !unitWorks}
-					Amounts below show how each €100 is raised and spent.
-					<Button variant="link" onclick={() => (v.unit = 'person')}>Show per person</Button>
-				{:else}
-					{sentence}
-				{/if}
-			</Answer>
+			<Answer {headline} data-testid="answer">{sentence}</Answer>
 
 			{#if flows}
 				<Sankey
 					{flows}
-					format={sankeyFormat}
+					format={money}
 					selected={{ revenue: v.revenue, spending: v.spending }}
 					onselect={pick}
 				/>
 			{/if}
 			<SourceLine
 				{country}
-				blocks={[
-					'revenue',
-					'revenueGroups',
-					'spending',
-					'functions',
-					...(unitWorks ? unitBlocks : [])
-				]}
+				blocks={[...FLOW_BLOCKS, ...(shown ? UNIT_BLOCKS[shown] : [])]}
 				{sources}
 				{retrieved}
-				flags={flagWords(country, v.year, [
-					'revenue',
-					'revenueGroups',
-					'spending',
-					'functions',
-					'balance'
-				])}
+				flags={flagWords(country, v.year, FLOW_BLOCKS)}
 			/>
 		</Panel>
 
-		{#each [['revenue', rev], ['spending', spe]] as const as [side, c] (side)}
+		{#each ['revenue', 'spending'] as const as side (side)}
 			{@const cat = v[side]}
+			{@const c = rank[side]}
 			<Panel title={side === 'revenue' ? 'Revenue' : 'Spending'} info={HELP.compare}>
 				<div class="gf-pickrow">
 					<Select
 						label={side === 'revenue' ? 'Revenue category' : 'Spending category'}
-						options={categoryOptions(side)}
+						options={CATEGORIES[side]}
 						value={cat as string}
 						onchange={(e) => (v[side] = e.currentTarget.value as Category)}
 					/>
@@ -345,7 +311,7 @@
 
 				<h3 class="gf-sub">
 					{label(side, cat)}
-					{unitLong}: {country.name} against other countries, {v.year}
+					{unitInfo.long}: {country.name} against other countries, {v.year}
 				</h3>
 				{#if c.rows.length}
 					<RankChart
@@ -354,54 +320,48 @@
 						eu={c.eu}
 						format={fmt}
 						{tick}
-						label="{label(side, cat)} {unitLong} in {v.year}, every country ranked"
+						label="{label(side, cat)} {unitInfo.long} in {v.year}, every country ranked"
 					/>
 				{/if}
 				{#if c.missing.length}
 					<p class="gf-note">No data for {v.year}: {c.missing.join(', ')}.</p>
 				{/if}
 
-				<h3 class="gf-sub">{label(side, cat)} {unitLong} over the years{realNote}</h3>
-				{#if c.trend.country.some((x) => x !== null)}
+				<h3 class="gf-sub">{label(side, cat)} {unitInfo.long} over the years{realNote}</h3>
+				{#if trend[side].some((x) => x !== null)}
 					<TrendChart
 						firstYear={summary.firstYear}
-						country={c.trend.country}
-						eu={c.trend.eu}
+						country={trend[side]}
+						eu={euTrend[side]}
 						year={v.year}
-						format={tick}
-						label="{label(side, cat)} {unitLong} for {country.name} by year, with the EU average"
+						{tick}
+						label="{label(
+							side,
+							cat
+						)} {unitInfo.long} for {country.name} by year, with the EU average"
 					/>
-					<ul class="gf-keys" aria-label="Lines">
-						<li>
-							<svg width="18" height="10" aria-hidden="true"
-								><line x1="1" x2="17" y1="5" y2="5" class="k-me" /></svg
-							>{country.name}
-						</li>
-						<li>
-							<svg width="18" height="10" aria-hidden="true"
-								><line x1="1" x2="17" y1="5" y2="5" class="k-eu" /></svg
-							>EU average
-						</li>
-					</ul>
+					<Legend
+						label="Lines"
+						items={[
+							{ key: 'me', label: country.name, colour: 'var(--accent)' },
+							{ key: 'eu', label: 'EU average', colour: 'var(--text)', dashed: true }
+						]}
+					/>
 				{:else}
 					<p class="gf-note">
-						No {label(side, cat).toLowerCase()}
-						{unitLong} for {country.name} in any year.
+						No {lower(label(side, cat))}
+						{unitInfo.long} for {country.name} in any year.
 					</p>
 				{/if}
 
 				{#if side === 'spending' && cat !== 'total'}
-					<h3 class="gf-sub">Inside {label(side, cat).toLowerCase()}, {v.year}</h3>
+					<h3 class="gf-sub">Inside {lower(label(side, cat))}, {v.year}</h3>
 					{#if subRows.length}
 						<ul class="gf-subs" data-testid="sub-functions">
 							{#each subRows as r (r.id)}
 								<li>
 									<span class="gf-row-text"
-										><span>{r.label}</span><span class="gf-num"
-											>{unitWorks
-												? fmt(inUnit(country, r.money, v.unit, i)!)
-												: formatMillions(r.money)}</span
-										></span
+										><span>{r.label}</span><span class="gf-num">{money(r.money)}</span></span
 									>
 									<span class="gf-bar" style="width: {(r.money / subMax) * 100}%"></span>
 								</li>
@@ -409,7 +369,7 @@
 						</ul>
 					{:else}
 						<p class="gf-note">
-							{country.name} publishes no breakdown of {label(side, cat).toLowerCase()} for {v.year}.
+							{country.name} publishes no breakdown of {lower(label(side, cat))} for {v.year}.
 						</p>
 					{/if}
 				{/if}
@@ -418,12 +378,15 @@
 					{country}
 					blocks={[
 						...blocksFor(side, cat),
-						...unitBlocks,
-						...(v.unit === 'household' || v.unit === 'person' ? ['prices'] : [])
+						...UNIT_BLOCKS[unit],
+						...(isMoney(unit) ? ['prices'] : [])
 					]}
 					{sources}
 					{retrieved}
-					flags={flagWords(country, v.year, blocksFor(side, cat))}
+					flags={[
+						...flagWords(country, v.year, blocksFor(side, cat)),
+						...(side === 'spending' && cat !== 'total' ? subFlags : [])
+					]}
 				/>
 			</Panel>
 		{/each}
@@ -436,7 +399,7 @@
 							<tr>
 								<th scope="col">Category</th>
 								<th scope="col" class="gf-num">Amount</th>
-								<th scope="col" class="gf-num">{UNITS.find((u) => u.value === v.unit)!.label}</th>
+								<th scope="col" class="gf-num">{unitInfo.label}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -447,7 +410,7 @@
 									<td class="gf-num"
 										>{r.m === null
 											? 'no data'
-											: formatValue(inUnit(country, r.m, v.unit, i), v.unit)}</td
+											: formatValue(inUnit(country, r.m, unit, i), unit)}</td
 									>
 								</tr>
 							{/each}
@@ -528,30 +491,6 @@
 		margin: var(--sp-1) 0 0;
 		font-size: var(--text-xs);
 		color: var(--text-muted);
-	}
-
-	.gf-keys {
-		display: flex;
-		gap: var(--sp-4);
-		margin: var(--sp-1) 0 0;
-		padding: 0;
-		list-style: none;
-		font-size: var(--text-xs);
-		color: var(--text-muted);
-	}
-	.gf-keys li {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--sp-1);
-	}
-	.k-me {
-		stroke: var(--accent);
-		stroke-width: 3;
-	}
-	.k-eu {
-		stroke: var(--text);
-		stroke-width: 1.5;
-		stroke-dasharray: 4 3;
 	}
 
 	.gf-subs {

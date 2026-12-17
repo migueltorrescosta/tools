@@ -6,8 +6,11 @@ import {
 	defaultYear,
 	encodeState,
 	euAverage,
+	euOverTime,
 	flagWords,
 	flows,
+	formatMillions,
+	formatTick,
 	formatValue,
 	guessCountry,
 	inUnit,
@@ -16,6 +19,7 @@ import {
 	ribbon,
 	stack,
 	toCsv,
+	unitFor,
 	yearIndex,
 	type ViewState
 } from './view.ts';
@@ -67,6 +71,16 @@ describe('units', () => {
 		expect(inUnit(c, 100, 'gdp', 0, true)).toBe(20);
 		expect(inUnit(c, 100, 'pps', 0, true)).toBe(125);
 	});
+	it('falls back to per person, then % of GDP, when the unit has no denominator', () => {
+		const i = yearIndex(summary, 2024);
+		expect(unitFor(country('PT'), 'household', i)).toBe('household');
+		expect(unitFor(country('GE'), 'household', i)).toBe('person');
+		const noPeople = {
+			...toy(),
+			denominators: { ...toy().denominators, households: [null], population: [null] }
+		};
+		expect(unitFor(noPeople, 'household', 0)).toBe('gdp');
+	});
 	it('gives no value without a denominator', () => {
 		const g = country('GE');
 		const i = yearIndex(summary, 2024);
@@ -94,6 +108,16 @@ describe('flows', () => {
 			['surplus', 10]
 		]);
 	});
+	it('draws a negative part on the other side instead of dropping it', () => {
+		const f = flows(toySummary, toy({ functions: { GF07: [130], GF09: [-10] } }), 0)!;
+		expect(f.sources.map((n) => [n.label, n.value])).toContainEqual([
+			'Education (net receipts)',
+			10
+		]);
+		expect(f.uses.map((n) => n.id)).toEqual(['GF07']);
+		const sum = (ns: { value: number }[]) => ns.reduce((n, x) => n + x.value, 0);
+		expect(sum(f.sources)).toBe(sum(f.uses));
+	});
 	it('shows one rest node when a side has no breakdown', () => {
 		const f = flows(toySummary, toy({ functions: {} }), 0)!;
 		expect(f.uses[0]).toMatchObject({ id: 'rest', label: 'Spending (no breakdown)', value: 120 });
@@ -104,11 +128,16 @@ describe('flows', () => {
 				const f = flows(summary, c, i);
 				if (!f) continue;
 				const sum = (ns: { value: number }[]) => ns.reduce((n, x) => n + x.value, 0);
-				// Within 2 %, except where the IMF's published parts exceed their own total (GE 2006-07,
-				// UA 2007: listed sum-check exceptions in build.ts), up to about 6 %.
-				const off = Math.abs(sum(f.sources) - sum(f.uses)) / f.total;
-				expect(off, `${c.id} ${summary.firstYear + i}`).toBeLessThan(
-					['GE', 'UA'].includes(c.id) ? 0.07 : 0.02
+				// The sides meet within 0.5 %, plus however far the published parts overshoot their
+				// own total (UA 2001-10: functions above total spending), which no node can absorb.
+				const over = (parts: Partial<Record<string, (number | null)[]>>, total: number | null) =>
+					Math.max(0, Object.values(parts).reduce((n, p) => n + (p?.[i] ?? 0), 0) - (total ?? 0));
+				const slack =
+					over(c.money.revenueGroups, c.money.revenue?.[i] ?? null) +
+					over(c.money.functions, c.money.spending?.[i] ?? null);
+				const off = Math.abs(sum(f.sources) - sum(f.uses));
+				expect(off, `${c.id} ${summary.firstYear + i}`).toBeLessThanOrEqual(
+					slack + f.total * 0.005
 				);
 			}
 		}
@@ -151,7 +180,8 @@ describe('comparisons', () => {
 		expect(eu.value).toBeLessThan(52);
 	});
 	it("gives series over every year, in today's euros", () => {
-		const { country: pt, eu } = overTime(summary, country('PT'), 'spending', 'total', 'person');
+		const pt = overTime(summary, country('PT'), 'spending', 'total', 'person');
+		const eu = euOverTime(summary, 'spending', 'total', 'person');
 		expect(pt).toHaveLength(summary.lastYear - summary.firstYear + 1);
 		expect(eu.filter((v) => v !== null).length).toBeGreaterThan(20);
 		const base = yearIndex(summary, country('PT').denominators.pricesBase!);
@@ -196,6 +226,7 @@ describe('state', () => {
 		expect(guessCountry(['en-GB'], known, 'DE')).toBe('UK');
 		expect(guessCountry(['en-US', 'fr'], known, 'DE')).toBe('UK');
 		expect(guessCountry(['el'], known, 'DE')).toBe('GR');
+		expect(guessCountry(['ca'], known, 'DE')).toBe('ES');
 		expect(guessCountry(['ja-JP'], known, 'DE')).toBe('DE');
 	});
 });
@@ -209,6 +240,10 @@ describe('text and files', () => {
 		expect(formatValue(4.36, 'gdp')).toBe('4.4%');
 		expect(formatValue(-700, 'household')).toBe('−€700');
 		expect(formatValue(null, 'gdp')).toBe('no data');
+		expect(formatTick(50000, 'household')).toBe('€50k');
+		expect(formatTick(-1500, 'pps')).toBe('−PPS 1.5k');
+		expect(formatMillions(26700)).toBe('€26.7bn');
+		expect(formatMillions(450)).toBe('€450m');
 	});
 	it('writes a CSV row per category', () => {
 		const csv = toCsv(toySummary, toy(), 0, 'person');

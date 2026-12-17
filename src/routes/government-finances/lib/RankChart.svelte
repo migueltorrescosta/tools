@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { linear, niceTicks } from '#lib/plot.js';
+	import Legend from '#lib/ui/Legend.svelte';
 	import { shortName, type RankRow } from '#lib/government-finances/view.js';
 
 	let {
@@ -59,14 +60,17 @@
 		{/each}
 	</svg>
 	{#if eu}
-		<p class="gf-key">
-			<svg width="18" height="10" aria-hidden="true"
-				><line x1="1" x2="17" y1="5" y2="5" class="eu" /></svg
-			>
-			EU average {format(eu.value)}{eu.members < 27
-				? ` (${eu.members} of 27 members with data)`
-				: ''}
-		</p>
+		<Legend
+			label="Reference line"
+			items={[
+				{
+					key: 'eu',
+					label: `EU average ${format(eu.value)}${eu.members < 27 ? ` (${eu.members} of 27 members with data)` : ''}`,
+					colour: 'var(--text)',
+					dashed: true
+				}
+			]}
+		/>
 	{/if}
 </div>
 
@@ -113,13 +117,5 @@
 		stroke: var(--accent);
 		opacity: 1;
 		stroke-width: 2;
-	}
-	.gf-key {
-		display: flex;
-		align-items: center;
-		gap: var(--sp-1);
-		margin: var(--sp-1) 0 0;
-		font-size: var(--text-xs);
-		color: var(--text-muted);
 	}
 </style>

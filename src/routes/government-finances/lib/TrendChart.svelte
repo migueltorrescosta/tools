@@ -3,7 +3,7 @@
 	and the chosen year marked. Gaps in the data stay gaps. Drawn at the container's width.
 -->
 <script lang="ts">
-	import { linear, niceTicks } from '#lib/plot.js';
+	import { linePath, linear, niceTicks } from '#lib/plot.js';
 	import Axis from '#lib/ui/Axis.svelte';
 	import type { Series } from '#lib/government-finances/schema.js';
 
@@ -12,7 +12,7 @@
 		country,
 		eu,
 		year,
-		format: tick,
+		tick,
 		label
 	}: {
 		firstYear: number;
@@ -20,7 +20,7 @@
 		eu: Series;
 		year: number;
 		/** A short axis label. */
-		format: (v: number) => string;
+		tick: (v: number) => string;
 		/** What is drawn, for screen readers. */
 		label: string;
 	} = $props();
@@ -44,19 +44,11 @@
 	);
 
 	/** Path with a break wherever a year is missing. */
-	function path(s: Series): string {
-		let d = '';
-		let pen = false;
-		s.forEach((v, i) => {
-			if (v === null) {
-				pen = false;
-				return;
-			}
-			d += `${pen ? 'L' : 'M'}${x(firstYear + i).toFixed(1)},${y(v).toFixed(1)}`;
-			pen = true;
-		});
-		return d;
-	}
+	const path = (s: Series) =>
+		linePath(
+			s.map((_, k) => x(firstYear + k)),
+			s.map((v) => (v === null ? NaN : y(v)))
+		);
 
 	const i = $derived(year - firstYear);
 	const now = $derived(country[i] ?? null);
@@ -87,7 +79,7 @@
 		<path class="eu" d={path(eu)} />
 		<path class="me" d={path(country)} />
 		{#each country as v, k (k)}
-			{#if v !== null && (country[k - 1] ?? null) === null && (country[k + 1] ?? null) === null}
+			{#if v !== null && country[k - 1] == null && country[k + 1] == null}
 				<circle class="lone" cx={x(firstYear + k)} cy={y(v)} r="2.5" />
 			{/if}
 		{/each}

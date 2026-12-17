@@ -6,6 +6,7 @@
 <script lang="ts">
 	import {
 		per100,
+		pickable,
 		ribbon,
 		stack,
 		type Flows,
@@ -40,26 +41,20 @@
 	const left = $derived(stack(flows.sources, flows.total, H, GAP, LINE));
 	const right = $derived(stack(flows.uses, flows.total, H, GAP, LINE));
 	// The middle node spans the whole height without gaps; each side's ribbons stack into it.
-	const midScale = $derived(H / flows.total);
-	const into = $derived.by(() => {
+	const cumulate = (nodes: FlowNode[]) => {
 		let y = 0;
-		return left.map((n) => {
-			const r = { y, h: n.value * midScale };
+		return nodes.map((n) => {
+			const r = { y, h: (n.value * H) / flows.total };
 			y += r.h;
 			return r;
 		});
-	});
-	const outOf = $derived.by(() => {
-		let y = 0;
-		return right.map((n) => {
-			const r = { y, h: n.value * midScale };
-			y += r.h;
-			return r;
-		});
-	});
-
-	const pickable = (n: FlowNode) => !n.balance && !n.rest;
-	const sideOf = (isLeft: boolean): Side => (isLeft ? 'revenue' : 'spending');
+	};
+	const into = $derived(cumulate(left));
+	const outOf = $derived(cumulate(right));
+	const sides = $derived([
+		['revenue', left],
+		['spending', right]
+	] as const);
 
 	function key(e: KeyboardEvent, side: Side, id: string) {
 		if (e.key === 'Enter' || e.key === ' ') {
@@ -103,21 +98,32 @@
 
 		<rect class="gf-node mid" x={xMid} y={0} width={NODE} height={H} />
 
-		{#each [left, right] as nodes, s (s)}
-			{@const isLeft = s === 0}
-			{@const side = sideOf(isLeft)}
+		{#each sides as [side, nodes] (side)}
+			{@const isLeft = side === 'revenue'}
 			{#each nodes as n (n.id)}
-				{@const x = isLeft ? xLeft : xRight}
 				{@const tx = isLeft ? xLeft - 6 : xRight + NODE + 6}
-				{@const anchor = isLeft ? 'end' : 'start'}
-				{@const picked = selected[side] === n.id}
+				{#snippet body()}
+					<rect
+						class="gf-node {side}"
+						class:balance={n.balance}
+						x={isLeft ? xLeft : xRight}
+						y={n.y}
+						width={NODE}
+						height={n.h}
+					/>
+					<text x={tx} y={n.labelY - 2} text-anchor={isLeft ? 'end' : 'start'}
+						><tspan class="gf-label">{n.label}</tspan><tspan class="gf-value" x={tx} dy="14"
+							>{format(n.value)}</tspan
+						></text
+					>
+				{/snippet}
 				{#if pickable(n)}
 					<g
 						class="gf-pick"
-						class:picked
+						class:picked={selected[side] === n.id}
 						role="button"
 						tabindex="0"
-						aria-pressed={picked}
+						aria-pressed={selected[side] === n.id}
 						aria-label="{n.label}: {format(n.value)}, {share(n)}"
 						onclick={() => onselect(side, n.id)}
 						onkeydown={(e) => key(e, side, n.id)}
@@ -129,29 +135,10 @@
 							width={LABEL}
 							height={LINE}
 						/>
-						<rect class="gf-node {side}" {x} y={n.y} width={NODE} height={n.h} />
-						<text x={tx} y={n.labelY - 2} text-anchor={anchor}
-							><tspan class="gf-label">{n.label}</tspan><tspan class="gf-value" x={tx} dy="14"
-								>{format(n.value)}</tspan
-							></text
-						>
+						{@render body()}
 					</g>
 				{:else}
-					<g>
-						<rect
-							class="gf-node {side}"
-							class:balance={n.balance}
-							{x}
-							y={n.y}
-							width={NODE}
-							height={n.h}
-						/>
-						<text x={tx} y={n.labelY - 2} text-anchor={anchor}
-							><tspan class="gf-label">{n.label}</tspan><tspan class="gf-value" x={tx} dy="14"
-								>{format(n.value)}</tspan
-							></text
-						>
-					</g>
+					<g>{@render body()}</g>
 				{/if}
 			{/each}
 		{/each}
@@ -159,38 +146,32 @@
 
 	<!-- Phones: the same flows as two ranked lists; nothing is lost, since revenue is pooled. -->
 	<div class="gf-lists">
-		{#each [flows.sources, flows.uses] as nodes, s (s)}
-			{@const side = sideOf(s === 0)}
+		{#each [['revenue', flows.sources], ['spending', flows.uses]] as const as [side, nodes] (side)}
 			<div class="gf-list">
-				<h3>{s === 0 ? 'Where it comes from' : 'Where it goes'}</h3>
+				<h3>{side === 'revenue' ? 'Where it comes from' : 'Where it goes'}</h3>
 				<ul>
 					{#each nodes as n (n.id)}
-						{@const picked = selected[side] === n.id}
+						{#snippet row()}
+							<span class="gf-row-text"
+								><span>{n.label}</span><span class="gf-value">{format(n.value)}</span></span
+							>
+							<span
+								class="gf-bar {side}"
+								class:balance={n.balance}
+								style="width: {per100(n.value, flows.total)}%"
+							></span>
+						{/snippet}
 						<li>
 							{#if pickable(n)}
 								<button
 									type="button"
 									class="gf-row"
-									class:picked
-									aria-pressed={picked}
-									onclick={() => onselect(side, n.id)}
+									class:picked={selected[side] === n.id}
+									aria-pressed={selected[side] === n.id}
+									onclick={() => onselect(side, n.id)}>{@render row()}</button
 								>
-									<span class="gf-row-text"
-										><span>{n.label}</span><span class="gf-value">{format(n.value)}</span></span
-									>
-									<span class="gf-bar {side}" style="width: {per100(n.value, flows.total)}%"></span>
-								</button>
 							{:else}
-								<div class="gf-row">
-									<span class="gf-row-text"
-										><span>{n.label}</span><span class="gf-value">{format(n.value)}</span></span
-									>
-									<span
-										class="gf-bar {side}"
-										class:balance={n.balance}
-										style="width: {per100(n.value, flows.total)}%"
-									></span>
-								</div>
+								<div class="gf-row">{@render row()}</div>
 							{/if}
 						</li>
 					{/each}
