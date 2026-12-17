@@ -259,9 +259,11 @@ export interface Country {
 		priceLevel?: Series;
 		/**
 		 * Consumer prices in euro terms: the consumer price index divided by national currency per
-		 * EUR, latest year = 100. Today's euros = value × prices[last] / prices[y].
+		 * EUR, 100 in `pricesBase`. Today's euros (euros of pricesBase) = value × 100 / prices[y].
 		 */
 		prices?: Series;
+		/** Year where prices = 100: the country's last year with prices, not always lastYear. */
+		pricesBase?: number;
 	};
 	sources: Record<string, string[]>;
 	flags: Record<string, Record<string, string>>;

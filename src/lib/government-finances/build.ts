@@ -11,8 +11,9 @@
 // - Real terms: `prices` is the consumer price index divided by the national currency per EUR
 //   (for Eurostat countries the rate behind MIO_EUR, nama_10_gdp CP_MNAC / CP_MEUR; for euro
 //   members before adoption that is euros at the irrevocable rate per ECU or euro), rebased to
-//   latest = 100. Today's euros = value x prices[last] / prices[y]: deflated in national
-//   currency and converted at the latest rate, so exchange-rate moves don't count as real.
+//   100 in the country's last year with a value (denominators.pricesBase). Today's euros (euros
+//   of pricesBase) = value x 100 / prices[y]: deflated in national currency and converted at
+//   the base year's rate, so exchange-rate moves don't count as real.
 // - Revenue groups (codes picked against the fetched data, December 2026):
 //   ESA 2010 (Eurostat gov_10a_main, receivable side; TR = P11+P12+P131 + D2 + D39 + D4 + D5
 //   + D61 + D7 + D9, checked against PT, DE and UK):
@@ -35,9 +36,12 @@
 //     G144 (transfers n.e.c.), so it is derived as G14 - G141 - G142 - G143 - G145 where G141
 //     and G142 are published (fines G143 and insurance G145 stay in sales); G14 itself, when
 //     missing, is G1 - G11 - G12 - G13. A split published as 0 while the other split holds the
-//     whole parent (SM: G1112 = 0, G1111 = G111) is treated as not published.
+//     whole parent, either way round (SM: G1112 = 0, G1111 = G111), is treated as not
+//     published; a split not published at all is null and leaves the other as it is.
 //   A split (incomeTax, corporateTax, vat) that is not published stays null and its money stays
-//   in otherTaxes, so the groups still add up to total revenue.
+//   in otherTaxes, so the groups still add up to total revenue; a split an override leaves out
+//   moves to otherTaxes even where otherTaxes is otherwise null. No group is shown in a year
+//   without total revenue.
 // - Spending: ESA TE / OECD Table 12 OTE; GFSM G2M (expense + net investment in non-financial
 //   assets), else G2 + G31_A, else G2 or COFOG TOTOUT alone (flagged d). Balance: ESA B9 (the
 //   EDP notification B9 where gov_10a_main has none, and then revenue = TE + B9); GFSM GNLB; UK
@@ -509,7 +513,7 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 /** Notes on the method that apply to every country (Summary.methodNotes). */
 export const METHOD_NOTES = [
 	'General government: central, state and local government and social security funds, consolidated. National budget figures in the news often cover the central state budget alone, on a cash basis.',
-	'Amounts are converted to euros at each year’s market rate (ECU before 1999, also for euro members before they adopted the euro), so national euro figures for those years differ. Today’s euros adjust for consumer prices in national currency and convert at the latest rate, so exchange-rate moves do not count as real change.',
+	'Amounts are converted to euros at each year’s market rate (ECU before 1999, also for euro members before they adopted the euro), so national euro figures for those years differ. Today’s euros adjust for consumer prices in national currency and convert at the rate of the country’s latest year with consumer prices, so exchange-rate moves do not count as real change.',
 	'Countries from IMF GFS (GFSM 2014) leave out some own-account output that ESA 2010 counts on both sides: their revenue and spending are 1-3 % lower and their sales 13-25 % lower than for an ESA 2010 country with the same finances; the balance is the same. IMF COFOG may also count long-term care under health rather than social protection.',
 	'Defence by function (COFOG) is narrower than NATO’s definition of defence spending.',
 	'Each figure is the latest release at retrieval; a national release may be newer or older.',
@@ -568,6 +572,13 @@ const mergeFlags = (...fs: Record<string, string>[]) => {
 			out[y] = [...new Set((out[y] ?? '') + v)].sort().join('');
 	return out;
 };
+/** The flags of `f` in the years where `pick` is true (the years its series supplied the value). */
+const flagsIn = (years: number[], f: Record<string, string>, pick: boolean[]) =>
+	Object.fromEntries(Object.entries(f).filter(([y]) => pick[years.indexOf(Number(y))]));
+/** Years where `a` has no value and `b` has one: where orElse(a, b) takes `b`. */
+const fills = (a: V, b: V) => a.map((x, i) => x === null && b[i] !== null);
+/** Years where `a` has a value. */
+const has = (a: V) => a.map((x) => x !== null);
 
 class Reader {
 	file: SourceFile;
@@ -684,7 +695,7 @@ const groupFlags = (
 	r: Reader,
 	source: string,
 	unit: string,
-	codes: Record<RevenueGroup, string[]>
+	codes: Partial<Record<RevenueGroup, string[]>>
 ): Flags =>
 	Object.fromEntries(
 		Object.entries(codes).map(([g, c]) => [`revenueGroups.${g}`, r.flags(source, c, unit)])
@@ -718,6 +729,8 @@ function eurostatMoney(r: Reader): Money {
 	const m = (code: string) => r.get(MAIN, code, 'MIO_EUR');
 	const t = (code: string) => r.get('eurostat:gov_10a_taxag', code, 'MIO_EUR');
 	const sales = m('P11_P12_P131');
+	// D9REC - D91REC where D92_D99REC is missing; a missing D91REC counts as zero, as for the OECD.
+	const otherTransfers = rest(m('D9REC'), m('D91REC'));
 	const groups = esaGroups({
 		D2: m('D2REC'),
 		D211: m('D211REC'),
@@ -726,34 +739,43 @@ function eurostatMoney(r: Reader): Money {
 		income: orElse(m('D51A_C1REC'), t('D51A_C1')),
 		corp: orElse(m('D51B_C2REC'), t('D51B_C2')),
 		D61: m('D61REC'),
-		transfers: plus(m('D7REC'), orElse(m('D92_D99REC'), minus(m('D9REC'), m('D91REC')))),
+		transfers: plus(m('D7REC'), orElse(m('D92_D99REC'), otherTransfers)),
 		sales: plus(sales, m('D4REC'), zeroIfMissing(m('D39REC'), sales))
 	});
 	const EXP = 'eurostat:gov_10a_exp';
 	const cofog = cofogFrom(r, EXP, 'MIO_EUR', (code) => r.get(EXP, code, 'MIO_EUR'));
 	const functions = cofog.functions;
+	const TAXAG = 'eurostat:gov_10a_taxag';
+	const y = r.years;
+	// Each group's flags come from the series that supplied its value that year.
+	const split = (main: string, alt: string) =>
+		mergeFlags(
+			r.flags(MAIN, [main], 'MIO_EUR'),
+			flagsIn(y, r.flags(TAXAG, [alt], 'MIO_EUR'), fills(m(main), t(alt)))
+		);
+	const d9 = fills(m('D92_D99REC'), otherTransfers);
 	const flags: Flags = {
 		revenue: r.flags(MAIN, ['TR'], 'MIO_EUR'),
 		spending: r.flags(MAIN, ['TE'], 'MIO_EUR'),
 		balance: r.flags(MAIN, ['B9'], 'MIO_EUR'),
 		...cofog.flags,
 		...groupFlags(r, MAIN, 'MIO_EUR', {
-			incomeTax: ['D51A_C1REC'],
-			corporateTax: ['D51B_C2REC'],
 			vat: ['D211REC'],
 			otherTaxes: ['D2REC', 'D5REC', 'D91REC'],
 			socialContributions: ['D61REC'],
-			transfers: ['D7REC', 'D92_D99REC'],
 			sales: ['P11_P12_P131', 'D4REC', 'D39REC']
-		})
-	};
-	const fills = (main: string, alt: string) => {
-		const fallback = t(alt);
-		return m(main).some((x, i) => x === null && fallback[i] !== null);
+		}),
+		'revenueGroups.incomeTax': split('D51A_C1REC', 'D51A_C1'),
+		'revenueGroups.corporateTax': split('D51B_C2REC', 'D51B_C2'),
+		'revenueGroups.transfers': mergeFlags(
+			r.flags(MAIN, ['D7REC', 'D92_D99REC'], 'MIO_EUR'),
+			flagsIn(y, r.flags(MAIN, ['D9REC', 'D91REC'], 'MIO_EUR'), d9)
+		)
 	};
 	const taxag =
-		fills('D51A_C1REC', 'D51A_C1') || fills('D51B_C2REC', 'D51B_C2')
-			? ['eurostat:gov_10a_taxag']
+		fills(m('D51A_C1REC'), t('D51A_C1')).some(Boolean) ||
+		fills(m('D51B_C2REC'), t('D51B_C2')).some(Boolean)
+			? [TAXAG]
 			: [];
 	const notes: string[] = [];
 	// Where gov_10a_main leaves the balance blank (DK 2024-25), take the EDP notification's B9
@@ -766,8 +788,16 @@ function eurostatMoney(r: Reader): Money {
 	const revenue = orElse(m('TR'), plus(te, edpB9));
 	const extra = fromEdp.some(Boolean) ? [EDP] : [];
 	if (extra.length) {
-		Object.assign(flags.revenue, flagWhere(r.years, fromEdp, 'd'));
-		Object.assign(flags.balance, flagWhere(r.years, fromEdp, 'd'));
+		// In those years the flags are the EDP B9's (and TE's for revenue), plus d.
+		const edpFlags = flagsIn(y, r.flags(EDP, ['B9'], 'MIO_EUR'), fromEdp);
+		const d = flagWhere(y, fromEdp, 'd');
+		flags.revenue = mergeFlags(
+			flags.revenue,
+			edpFlags,
+			flagsIn(y, r.flags(MAIN, ['TE'], 'MIO_EUR'), fromEdp),
+			d
+		);
+		flags.balance = mergeFlags(flags.balance, edpFlags, d);
 		notes.push(
 			`In ${yearText(r.years, fromEdp)} Eurostat's main table leaves total revenue and the balance blank: the balance is the EDP notification's and revenue is spending plus that balance.`
 		);
@@ -890,13 +920,17 @@ function imfMoney(r: Reader): Money {
 		notes.push(
 			`In ${yearText(r.years, noParts)} other revenue is not broken down, so transfers received are grants only and the rest is counted in sales.`
 		);
-	// A split published as 0 while the other split holds the whole parent is not published.
+	// A split published as 0 while the other split holds the whole parent is not published. A
+	// split that is not published at all is null, not 0, and leaves the other one as it is.
 	const G111 = s('G111');
 	const G1111 = s('G1111');
 	const G1112 = s('G1112');
-	const unsplit = G111.map(
-		(p, i) => p !== null && p > 0 && (G1112[i] ?? 0) === 0 && Math.abs((G1111[i] ?? 0) - p) < 1e-9
-	);
+	const unsplit = G111.map((p, i) => {
+		const [a, b] = [G1111[i], G1112[i]];
+		if (p === null || p <= 0 || a === null || b === null) return false;
+		const whole = (x: number) => Math.abs(x - p) <= 1e-9 * p;
+		return (b === 0 && whole(a)) || (a === 0 && whole(b));
+	});
 	const income = G1111.map((x, i) => (unsplit[i] ? null : x));
 	const corp = G1112.map((x, i) => (unsplit[i] ? null : x));
 	const vat = s('G11411');
@@ -913,8 +947,10 @@ function imfMoney(r: Reader): Money {
 	// Spending: G2M, else expense plus net investment; then, flagged d, expense alone or COFOG
 	// total outlays. The balance is never computed from those last two.
 	const G2 = s('G2');
+	const G2M = s('G2M');
 	const totout = r.eur(COFOG, 'TOTOUT');
-	const full = orElse(s('G2M'), plus(G2, s('G31_A')));
+	const expensePlus = plus(G2, s('G31_A'));
+	const full = orElse(G2M, expensePlus);
 	const expenseOnly = full.map((x, i) => x === null && G2[i] !== null);
 	const outlaysOnly = full.map((x, i) => x === null && !expenseOnly[i] && totout[i] !== null);
 	const spending = orElse(full, orElse(G2, totout));
@@ -927,14 +963,27 @@ function imfMoney(r: Reader): Money {
 			`In ${yearText(r.years, outlaysOnly)} spending is total outlays from the IMF's spending by function, and the balance is not shown.`
 		);
 	const functions: Record<string, V> = {};
+	const y = r.years;
+	const GNLB = s('GNLB');
+	// Flags of the series that supplied each year's value.
+	const fullFlags = mergeFlags(
+		flagsIn(y, r.flags(SOO, ['G2M'], 'MIO_NAC'), has(G2M)),
+		flagsIn(y, r.flags(SOO, ['G2', 'G31_A'], 'MIO_NAC'), fills(G2M, expensePlus))
+	);
+	const balanceFromTotals = fills(GNLB, minus(revenue, full));
 	const flags: Flags = {
 		revenue: r.flags(SOO, ['G1'], 'MIO_NAC'),
-		spending: {
-			...r.flags(SOO, ['G2M'], 'MIO_NAC'),
-			...flagWhere(r.years, expenseOnly, 'd'),
-			...flagWhere(r.years, outlaysOnly, 'd')
-		},
-		balance: r.flags(SOO, ['GNLB'], 'MIO_NAC'),
+		spending: mergeFlags(
+			fullFlags,
+			flagsIn(y, r.flags(SOO, ['G2'], 'MIO_NAC'), expenseOnly),
+			flagsIn(y, r.flags(COFOG, ['TOTOUT'], 'MIO_NAC'), outlaysOnly),
+			flagWhere(y, expenseOnly, 'd'),
+			flagWhere(y, outlaysOnly, 'd')
+		),
+		balance: mergeFlags(
+			r.flags(SOO, ['GNLB'], 'MIO_NAC'),
+			flagsIn(y, mergeFlags(r.flags(SOO, ['G1'], 'MIO_NAC'), fullFlags), balanceFromTotals)
+		),
 		...groupFlags(r, SOO, 'MIO_NAC', {
 			incomeTax: ['G1111'],
 			corporateTax: ['G1112'],
@@ -945,35 +994,46 @@ function imfMoney(r: Reader): Money {
 			sales: ['G14']
 		})
 	};
-	const level3: Record<string, V[]> = {};
+	const level3: Record<string, string[]> = {};
 	for (const series of r.file.series) {
 		if (series.source !== COFOG) continue;
 		const code = imfCofog(series.code);
 		if (code) {
-			functions[code] = orElse(functions[code] ?? nulls(r.years.length), r.eur(COFOG, series.code));
-			flags[`functions.${code}`] = {
-				...flags[`functions.${code}`],
-				...r.flags(COFOG, [series.code], 'MIO_NAC')
-			};
+			// Two IMF codes for one COFOG id (GF071 and GF0712): the first fills, the second fills
+			// its gaps, and each brings its flags for the years it supplied.
+			const before = functions[code] ?? nulls(r.years.length);
+			const v = r.eur(COFOG, series.code);
+			functions[code] = orElse(before, v);
+			flags[`functions.${code}`] = mergeFlags(
+				flags[`functions.${code}`] ?? {},
+				flagsIn(y, r.flags(COFOG, [series.code], 'MIO_NAC'), fills(before, v))
+			);
 		} else if (/^GF\d{3}[1-9]$/.test(series.code)) {
 			const parent = `GF${series.code.slice(2, 4)}0${series.code[4]}`;
-			(level3[parent] ??= []).push(r.eur(COFOG, series.code));
+			(level3[parent] ??= []).push(series.code);
 		}
 	}
 	// A group published only as its level-3 classes (GF0711..GF0713) is their sum, in the years
-	// where the group itself is missing.
-	for (const [parent, parts] of Object.entries(level3)) {
-		const sum = parts.reduce((a, b) =>
-			a.map((x, i) => (x === null && b[i] === null ? null : (x ?? 0) + (b[i] ?? 0)))
+	// where the group itself is missing; their flags come along for those years.
+	for (const [parent, codes] of Object.entries(level3)) {
+		const sum = codes
+			.map((c) => r.eur(COFOG, c))
+			.reduce((a, b) =>
+				a.map((x, i) => (x === null && b[i] === null ? null : (x ?? 0) + (b[i] ?? 0)))
+			);
+		const before = functions[parent] ?? nulls(r.years.length);
+		functions[parent] = orElse(before, sum);
+		flags[`functions.${parent}`] = mergeFlags(
+			flags[`functions.${parent}`] ?? {},
+			flagsIn(y, r.flags(COFOG, codes, 'MIO_NAC'), fills(before, sum))
 		);
-		functions[parent] = orElse(functions[parent] ?? nulls(r.years.length), sum);
 	}
 	const rate = r.rateSources(orElse(revenue, spending));
 	const hasCofog = Object.keys(functions).length > 0;
 	return {
 		revenue,
 		spending,
-		balance: orElse(s('GNLB'), minus(revenue, full)),
+		balance: orElse(GNLB, minus(revenue, full)),
 		groups,
 		functions,
 		cofogTotal: totout,
@@ -1121,8 +1181,10 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 		map2(cpi, rate, (c, x) => c / x),
 		null
 	);
-	const last = [...raw].reverse().find((x) => x !== null);
-	const prices = last ? scale(raw, 100 / last) : raw;
+	// Rebased to 100 in the last year with a value (pricesBase), which is not always the last year.
+	const baseIndex = raw.findLastIndex((x) => x !== null);
+	const prices = baseIndex === -1 ? raw : scale(raw, 100 / (raw[baseIndex] as number));
+	const pricesBase = baseIndex === -1 ? null : r.years[baseIndex];
 	if (sources.prices && !isEmpty(prices))
 		sources.prices = [
 			...new Set([...sources.prices, ...(plan === 'eurostat' ? [GDP] : r.rateSources(prices))])
@@ -1186,6 +1248,7 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 		gdp: trim(gdp, null),
 		priceLevel: trim(priceLevel, null),
 		prices,
+		pricesBase,
 		sources,
 		flags
 	};
@@ -1229,6 +1292,10 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		case 'none':
 			money = emptyMoney(len);
 	}
+	// A year without total revenue shows no revenue groups (LI's OECD taxes before WEO revenue
+	// starts), the same partial-year rule as eurostatMoney: groups always add up to a revenue.
+	for (const g of REVENUE_GROUPS)
+		money.groups[g.id] = money.groups[g.id].map((x, i) => (money.revenue[i] === null ? null : x));
 	// Overrides: published values left out (OVERRIDES), with their note.
 	const breaks = BREAKS.filter((x) => x.country === info.id);
 	const notes = [
@@ -1257,10 +1324,11 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 			const b = a.map((x, i) => (inRange(i) ? null : x));
 			if (b.some((x, i) => x !== a[i])) hit = true;
 			if (isGroup) {
-				// The money of a left-out split stays in Other taxes.
+				// The money of a left-out split stays in Other taxes, also where Other taxes itself is
+				// not published, so the groups keep the same sum.
 				if (SPLITS.includes(t as RevenueGroup))
 					money.groups.otherTaxes = money.groups.otherTaxes.map((x, i) =>
-						x === null || !inRange(i) ? x : x + (a[i] ?? 0)
+						!inRange(i) || a[i] === null ? x : (x ?? 0) + (a[i] as number)
 					);
 				money.groups[t as RevenueGroup] = b;
 			} else money.functions[t] = b;
@@ -1435,7 +1503,8 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 				gdp: roundAll(den.gdp),
 				priceLevel: roundAll(den.priceLevel),
 				prices: roundAll(den.prices)
-			})
+			}),
+			...(den.pricesBase === null ? {} : { pricesBase: den.pricesBase })
 		},
 		sources,
 		flags,
