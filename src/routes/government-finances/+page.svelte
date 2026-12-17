@@ -44,7 +44,6 @@
 		pickable,
 		ranking,
 		rowsOf,
-		toCsv,
 		unitFor,
 		yearsWithData,
 		type Category,
@@ -252,15 +251,6 @@
 		setTimeout(() => (routerReady = true));
 	});
 
-	function downloadCsv() {
-		const blob = new Blob([toCsv(summary, country, i, unit)], { type: 'text/csv' });
-		const a = document.createElement('a');
-		a.href = URL.createObjectURL(blob);
-		a.download = `government-finances-${country.id}-${v.year}.csv`;
-		a.click();
-		setTimeout(() => URL.revokeObjectURL(a.href));
-	}
-
 	const tableRows = $derived(rowsOf(summary, country, i));
 </script>
 
@@ -449,7 +439,6 @@
 						</tbody>
 					</table>
 				</div>
-				<Button size="sm" onclick={downloadCsv}>Download CSV</Button>
 			</Fold>
 
 			{#if country.notes.length}

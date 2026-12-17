@@ -18,7 +18,6 @@ import {
 	ranking,
 	ribbon,
 	stack,
-	toCsv,
 	unitFor,
 	yearIndex,
 	type ViewState
@@ -266,12 +265,6 @@ describe('text and files', () => {
 		expect(formatTick(-1500, 'pps')).toBe('−PPS 1.5k');
 		expect(formatMillions(26700)).toBe('€26.7bn');
 		expect(formatMillions(450)).toBe('€450m');
-	});
-	it('writes a CSV row per category', () => {
-		const csv = toCsv(toySummary, toy(), 0, 'person');
-		expect(csv.split('\n')[0]).toBe('country,year,side,category,million_eur,Per person,source');
-		expect(csv).toContain('Toyland,2000,revenue,VAT,40,40,');
-		expect(csv).toContain('Toyland,2000,balance,Balance,-20,-20,');
 	});
 	it('names the flags of a year for the shown blocks', () => {
 		expect(flagWords(toy(), 2000, ['functions'])).toEqual(['provisional']);

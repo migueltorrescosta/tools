@@ -93,16 +93,6 @@ test('Government finances - every chart names its sources with a query link', as
 	await expect(query).toHaveAttribute('href', /GBR/);
 });
 
-test('Government finances - downloads the year as CSV', async ({ page }) => {
-	await open(page, '?c=PT&y=2024&u=person');
-	await page.getByText('Data table').click();
-	const [download] = await Promise.all([
-		page.waitForEvent('download'),
-		page.getByRole('button', { name: 'Download CSV' }).click()
-	]);
-	expect(download.suggestedFilename()).toBe('government-finances-PT-2024.csv');
-});
-
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 

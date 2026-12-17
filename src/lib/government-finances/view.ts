@@ -1,5 +1,5 @@
 // What /government-finances shows, computed from summary.json: units, the EU average, rankings,
-// series over time, the Sankey layout, URL state and the CSV. Pure: no DOM, no fetch.
+// series over time, the Sankey layout, URL state and the data table. Pure: no DOM, no fetch.
 import type { Cofog1, Country, RevenueGroup, Series, Summary } from './schema.ts';
 
 export type Unit = 'household' | 'person' | 'pps' | 'gdp';
@@ -464,12 +464,7 @@ export function guessCountry(
 	return fallback;
 }
 
-// ---- CSV ----------------------------------------------------------------------------------------
-
-const csvCell = (v: string | number) => {
-	const t = String(v);
-	return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
-};
+// ---- Data table -------------------------------------------------------------------------------
 
 export interface TableRow {
 	side: Side | 'balance';
@@ -480,7 +475,7 @@ export interface TableRow {
 	block: string;
 }
 
-/** The country-year's totals and parts, for the data table and the CSV. */
+/** The country-year's totals and parts, for the data table. */
 export function rowsOf(s: Summary, c: Country, i: number): TableRow[] {
 	const row = (
 		side: TableRow['side'],
@@ -511,30 +506,6 @@ export function rowsOf(s: Summary, c: Country, i: number): TableRow[] {
 			true
 		)
 	];
-}
-
-/** One row per category for the country-year: million EUR and the value in the unit. */
-export function toCsv(s: Summary, c: Country, i: number, unit: Unit): string {
-	const unitLabel = UNITS.find((u) => u.value === unit)!.label;
-	const rows: (string | number)[][] = [
-		['country', 'year', 'side', 'category', 'million_eur', unitLabel, 'source'],
-		...rowsOf(s, c, i)
-			.filter((r) => r.m !== null)
-			.map((r) => {
-				const v = inUnit(c, r.m, unit, i);
-				const label = r.side === 'balance' ? 'Balance' : r.label;
-				return [
-					c.name,
-					s.firstYear + i,
-					r.side,
-					label,
-					r.m!,
-					v === null ? '' : Number(v.toPrecision(4)),
-					(c.sources[r.block] ?? []).join(' ')
-				];
-			})
-	];
-	return rows.map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
 }
 
 /** Flags that apply to the year for the given blocks, as plain words without repeats. */
