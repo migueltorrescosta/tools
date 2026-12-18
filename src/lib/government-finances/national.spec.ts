@@ -66,9 +66,9 @@ describe('PxWeb JSON-stat', () => {
 	});
 	it('labels every cell and skips missing ones', () => {
 		expect(parseJsonStat('\uFEFF' + text)).toEqual([
-			{ labels: { Jahr: '2011', Art: 'Einnahmen', Teilsektor: 'S.13 Staat' }, value: 1723.9 },
-			{ labels: { Jahr: '2011', Art: ' - Steuern', Teilsektor: 'S.13 Staat' }, value: 827.3 },
-			{ labels: { Jahr: '2023', Art: 'Einnahmen', Teilsektor: 'S.13 Staat' }, value: 2106.6 }
+			{ dims: { Jahr: '2011', Art: 'Einnahmen', Teilsektor: 'S.13 Staat' }, value: 1723.9 },
+			{ dims: { Jahr: '2011', Art: ' - Steuern', Teilsektor: 'S.13 Staat' }, value: 827.3 },
+			{ dims: { Jahr: '2023', Art: 'Einnahmen', Teilsektor: 'S.13 Staat' }, value: 2106.6 }
 		]);
 	});
 	it('reads eTab item and function labels and reference dates', () => {

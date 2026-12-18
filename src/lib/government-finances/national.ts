@@ -6,45 +6,57 @@ import { inflateRawSync } from 'node:zlib';
 
 // ---- PxWeb JSON-stat ------------------------------------------------------------------------
 
-export interface PxRow {
-	/** Category label of each dimension, by dimension id. */
-	labels: Record<string, string>;
-	value: number;
+/** A JSON-stat cube: Eurostat's (version 2.0), or PxWeb's `dataset` with `id` and `size` moved up. */
+export interface JsonStatCube {
+	id: string[];
+	size: number[];
+	dimension: Record<string, unknown>;
+	value: (number | null)[] | Record<string, number | null>;
 }
 
-/** The cells of a PxWeb JSON-stat (v1) answer, with each dimension's category label. */
-export function parseJsonStat(text: string): PxRow[] {
-	const d = (
-		JSON.parse(text.replace(/^\uFEFF/, '')) as {
-			dataset: {
-				dimension: Record<string, unknown> & { id: string[]; size: number[] };
-				value: (number | null)[] | Record<string, number | null>;
-			};
-		}
-	).dataset;
-	const { id, size } = d.dimension;
-	const labels = id.map((dim) => {
+/**
+ * The non-null cells of a JSON-stat cube: their index `k` and each dimension's category code, or
+ * its label with `labels`.
+ */
+export function jsonStatCells(d: JsonStatCube, labels = false) {
+	const names = d.id.map((dim) => {
 		const cat = (
 			d.dimension[dim] as {
 				category: { index: Record<string, number>; label?: Record<string, string> };
 			}
 		).category;
 		const out: string[] = [];
-		for (const [code, i] of Object.entries(cat.index)) out[i] = cat.label?.[code] ?? code;
+		for (const [code, i] of Object.entries(cat.index))
+			out[i] = labels ? (cat.label?.[code] ?? code) : code;
 		return out;
 	});
-	const rows: PxRow[] = [];
+	const cells: { k: string; dims: Record<string, string>; value: number }[] = [];
 	for (const [k, value] of Object.entries(d.value)) {
 		if (value === null || value === undefined) continue;
 		let rest = Number(k);
-		const row: Record<string, string> = {};
-		for (let j = id.length - 1; j >= 0; j--) {
-			row[id[j]] = labels[j][rest % size[j]];
-			rest = Math.floor(rest / size[j]);
+		const dims: Record<string, string> = {};
+		for (let j = d.id.length - 1; j >= 0; j--) {
+			dims[d.id[j]] = names[j][rest % d.size[j]];
+			rest = Math.floor(rest / d.size[j]);
 		}
-		rows.push({ labels: row, value });
+		cells.push({ k, dims, value });
 	}
-	return rows;
+	return cells;
+}
+
+/** A PxWeb cell: each dimension's category label, by dimension id. */
+export interface PxRow {
+	dims: Record<string, string>;
+	value: number;
+}
+
+/** The cells of a PxWeb JSON-stat (v1) answer, with each dimension's category label. */
+export function parseJsonStat(text: string): PxRow[] {
+	const d = (
+		JSON.parse(text.replace(/^\uFEFF/, '')) as { dataset: Omit<JsonStatCube, 'id' | 'size'> }
+	).dataset;
+	const { id, size } = d.dimension as { id: string[]; size: number[] };
+	return jsonStatCells({ ...d, id, size }, true).map(({ dims, value }) => ({ dims, value }));
 }
 
 /** The year in a PxWeb time label: "2024", or a reference date "31.12.2020". */
@@ -121,14 +133,9 @@ export function parseSheet(xml: string, shared: string[]): Map<number, (string |
 		const attrs = Object.fromEntries(
 			[...c[1].matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]])
 		);
-		const body = c[2] ?? '';
-		const v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1];
-		let value: string | number | undefined;
-		if (attrs.t === 's' && v !== undefined) value = shared[Number(v)];
-		else if (attrs.t === 'inlineStr') value = textOf(body);
-		else if (attrs.t === 'str' && v !== undefined) value = unescapeXml(v);
-		else if (v !== undefined) value = Number(v);
-		if (value === undefined || !attrs.r) continue;
+		const v = c[2]?.match(/<v>([\s\S]*?)<\/v>/)?.[1];
+		if (v === undefined || !attrs.r) continue;
+		const value = attrs.t === 's' ? shared[Number(v)] : Number(v);
 		const row = Number(attrs.r.replace(/^[A-Z]+/, ''));
 		if (!rows.has(row)) rows.set(row, []);
 		(rows.get(row) as (string | number)[])[columnIndex(attrs.r)] = value;

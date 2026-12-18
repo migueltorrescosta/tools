@@ -48,11 +48,13 @@ import { parseCsv } from '../../src/lib/symbolic-regression/csv.ts';
 import {
 	etabFunction,
 	etabItem,
+	jsonStatCells,
 	onsHouseholds,
 	onsXlsxLink,
 	parseJsonStat,
 	readXlsxSheet,
 	yearOf,
+	type JsonStatCube,
 	type ManualSeries,
 	type PxRow
 } from '../../src/lib/government-finances/national.ts';
@@ -135,31 +137,13 @@ interface Row {
 async function eurostat(dataset: string, params: Params): Promise<Row[] | null> {
 	const res = await get(eurostatUrl(dataset, params));
 	if (res.status !== 200) return null;
-	const d = JSON.parse(res.body) as {
-		id: string[];
-		size: number[];
-		dimension: Record<string, { category: { index: Record<string, number> } }>;
-		value: Record<string, number> | number[];
-		status?: Record<string, string> | string[];
-	};
-	const codes = d.id.map((dim) => {
-		const out: string[] = [];
-		for (const [code, i] of Object.entries(d.dimension[dim].category.index)) out[i] = code;
-		return out;
-	});
-	const rows: Row[] = [];
-	for (const [k, value] of Object.entries(d.value)) {
-		if (value === null || value === undefined) continue;
-		let rest = Number(k);
-		const dims: Record<string, string> = {};
-		for (let j = d.id.length - 1; j >= 0; j--) {
-			dims[d.id[j]] = codes[j][rest % d.size[j]];
-			rest = Math.floor(rest / d.size[j]);
-		}
-		const flag = d.status ? (d.status as Record<string, string>)[k] : undefined;
-		rows.push({ dims, year: dims.time, value, flag: flag || undefined });
-	}
-	return rows;
+	const d = JSON.parse(res.body) as JsonStatCube & { status?: Record<string, string> };
+	return jsonStatCells(d).map(({ k, dims, value }) => ({
+		dims,
+		year: dims.time,
+		value,
+		flag: d.status?.[k] || undefined
+	}));
 }
 
 /** Group rows into series by one dimension (or a fixed code). */
@@ -339,18 +323,28 @@ async function pxweb(key: string): Promise<PxRow[]> {
 	return parseJsonStat(res.body);
 }
 
-/** One series from PxWeb cells, by year (the `time` dimension's label). */
+/**
+ * Series from PxWeb cells, by year (the `time` dimension's label); two cells for one code and
+ * year throw.
+ */
 function pxSeries(
 	rows: PxRow[],
 	source: string,
-	code: string,
 	unit: string,
-	time: string,
+	codeOf: (r: PxRow) => string,
+	time = 'Jahr',
 	scale = 1
 ): SourceSeries[] {
-	const values: Record<string, number> = {};
-	for (const r of rows) values[yearOf(r.labels[time])] = roundSignificant(r.value * scale, 10);
-	return Object.keys(values).length ? [{ source, code, unit, values }] : [];
+	const out = toSeries(
+		rows.map((r) => ({ ...r, year: yearOf(r.dims[time]) })),
+		source,
+		unit,
+		codeOf,
+		scale
+	);
+	if (out.reduce((n, s) => n + Object.keys(s.values).length, 0) !== rows.length)
+		throw new Error(`${source}: two values for one code and year`);
+	return out;
 }
 
 /** First year of the ONS series used: the owner's choice, 2005-2025 (docs: Households). */
@@ -376,14 +370,14 @@ async function nationalHouseholds(c: CountryInfo): Promise<SourceSeries[]> {
 	}
 	if (c.id === 'GE') {
 		const income = await pxweb('geostat:income');
-		const target = (t: string) => income.filter((r) => r.labels.Target === t);
 		const census = await pxweb('geostat:census2014_households');
+		const byTarget = (r: PxRow) =>
+			r.dims.Target === 'Per Household' ? 'INC_PER_HH' : 'INC_PER_PERSON';
 		return [
-			...pxSeries(target('Per Household'), 'geostat:income', 'INC_PER_HH', 'NAC', 'Year'),
-			...pxSeries(target('Per Capita'), 'geostat:income', 'INC_PER_PERSON', 'NAC', 'Year'),
+			...pxSeries(income, 'geostat:income', 'NAC', byTarget, 'Year'),
 			// The 2014 census (5 November 2014): private households, and the persons living in them.
 			...census.map((r) => {
-				const persons = /persons/i.test(r.labels['households by size']);
+				const persons = /persons/i.test(r.dims['households by size']);
 				return {
 					source: 'geostat:census2014_households',
 					code: persons ? 'PERSONS' : 'HH',
@@ -396,13 +390,20 @@ async function nationalHouseholds(c: CountryInfo): Promise<SourceSeries[]> {
 	if (c.id === 'MD') {
 		const out: SourceSeries[] = [];
 		for (const key of Object.keys(NATIONAL_QUERIES).filter((k) => k.startsWith('statbank:')))
-			out.push(...pxSeries(await pxweb(key), key, 'HH_SIZE', 'PERSON', 'Ani'));
+			out.push(...pxSeries(await pxweb(key), key, 'PERSON', () => 'HH_SIZE', 'Ani'));
 		return out;
 	}
 	if (c.id === 'LI')
 		return [
-			...pxSeries(await pxweb('etab:251.001d'), 'etab:251.001d', 'HH', 'THS_HH', 'Stichtag', 1e-3),
-			...pxSeries(await pxweb('etab:411.222'), 'etab:411.222', 'HH', 'THS_HH', 'Jahr', 1e-3)
+			...pxSeries(
+				await pxweb('etab:251.001d'),
+				'etab:251.001d',
+				'THS_HH',
+				() => 'HH',
+				'Stichtag',
+				1e-3
+			),
+			...pxSeries(await pxweb('etab:411.222'), 'etab:411.222', 'THS_HH', () => 'HH', 'Jahr', 1e-3)
 		];
 	return [];
 }
@@ -413,25 +414,18 @@ async function nationalHouseholds(c: CountryInfo): Promise<SourceSeries[]> {
  * (501.031, GF01 ... and TOTAL) and by function and type (501.032, GF01.Vorleistungen).
  */
 async function liFinance(): Promise<SourceSeries[]> {
-	const series = (key: string, rows: PxRow[], codeOf: (r: PxRow) => string) => {
-		const by = new Map<string, SourceSeries>();
-		for (const r of rows) {
-			const code = codeOf(r);
-			let s = by.get(code);
-			if (!s) by.set(code, (s = { source: key, code, unit: 'MIO_NAC', values: {} }));
-			const y = yearOf(r.labels.Jahr);
-			if (y in s.values) throw new Error(`${key}: two values for ${code} ${y}`);
-			s.values[y] = roundSignificant(r.value, 10);
-		}
-		return [...by.values()];
-	};
 	const out = [
-		...series('etab:501.021', await pxweb('etab:501.021'), (r) => etabItem(r.labels.Art)),
-		...series('etab:501.031', await pxweb('etab:501.031'), (r) => etabFunction(r.labels.Funktion)),
-		...series(
-			'etab:501.032',
+		...pxSeries(await pxweb('etab:501.021'), 'etab:501.021', 'MIO_NAC', (r) =>
+			etabItem(r.dims.Art)
+		),
+		...pxSeries(await pxweb('etab:501.031'), 'etab:501.031', 'MIO_NAC', (r) =>
+			etabFunction(r.dims.Funktion)
+		),
+		...pxSeries(
 			await pxweb('etab:501.032'),
-			(r) => `${etabFunction(r.labels.Funktion)}.${etabItem(r.labels.Art)}`
+			'etab:501.032',
+			'MIO_NAC',
+			(r) => `${etabFunction(r.dims.Funktion)}.${etabItem(r.dims.Art)}`
 		)
 	];
 	if (!out.some((s) => s.source === 'etab:501.021'))
