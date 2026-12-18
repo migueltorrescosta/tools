@@ -125,13 +125,14 @@
 		const b = model.balance;
 		const per = shown === 'gdp' ? ' of GDP' : shown ? ` ${unitInfo.long}` : '';
 		const bal = b < 0 ? `, so it borrowed ${money(-b)}` : b > 0 ? `, a surplus of ${money(b)}` : '';
-		// The largest function, and the largest revenue base (or group, before the detail loads).
-		const largest = (col: number) =>
-			model.nodes
-				.filter((n) => n.col === col && !n.rest && n.kind !== 'gap')
-				.sort((a, b) => b.value - a.value)[0];
-		const use = largest(5);
-		const source = largest(2);
+		// The largest function, and the largest of the summary's revenue groups that year.
+		const use = model.nodes
+			.filter((n) => n.col === 5 && !n.rest && n.kind !== 'gap')
+			.sort((a, b) => b.value - a.value)[0];
+		const source = summary.revenueGroups
+			.map((g) => ({ label: g.label, value: at(country.money.revenueGroups[g.id], i) ?? 0 }))
+			.filter((g) => g.value > 0)
+			.sort((a, b) => b.value - a.value)[0];
 		const most =
 			use && source
 				? ` ${use.label} took €${Math.round(per100(use.value, model.spending))} of every €100 spent; ${lower(source.label)} brought in the most.`
