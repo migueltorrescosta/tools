@@ -122,7 +122,7 @@ export const routes: ToolRoute[] = [
 		path: '/verb-conjugator',
 		name: 'Verb Conjugator',
 		emoji: '🗣️',
-		description: 'Practise Italian, Spanish, Portuguese and Greek verbs.',
+		description: 'Practise Italian, Spanish, Portuguese, Greek, German verbs.',
 		group: 'Learn and play',
 		keywords: ['language', 'grammar', 'tenses', 'practice'],
 		related: ['/wordle', '/implicit-association']

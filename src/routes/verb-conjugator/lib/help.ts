@@ -94,10 +94,31 @@ export const GREEK = {
 	}
 } satisfies VerbHelp;
 
+export const GERMAN = {
+	about: 'Info:',
+	answer: {
+		title: 'So antwortest du',
+		text: [
+			'Schreib das Pronomen und dann die Form, zum Beispiel „ich bin“.',
+			'Bei er/sie/es reicht eines der drei; trennbare Verben schreibst du wie im Satz: „ich stehe auf“.',
+			'Umlaute und ß zählen, Groß- und Kleinschreibung nicht.'
+		]
+	},
+	stats: {
+		title: 'Abdeckung und Genauigkeit',
+		text: [
+			'Abdeckung: die gewählten Formen, die du mindestens einmal richtig hattest.',
+			'Genauigkeit: der Anteil richtiger Antworten.',
+			'Eine Form fällt aus dem Spiel, sobald du sie kannst, und was du falsch machst, kommt öfter wieder.'
+		]
+	}
+} satisfies VerbHelp;
+
 /** The ⓘ texts by language id (`LanguageModule.id`). */
 export const HELP: Record<string, VerbHelp> = {
 	italian: ITALIAN,
 	spanish: SPANISH,
 	portuguese: PORTUGUESE,
-	greek: GREEK
+	greek: GREEK,
+	german: GERMAN
 };

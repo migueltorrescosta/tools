@@ -623,7 +623,7 @@ describe('extractAfterPerson', () => {
 // ─── Registry-wide data integrity ────────────────────────────────────────────
 
 /** Slots documented as having no form: every imperative's 1st person singular,
- * Italian potere/dovere imperativo (defective), and the Greek gaps below. */
+ * Italian potere/dovere imperativo (defective), and the Greek and German gaps below. */
 function isDocumentedBlank(
 	module: LanguageModule,
 	verb: string,
@@ -631,6 +631,7 @@ function isDocumentedBlank(
 	personIndex: number
 ) {
 	if (module.id === 'greek') return isGreekBlank(verb, tense, personIndex);
+	if (module.id === 'german') return isGermanBlank(verb, tense, personIndex);
 	if (!tense.startsWith('imperativo')) return false;
 	if (personIndex === 0) return true;
 	return module.id === 'italian' && (verb === 'potere' || verb === 'dovere');
@@ -673,6 +674,14 @@ function isGreekBlank(verb: string, tense: string, personIndex: number) {
 	if (GREEK_PERFECTIVE_TENSES.includes(tense)) return GREEK_NO_PERFECTIVE.includes(verb);
 	if (tense === 'μετοχή') return GREEK_DEPONENTS.includes(verb);
 	return false;
+}
+
+/** German imperatives ask du (1), ihr (4) and Sie (5); modals and wissen have none. */
+const GERMAN_NO_IMPERATIVE = ['können', 'müssen', 'wollen', 'dürfen', 'mögen', 'wissen'];
+
+function isGermanBlank(verb: string, tense: string, personIndex: number) {
+	if (tense !== 'Imperativ') return false;
+	return ![1, 4, 5].includes(personIndex) || GERMAN_NO_IMPERATIVE.includes(verb);
 }
 
 describe.each(LANGUAGE_REGISTRY.map((m) => [m.id, m] as const))(
