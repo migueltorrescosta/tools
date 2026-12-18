@@ -12,6 +12,9 @@ import {
 } from './build.ts';
 import {
 	COUNTRIES,
+	ECON_TYPES,
+	REVENUE_BASES,
+	REVENUE_ITEMS,
 	type Detail,
 	type SourceFile,
 	type SourceInfo,
@@ -279,6 +282,85 @@ describe('build rules', () => {
 		expect(country.denominators.prices).toEqual([100, null]);
 	});
 
+	it('splits IMF revenue into bases and items, with residual items and unsplit contributions', () => {
+		const { detail } = buildCountry(
+			file('AD', 'EUR', [
+				imf('G1', { 2020: 100 }),
+				imf('G11', { 2020: 60 }),
+				imf('G111', { 2020: 25 }),
+				imf('G1111', { 2020: 15 }),
+				imf('G1112', { 2020: 8 }),
+				imf('G113', { 2020: 4 }),
+				imf('G114', { 2020: 22 }),
+				imf('G11411', { 2020: 12 }),
+				imf('G1142', { 2020: 6 }),
+				imf('G115', { 2020: 3 }),
+				imf('G12', { 2020: 20 }),
+				imf('G13', { 2020: 2 }),
+				imf('G14', { 2020: 18 }),
+				imf('G141', { 2020: 3 }),
+				imf('G142', { 2020: 5 }),
+				imf('G143', { 2020: 1 })
+			]),
+			2020,
+			2020
+		);
+		const r = detail.revenue ?? {};
+		// Taxes on goods and services are G114 + G115 (trade taxes go with excises); the rest of
+		// taxes is property and other taxes.
+		expect(r.taxIncome).toEqual([25]);
+		expect(r.taxGoods).toEqual([25]);
+		expect(r.taxProperty).toEqual([10]);
+		expect([r.incomePeople, r.incomeCorporate, r.incomeOther]).toEqual([[15], [8], [2]]);
+		expect([r.vat, r.excise, r.goodsOther]).toEqual([[12], [9], [4]]);
+		expect([r.property, r.payroll, r.taxOther]).toEqual([[4], undefined, [6]]);
+		// No employer/household split: all contributions are other contributions.
+		expect(r.contribEmployers).toBeUndefined();
+		expect(r.contribOther).toEqual([20]);
+		// Sales 9 (G14 - G144), of which property income 3; grants 2 + G144 9.
+		expect([r.salesFees, r.propertyIncome, r.grants]).toEqual([[6], [3], [11]]);
+		expect(r.fromEU).toBeUndefined();
+	});
+
+	it('moves taxes on financial and capital transactions (D214C) to property taxes', () => {
+		const taxag = (code: string, values: Record<string, number>) => ({
+			...estat(code, values),
+			source: 'eurostat:gov_10a_taxag'
+		});
+		const { detail } = buildCountry(
+			{
+				...file('PT', 'EUR', [
+					estat('TR', { 2020: 100 }),
+					estat('D2REC', { 2020: 50 }),
+					estat('D21REC', { 2020: 40 }),
+					estat('D211REC', { 2020: 20 }),
+					estat('D5REC', { 2020: 20 }),
+					estat('D51REC', { 2020: 18 }),
+					estat('D91REC', { 2020: 1 }),
+					estat('D61REC', { 2020: 19 }),
+					estat('P11_P12_P131', { 2020: 5 }),
+					estat('D4REC', { 2020: 2 }),
+					estat('D7REC', { 2020: 3 }),
+					estat('D92_D99REC', { 2020: 0 }),
+					taxag('D214A', { 2020: 6 }),
+					taxag('D214C', { 2020: 2 }),
+					taxag('D29A', { 2020: 1 })
+				]),
+				method: 'ESA2010'
+			},
+			2020,
+			2020
+		);
+		const r = detail.revenue ?? {};
+		expect(r.taxGoods).toEqual([38]);
+		expect([r.vat, r.excise, r.goodsOther]).toEqual([[20], [6], [12]]);
+		// D29 + D59 + D91 + D214C = 50 + 20 + 1 - 18 - 38; property D29A + D91 + D214C.
+		expect(r.taxProperty).toEqual([15]);
+		expect([r.property, r.taxOther]).toEqual([[4], [11]]);
+		// No income-tax split published: taxes on income have no items.
+		expect(r.incomeOther).toBeUndefined();
+	});
+
 	it('scales estimated households to the nearest survey count and marks them', () => {
 		const { country } = buildCountry(
 			{
@@ -410,6 +492,101 @@ describe('government finances data', () => {
 		}
 	});
 
+	it('refines the revenue groups with the revenue bases', () => {
+		const off: string[] = [];
+		summary.countries.forEach((c, k) => {
+			const r = details[k].revenue;
+			if (!r) return;
+			const g = c.money.revenueGroups;
+			const at = (s: (number | null)[] | undefined, i: number) => s?.[i] ?? 0;
+			const pairs: [string, (keyof typeof g)[], (keyof typeof r)[]][] = [
+				[
+					'taxes',
+					['incomeTax', 'corporateTax', 'vat', 'otherTaxes'],
+					['taxIncome', 'taxGoods', 'taxProperty']
+				],
+				[
+					'contributions',
+					['socialContributions'],
+					['contribEmployers', 'contribHouseholds', 'contribOther']
+				],
+				['sales', ['sales'], ['salesFees', 'propertyIncome']],
+				['transfers', ['transfers'], ['grants']]
+			];
+			r.taxIncome?.forEach((x, i) => {
+				if (x === null) return;
+				for (const [name, groups, bases] of pairs) {
+					const a = groups.reduce((t, id) => t + at(g[id], i), 0);
+					const b = bases.reduce((t, id) => t + at(r[id], i), 0);
+					if (
+						Math.abs(a - b) > Math.max(0.005 * Math.abs(a), 0.05 * (groups.length + bases.length))
+					)
+						off.push(`${c.id} ${summary.firstYear + i} ${name}: groups ${a} vs bases ${b}`);
+				}
+			});
+		});
+		expect(off).toEqual([]);
+	});
+
+	it('has every detail series as long as the year range, with a non-zero value', () => {
+		const len = summary.lastYear - summary.firstYear + 1;
+		const ids = new Set([...REVENUE_BASES, ...REVENUE_ITEMS].map((x) => x.id as string));
+		const typeIds = new Set(ECON_TYPES.map((x) => x.id as string));
+		for (const d of details) {
+			const all = [
+				...Object.entries(d.revenue ?? {}).map(([k, v]) => [k, v, ids.has(k)] as const),
+				...Object.entries(d.types ?? {}).flatMap(([fn, t]) =>
+					Object.entries(t).map(([k, v]) => [`${fn}.${k}`, v, typeIds.has(k)] as const)
+				)
+			];
+			for (const [k, v, known] of all) {
+				expect(known, `${d.id} ${k}`).toBe(true);
+				expect(v, `${d.id} ${k}`).toHaveLength(len);
+				expect(
+					v?.some((x) => x !== null && x !== 0),
+					`${d.id} ${k}`
+				).toBe(true);
+			}
+		}
+	});
+
+	it('names the sources of the revenue layers and types in the detail file', () => {
+		summary.countries.forEach((c, k) => {
+			const d = details[k];
+			if (d.revenue) expect(d.sources, c.id).toContain(c.sources.revenueGroups[0]);
+			if (d.types) for (const s of c.sources.functions) expect(d.sources, c.id).toContain(s);
+		});
+	});
+
+	it('keeps revenue bases and items non-negative except where the source is', () => {
+		// Published negatives: [country, series, from, to, reason].
+		const allowed: [string, string, number, number, string][] = [
+			[
+				'DK',
+				'grantsOther',
+				2014,
+				2014,
+				'other capital transfers received (D92_D99REC) are negative, so receipts from the EU exceed grants'
+			]
+		];
+		const negative: string[] = [];
+		const used = new Set<number>();
+		summary.countries.forEach((c, k) => {
+			for (const [key, v] of Object.entries(details[k].revenue ?? {}))
+				v?.forEach((x, i) => {
+					const y = summary.firstYear + i;
+					if (x === null || x >= -0.5) return;
+					const a = allowed.findIndex(
+						([id, s, from, to]) => id === c.id && s === key && y >= from && y <= to
+					);
+					if (a === -1) negative.push(`${c.id} ${key} ${y}: ${x}`);
+					else used.add(a);
+				});
+		});
+		expect(negative).toEqual([]);
+		expect(allowed.filter((_, i) => !used.has(i))).toEqual([]);
+	});
+
 	it('keeps revenue groups non-negative except where a note explains it', () => {
 		const negative: string[] = [];
 		for (const c of summary.countries)
@@ -421,7 +598,7 @@ describe('government finances data', () => {
 		expect(negative).toEqual([]);
 	});
 
-	it('adds up: revenue groups, functions, sub-functions and the balance (0.5 % or a recorded exception)', () => {
+	it('adds up: revenue groups, functions, sub-functions, the balance, revenue bases and items, and types (0.5 % or a recorded exception)', () => {
 		const issues = summary.countries.flatMap((c, i) => sumIssues(c, details[i], summary.firstYear));
 		const { issues: open, stale } = unexplained(issues);
 		expect(open).toEqual([]);

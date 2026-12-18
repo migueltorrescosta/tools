@@ -297,6 +297,68 @@ export interface Detail {
 	 */
 	total?: Series;
 	functions: Record<string, Series>;
+	/**
+	 * The revenue tree's two outer layers, million EUR (docs/government-finances.md, "Revenue
+	 * layers"). Bases (REVENUE_BASES) sum to total revenue; each base's items (REVENUE_ITEMS) sum
+	 * to it. A base with no published split has no items, and a series is absent when unpublished.
+	 */
+	revenue?: Partial<Record<RevenueBase | RevenueItem, Series>>;
+	/**
+	 * Spending by function × economic type, million EUR: `types[fn][type]`, with `fn` a COFOG
+	 * level-1 id or 'total'. The types of a function sum to it. Absent where the source publishes
+	 * no such split (IMF countries).
+	 */
+	types?: Partial<Record<Cofog1 | 'total', Partial<Record<EconType, Series>>>>;
 	sources: string[];
 	flags: Record<string, Record<string, string>>;
 }
+
+/** Revenue by base: the middle revenue layer, between the items and the three revenue types. */
+export const REVENUE_BASES = [
+	{ id: 'taxIncome', label: 'Taxes on income', type: 'taxes' },
+	{ id: 'taxGoods', label: 'Taxes on goods and services', type: 'taxes' },
+	{ id: 'taxProperty', label: 'Property and other taxes', type: 'taxes' },
+	{ id: 'contribEmployers', label: 'Employers’ contributions', type: 'contributions' },
+	{ id: 'contribHouseholds', label: 'Households’ contributions', type: 'contributions' },
+	{ id: 'contribOther', label: 'Other contributions', type: 'contributions' },
+	{ id: 'salesFees', label: 'Sales and fees', type: 'other' },
+	{ id: 'propertyIncome', label: 'Property income', type: 'other' },
+	{ id: 'grants', label: 'Grants and transfers', type: 'other' }
+] as const;
+export type RevenueBase = (typeof REVENUE_BASES)[number]['id'];
+
+/** Revenue items: the outer revenue layer, each under one base. */
+export const REVENUE_ITEMS = [
+	{ id: 'incomePeople', label: 'Income tax on people', base: 'taxIncome' },
+	{ id: 'incomeCorporate', label: 'Corporate tax', base: 'taxIncome' },
+	{ id: 'incomeOther', label: 'Other income taxes', base: 'taxIncome' },
+	{ id: 'vat', label: 'VAT', base: 'taxGoods' },
+	{ id: 'excise', label: 'Excise and import duties', base: 'taxGoods' },
+	{ id: 'goodsOther', label: 'Other taxes on goods and services', base: 'taxGoods' },
+	{ id: 'property', label: 'Property, wealth and capital taxes', base: 'taxProperty' },
+	{ id: 'payroll', label: 'Payroll taxes', base: 'taxProperty' },
+	{ id: 'taxOther', label: 'Other taxes', base: 'taxProperty' },
+	{ id: 'fromEU', label: 'From the EU', base: 'grants' },
+	{ id: 'grantsOther', label: 'Other grants and transfers', base: 'grants' }
+] as const;
+export type RevenueItem = (typeof REVENUE_ITEMS)[number]['id'];
+
+/** The three revenue types, each the sum of its bases. */
+export const REVENUE_TYPES = [
+	{ id: 'taxes', label: 'Taxes' },
+	{ id: 'contributions', label: 'Social contributions' },
+	{ id: 'other', label: 'Other revenue' }
+] as const;
+export type RevenueType = (typeof REVENUE_TYPES)[number]['id'];
+
+/** Spending by economic type (ESA 2010 transactions, grouped). */
+export const ECON_TYPES = [
+	{ id: 'benefits', label: 'Social benefits' },
+	{ id: 'staff', label: 'Staff pay' },
+	{ id: 'purchases', label: 'Purchases' },
+	{ id: 'transfers', label: 'Transfers' },
+	{ id: 'investment', label: 'Investment' },
+	{ id: 'subsidies', label: 'Subsidies' },
+	{ id: 'interest', label: 'Interest' }
+] as const;
+export type EconType = (typeof ECON_TYPES)[number]['id'];
