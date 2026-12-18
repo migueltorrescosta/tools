@@ -47,10 +47,51 @@ export const MAIN_ITEMS = [
 	'D92_D99REC',
 	'P11_P12_P131',
 	'D4REC',
-	'D39REC'
+	'D39REC',
+	// Revenue layers (detail files): income taxes, taxes on production and imports, actual social
+	// contributions (employers', households'), and transfers from the EU institutions (S212).
+	'D51REC',
+	'D21REC',
+	'D611REC',
+	'D613REC',
+	'D7REC_S212',
+	'D9REC_S212'
 ];
-// gov_10a_taxag fallback for the household/corporate income-tax split.
-export const TAXAG_ITEMS = ['D51A_C1', 'D51B_C2'];
+// gov_10a_taxag: fallback for the household/corporate income-tax split, and the tax leaves the
+// main table does not publish (revenue layers): import taxes, excises, taxes on financial and
+// capital transactions, recurrent property taxes, payroll taxes, employers' imputed
+// contributions; D51, D21, D611 and D613 as fallbacks for the main table's items.
+export const TAXAG_ITEMS = [
+	'D51A_C1',
+	'D51B_C2',
+	'D51',
+	'D21',
+	'D212',
+	'D214A',
+	'D214C',
+	'D29A',
+	'D29C',
+	'D59A',
+	'D611',
+	'D612',
+	'D613'
+];
+// gov_10a_exp: total spending (TE) by function, and its economic types at COFOG level 1 and in
+// total (TE = D1 + P2_D29_D5_D8 + D3 + D4 + D62_D632 + D7 + D9 + OP5ANP); DK publishes P2 and
+// D29_D5_D8 instead of their sum.
+export const EXP_ITEMS = [
+	'TE',
+	'D1',
+	'P2_D29_D5_D8',
+	'P2',
+	'D29_D5_D8',
+	'D3',
+	'D4',
+	'D62_D632',
+	'D7',
+	'D9',
+	'OP5ANP'
+];
 
 export const SOO_ITEMS = [
 	'G1',
@@ -58,8 +99,20 @@ export const SOO_ITEMS = [
 	'G111',
 	'G1111',
 	'G1112',
+	'G112',
+	'G113',
+	'G114',
 	'G11411',
+	'G1142',
+	'G115',
+	'G116',
 	'G12',
+	'G1211',
+	'G1212',
+	'G1213',
+	'G1221',
+	'G1222',
+	'G1223',
 	'G13',
 	'G14',
 	'G141',
@@ -90,7 +143,7 @@ const GOV = { sector: 'S13', unit: 'MIO_EUR' };
 export const ESTAT_GOV: Record<string, Params> = {
 	gov_10a_main: { ...GOV, na_item: MAIN_ITEMS },
 	gov_10a_taxag: { ...GOV, na_item: TAXAG_ITEMS },
-	gov_10a_exp: { ...GOV, na_item: 'TE' },
+	gov_10a_exp: { ...GOV, na_item: EXP_ITEMS },
 	// EDP notification balance: fallback where gov_10a_main leaves B9 blank (DK 2024-25).
 	gov_10dd_edpt1: { ...GOV, na_item: 'B9' }
 };
@@ -117,6 +170,8 @@ interface OecdQuery {
 	/** The code a CSV row is kept under, or null to drop the row. */
 	codeOf: (r: Record<string, string>) => string | null;
 }
+/** OECD Table 11 transactions: total spending (OTE) and the economic types. */
+export const T11_ITEMS = ['D1', 'P2', 'D3', 'D4', 'D62', 'D632', 'D7', 'D9', 'P5', 'NP', 'OTE'];
 const blanks = (n: number) => Array(n).fill('');
 export const OECD_QUERIES: Record<string, OecdQuery> = {
 	'oecd:table12_rev': {
@@ -124,10 +179,18 @@ export const OECD_QUERIES: Record<string, OecdQuery> = {
 		key: (iso3) => ['A', iso3, 'S13', ...blanks(10)].join('.'),
 		codeOf: (r) => (r.UNIT_MEASURE === 'XDC' && r.ACCOUNTING_ENTRY === 'C' ? r.TRANSACTION : null)
 	},
+	// Spending by function (OTE, kept under the COFOG code) and by function × transaction at COFOG
+	// level 1 and in total (kept as GF07.D1, _T.P2). The counterpart sector is left open: D4, D7
+	// and D9 are published under counterpart S13, the others under _Z.
 	'oecd:table11': {
 		flowRef: 'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE11,',
-		key: (iso3) => `A.${iso3}.S13._Z.D.OTE._Z..XDC....`,
-		codeOf: (r) => r.EXPENDITURE
+		key: (iso3) => `A.${iso3}.S13..D.${T11_ITEMS.join('+')}...XDC....`,
+		codeOf: (r) =>
+			r.TRANSACTION === 'OTE'
+				? r.EXPENDITURE
+				: /^(_T|GF\d\d)$/.test(r.EXPENDITURE)
+					? `${r.EXPENDITURE}.${r.TRANSACTION}`
+					: null
 	},
 	'oecd:table12_exp': {
 		flowRef: 'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE12_EXP,',

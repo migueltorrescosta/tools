@@ -5,7 +5,7 @@
 		"title": "Government revenue, expenditure and main aggregates",
 		"doi": "https://doi.org/10.2908/gov_10a_main",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_main/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_main?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=TR&na_item=TE&na_item=B9&na_item=D2REC&na_item=D211REC&na_item=D5REC&na_item=D51A_C1REC&na_item=D51B_C2REC&na_item=D91REC&na_item=D61REC&na_item=D7REC&na_item=D9REC&na_item=D92_D99REC&na_item=P11_P12_P131&na_item=D4REC&na_item=D39REC",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_main?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=TR&na_item=TE&na_item=B9&na_item=D2REC&na_item=D211REC&na_item=D5REC&na_item=D51A_C1REC&na_item=D51B_C2REC&na_item=D91REC&na_item=D61REC&na_item=D7REC&na_item=D9REC&na_item=D92_D99REC&na_item=P11_P12_P131&na_item=D4REC&na_item=D39REC&na_item=D51REC&na_item=D21REC&na_item=D611REC&na_item=D613REC&na_item=D7REC_S212&na_item=D9REC_S212",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Government revenue, expenditure and main aggregates (gov_10a_main), https://doi.org/10.2908/gov_10a_main"
 	},
@@ -15,7 +15,7 @@
 		"title": "Main national accounts tax aggregates",
 		"doi": "https://doi.org/10.2908/gov_10a_taxag",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_taxag/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_taxag?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=D51A_C1&na_item=D51B_C2",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_taxag?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=D51A_C1&na_item=D51B_C2&na_item=D51&na_item=D21&na_item=D212&na_item=D214A&na_item=D214C&na_item=D29A&na_item=D29C&na_item=D59A&na_item=D611&na_item=D612&na_item=D613",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, Main national accounts tax aggregates (gov_10a_taxag), https://doi.org/10.2908/gov_10a_taxag"
 	},
@@ -25,7 +25,7 @@
 		"title": "General government expenditure by function (COFOG)",
 		"doi": "https://doi.org/10.2908/gov_10a_exp",
 		"page": "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table?lang=en",
-		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=TE",
+		"api": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/gov_10a_exp?format=JSON&lang=EN&sinceTimePeriod=1995&geo={geo}&sector=S13&unit=MIO_EUR&na_item=TE&na_item=D1&na_item=P2_D29_D5_D8&na_item=P2&na_item=D29_D5_D8&na_item=D3&na_item=D4&na_item=D62_D632&na_item=D7&na_item=D9&na_item=OP5ANP",
 		"licence": "Eurostat copyright notice: reuse authorised with acknowledgement; modified by the tool",
 		"credit": "Source: Eurostat, General government expenditure by function (COFOG) (gov_10a_exp), https://doi.org/10.2908/gov_10a_exp"
 	},
@@ -114,7 +114,7 @@
 		"dataset": "DSD_NASEC10@DF_TABLE11",
 		"title": "Annual government expenditure by function (COFOG)",
 		"page": "https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_NASEC10%40DF_TABLE11&df[ag]=OECD.SDD.NAD",
-		"api": "https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NASEC10@DF_TABLE11,/A.{geo}.S13._Z.D.OTE._Z..XDC....?startPeriod=1995&format=csvfile",
+		"api": "https://sdmx.oecd.org/public/rest/data/OECD.SDD.NAD,DSD_NASEC10@DF_TABLE11,/A.{geo}.S13..D.D1+P2+D3+D4+D62+D632+D7+D9+P5+NP+OTE...XDC....?startPeriod=1995&format=csvfile",
 		"licence": "CC BY 4.0",
 		"credit": "Source: OECD, Annual government expenditure by function (COFOG), OECD Data Explorer"
 	},
@@ -159,7 +159,7 @@
 		"dataset": "GFS_SOO",
 		"title": "Government Finance Statistics, Statement of Operations",
 		"page": "https://data.imf.org/en/datasets/IMF.STA:GFS_SOO",
-		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,GFS_SOO/{geo}.S13..G1_T+G11_T+G111_T+G1111_T+G1112_T+G11411_T+G12_T+G13_T+G14_T+G141_T+G142_T+G143_T+G145_T+G2_T+G2M_T+G31_A_T+GNLB_T.XDC.A?startPeriod=1995",
+		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.STA,GFS_SOO/{geo}.S13..G1_T+G11_T+G111_T+G1111_T+G1112_T+G112_T+G113_T+G114_T+G11411_T+G1142_T+G115_T+G116_T+G12_T+G1211_T+G1212_T+G1213_T+G1221_T+G1222_T+G1223_T+G13_T+G14_T+G141_T+G142_T+G143_T+G145_T+G2_T+G2M_T+G31_A_T+GNLB_T.XDC.A?startPeriod=1995",
 		"licence": "IMF copyright and terms of use: free non-commercial redistribution with attribution",
 		"credit": "Source: International Monetary Fund, Government Finance Statistics (GFS_SOO), https://data.imf.org/en/datasets/IMF.STA:GFS_SOO"
 	},
