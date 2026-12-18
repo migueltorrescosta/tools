@@ -9,7 +9,7 @@ export const HELP = {
 			'Taxes are not earmarked, so no tax is tied to one purpose.',
 			'Tap a category to compare it below.'
 		],
-		points: ['Hatched: borrowing, surplus or interest'],
+		points: ['Hatched: borrowing or a surplus'],
 		more: true
 	},
 	unit: {

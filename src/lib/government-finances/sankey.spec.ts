@@ -107,17 +107,36 @@ describe('model', () => {
 		expect(col(m, 1)).toEqual([]);
 		expect(m.last).toBe('none');
 	});
-	it('adds bases, items and economic types from the detail file', () => {
+	it('adds bases, items and each function’s own sub-functions from the detail file', () => {
 		const m = buildModel(toySummary, toy(), 0, toyDetail(), 'total')!;
 		expect(col(m, 2).map((n) => n.id)).toEqual(['taxIncome', 'taxGoods']);
 		expect(col(m, 1).map((n) => n.id)).toEqual(['incomePeople', 'incomeCorporate']);
-		expect(col(m, 6).map((n) => [n.id, n.value])).toEqual([
-			['type-staff', 80],
-			['type-purchases', 20],
-			['type-interest', 20]
+		expect(col(m, 6).map((n) => [n.id, n.parent])).toEqual([
+			['GF0701', 'GF07'],
+			['GF0702', 'GF07']
 		]);
-		expect(col(m, 6).find((n) => n.id === 'type-interest')!.hatch).toBe(true);
-		expect(m.last).toBe('types');
+		expect(m.last).toBe('subs');
+	});
+	it('is a tree: no node has two parents, so no ribbons cross', () => {
+		for (const c of summary.countries) {
+			const d = details.get(c.id) ?? null;
+			for (let i = 0; i <= summary.lastYear - summary.firstYear; i++) {
+				const m = buildModel(summary, c, i, d, 'total');
+				if (!m) continue;
+				const ins = new Map<string, number>();
+				const outs = new Map<string, number>();
+				for (const l of m.links) {
+					if (l.to !== 'pool') ins.set(l.to, (ins.get(l.to) ?? 0) + 1);
+					if (l.from !== 'pool') outs.set(l.from, (outs.get(l.from) ?? 0) + 1);
+				}
+				// Spending nodes have one parent; revenue nodes flow into one node.
+				const bad = [
+					...[...ins].filter(([id, n]) => n > 1 && m.nodes.find((x) => x.id === id)!.col > 4),
+					...[...outs].filter(([id, n]) => n > 1 && m.nodes.find((x) => x.id === id)!.col < 4)
+				];
+				expect(bad, `${c.id} ${summary.firstYear + i}`).toEqual([]);
+			}
+		}
 	});
 	it('shows a picked function’s sub-functions in the last column', () => {
 		const m = buildModel(toySummary, toy(), 0, toyDetail(), 'GF07')!;
@@ -147,17 +166,6 @@ describe('model', () => {
 		expect(col(m, 5).map((n) => [n.id, n.value])).toEqual([
 			['GF07', 100],
 			['spending-rest', 10]
-		]);
-	});
-	it('draws no type split for a function with a negative type', () => {
-		const d = toyDetail({
-			types: { GF07: { staff: [80], purchases: [-10] }, GF09: { staff: [30], interest: [20] } }
-		});
-		const m = buildModel(toySummary, toy(), 0, d, 'total')!;
-		expect(m.links.filter((l) => l.from === 'GF07' && l.cross)).toEqual([]);
-		expect(col(m, 6).map((n) => [n.id, n.value])).toEqual([
-			['type-staff', 30],
-			['type-interest', 20]
 		]);
 	});
 	it('lets only nodes that are exactly one revenue group pick it', () => {
@@ -275,30 +283,7 @@ describe('every model', () => {
 
 	it('has unique node ids, and no two nodes picking the same category', () => {
 		const bad: string[] = [];
-		// Summary groups beside economic types: a detail file with types but no revenue layers,
-		// where the transfers group and the transfers type are both drawn.
-		const both = buildModel(
-			toySummary,
-			toy({
-				revenueGroups: {
-					incomeTax: [55],
-					vat: [30],
-					socialContributions: [10],
-					transfers: [3],
-					sales: [2]
-				}
-			}),
-			0,
-			toyDetail({
-				revenue: undefined,
-				types: { GF07: { staff: [40], purchases: [20], transfers: [10] }, GF09: { staff: [50] } }
-			}),
-			'total'
-		)!;
-		expect(
-			both.nodes.filter((n) => n.label.startsWith('Transfers') || n.label.startsWith('Grants'))
-		).toHaveLength(2);
-		for (const { where, m } of [{ where: 'toy', m: both }, ...models()]) {
+		for (const { where, m } of models()) {
 			const ids = m.nodes.map((n) => n.id);
 			const picks = m.nodes.flatMap((n) => (n.pick ? [`${n.pick.side}:${n.pick.id}`] : []));
 			for (const [what, xs] of [

@@ -2,12 +2,13 @@
 // where they go. Pure: no DOM. Six columns, three layers each side of the pooled budget:
 //
 //   revenue items → revenue bases → revenue types (+ borrowing) → budget → functions (+ surplus)
-//   → economic types (or a function's sub-functions)
+//   → sub-functions
+//
+// It is a tree: every node has one parent, so no ribbons cross.
 //
 // Every column sums to its parent; an unpublished split ends the branch early. The design and
 // its reasons are in docs/government-finances.md ("The page").
 import {
-	ECON_TYPES,
 	REVENUE_BASES,
 	REVENUE_GROUPS,
 	REVENUE_ITEMS,
@@ -21,7 +22,7 @@ import {
 import { at, lower, type Category, type Side } from './view.ts';
 
 /** What a node is, where its column can't tell: the budget, a gap node, a function, a type. */
-type Kind = 'pool' | 'gap' | 'fn' | 'etype';
+type Kind = 'pool' | 'gap' | 'fn';
 
 export interface SNode {
 	id: string;
@@ -48,8 +49,6 @@ interface SLink {
 	/** Million EUR. */
 	value: number;
 	family?: RevenueType;
-	/** Ribbons into economic types cross-cut the functions: drawn lighter. */
-	cross?: boolean;
 	hatch?: boolean;
 }
 
@@ -60,7 +59,7 @@ export interface Model {
 	spending: number;
 	balance: number;
 	/** What the last column shows. */
-	last: 'types' | 'subs' | 'none';
+	last: 'subs' | 'none';
 }
 
 /** Items under 2 % of revenue merge into their base's "Other …" when there are two or more. */
@@ -137,8 +136,6 @@ function pickOf(id: string): SNode['pick'] {
 	const group = PICK[id] ?? GROUP_OF.get(id);
 	return group ? { side: 'revenue', id: group } : undefined;
 }
-/** Economic types get their own ids too (`transfers` is a revenue group). */
-const typeId = (t: string) => `type-${t}`;
 
 /**
  * The year's nodes and ribbons. `detail` adds the outer layers; without it (still loading, or
@@ -239,7 +236,7 @@ export function buildModel(
 			'pool'
 		);
 
-	// ---- Spending: functions (col 5) → economic types or sub-functions (col 6)
+	// ---- Spending: functions (col 5) → sub-functions (col 6)
 	const spent = fns.filter((f) => f.value > 0).sort((a, b) => b.value - a.value);
 	// Spending already nets the net receipts, so the gap is against the functions' plain sum.
 	const fnSum = fns.reduce((n, f) => n + f.value, 0);
@@ -279,8 +276,6 @@ export function buildModel(
 
 	let last: Model['last'] = 'none';
 	const drawn = new Set(nodes.filter((n) => n.kind === 'fn' && !n.rest).map((n) => n.id));
-	// All functions' sub-functions at once (no economic types published) group the small ones;
-	// one picked function shows all of its own.
 	const addSubs = (id: string, value: number, group = false) => {
 		const parts = s.subFunctions
 			.filter((sf) => sf.id.startsWith(id))
@@ -291,39 +286,12 @@ export function buildModel(
 			last = 'subs';
 		}
 	};
-	const types = detail?.types;
-	const typeValue = (f: string, t: string) =>
-		at(types?.[f as keyof typeof types]?.[t as keyof (typeof types)[keyof typeof types]], i);
-	const hasTypes =
-		!!types && [...drawn].some((f) => ECON_TYPES.some((t) => (typeValue(f, t.id) ?? 0) > 0));
-
+	// The chart is a tree: every node has one parent, so nothing crosses. The last column shows
+	// each function's own sub-functions, the small ones grouped; a picked function shows all of
+	// its own. Economic types would be shared by every function, so they are listed under the
+	// chart instead (econTypes).
 	if (fn !== 'total' && drawn.has(fn) && detail) {
 		addSubs(fn, spent.find((f) => f.id === fn)!.value);
-	} else if (hasTypes) {
-		// Each function's types are drawn inside it, or not at all. A negative type (net receipts
-		// of a kind) can't be drawn, and leaving it out draws the others above the function: as in
-		// prune, parts above the parent mean no split, so that function's branch ends there.
-		const split = new Map<string, Map<string, number>>();
-		for (const f of spent) {
-			if (!drawn.has(f.id)) continue;
-			const xs = ECON_TYPES.map((t) => [t.id, typeValue(f.id, t.id) ?? 0] as const);
-			const over = xs.reduce((n, [, x]) => n + Math.max(0, x), 0) - f.value;
-			if (xs.some(([, x]) => x <= -ZERO * total) || over >= ZERO * total) continue;
-			split.set(f.id, new Map(xs.filter(([, x]) => x > 0)));
-		}
-		for (const t of ECON_TYPES) {
-			const parts = [...split].flatMap(([f, xs]) => {
-				const x = xs.get(t.id);
-				return x ? [{ f, x }] : [];
-			});
-			const v = parts.reduce((n, p) => n + p.x, 0);
-			if (v < ZERO * total) continue;
-			const id = typeId(t.id);
-			const hatch = t.id === 'interest';
-			for (const p of parts) links.push({ from: p.f, to: id, value: p.x, cross: true, hatch });
-			add({ id, label: t.label, value: v, col: 6, kind: 'etype', hatch });
-			last = 'types';
-		}
 	} else if (detail) {
 		for (const f of spent) if (drawn.has(f.id)) addSubs(f.id, f.value, true);
 	}
@@ -640,7 +608,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 	if (m.last !== 'none')
 		heads.push({
 			x: X[6] + NODE / 2,
-			text: m.last === 'types' ? 'By economic type' : 'By sub-function'
+			text: 'By sub-function'
 		});
 	return { nodes: placed, ribbons, height: bottom + 12, heads, top };
 }

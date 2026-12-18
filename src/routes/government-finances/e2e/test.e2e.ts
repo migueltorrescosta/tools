@@ -57,6 +57,7 @@ test('Government finances - a Sankey node picks the category below', async ({ pa
 	await expect(page.getByLabel('Spending category')).toHaveValue('GF07');
 	await expect(page).toHaveURL(/s=GF07/);
 	await expect(page.getByTestId('sub-functions').getByRole('listitem')).not.toHaveCount(0);
+	await expect(page.getByTestId('economic-types')).toContainText('Staff pay');
 	await node.press('Enter');
 	await expect(page.getByLabel('Spending category')).toHaveValue('total');
 });

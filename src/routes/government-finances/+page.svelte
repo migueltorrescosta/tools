@@ -19,7 +19,13 @@
 	import RankChart from './lib/RankChart.svelte';
 	import TrendChart from './lib/TrendChart.svelte';
 	import SourceLine from './lib/SourceLine.svelte';
-	import type { Detail, SourceInfo, Summary } from '#lib/government-finances/schema.js';
+	import {
+		ECON_TYPES,
+		type Cofog1,
+		type Detail,
+		type SourceInfo,
+		type Summary
+	} from '#lib/government-finances/schema.js';
 	import { buildModel } from '#lib/government-finances/sankey.js';
 	import {
 		FLOW_BLOCKS,
@@ -222,6 +228,16 @@
 			.sort((a, b) => b.money - a.money);
 	});
 	const subMax = $derived(Math.max(1, ...subRows.map((r) => r.money)));
+	// What the spending (or the picked function) pays for: staff, purchases, benefits, interest…
+	// Listed rather than drawn: every function shares these, so in the Sankey they would cross.
+	const typeRows = $derived.by(() => {
+		const byType = loaded?.types?.[v.spending === 'total' ? 'total' : (v.spending as Cofog1)];
+		if (!byType) return [];
+		return ECON_TYPES.map((t) => ({ ...t, money: at(byType[t.id], i) }))
+			.filter((t): t is typeof t & { money: number } => t.money !== null && t.money > 0)
+			.sort((a, b) => b.money - a.money);
+	});
+	const typeMax = $derived(Math.max(1, ...typeRows.map((r) => r.money)));
 	// The sub-functions' own flags (provisional, breaks) for the year.
 	const subFlags = $derived(
 		loaded
@@ -392,6 +408,21 @@
 							{country.name} publishes no breakdown of {lower(label(side, cat))} for {v.year}.
 						</p>
 					{/if}
+				{/if}
+				{#if side === 'spending' && typeRows.length}
+					<h3 class="gf-sub">
+						What {cat === 'total' ? 'spending' : lower(label(side, cat))} pays for, {v.year}
+					</h3>
+					<ul class="gf-subs" data-testid="economic-types">
+						{#each typeRows as r (r.id)}
+							<li>
+								<span class="gf-row-text"
+									><span>{r.label}</span><span class="gf-num">{money(r.money)}</span></span
+								>
+								<span class="gf-bar" style="width: {(r.money / typeMax) * 100}%"></span>
+							</li>
+						{/each}
+					</ul>
 				{/if}
 
 				<SourceLine

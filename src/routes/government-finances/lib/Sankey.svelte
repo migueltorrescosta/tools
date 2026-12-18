@@ -1,6 +1,6 @@
 <!--
-	The layered flows: revenue items → bases → types → the pooled budget → functions → economic
-	types (or a function's sub-functions). Taxes are not earmarked, so nothing ties a tax to a
+	The layered flows: revenue items → bases → types → the pooled budget → functions →
+	sub-functions, a tree with no crossing ribbons. Taxes are not earmarked, so nothing ties a tax to a
 	function; the budget pools them. Layout in #lib/government-finances/sankey.ts. Below 900px
 	it becomes nested lists. Nodes with a category are buttons that pick it for the charts below.
 -->
@@ -34,17 +34,12 @@
 
 	/** The colour family a node is drawn in. */
 	const tone = (n: SNode) =>
-		n.kind === 'pool' || n.kind === 'gap'
-			? 'neutral'
-			: (n.family ?? (n.kind === 'etype' ? 'etype' : 'fn'));
+		n.kind === 'pool' || n.kind === 'gap' ? 'neutral' : (n.family ?? 'fn');
 
-	// Nested lists: revenue as a tree (types › bases › items), functions, then the last column.
+	// Nested lists: revenue as a tree (types › bases › items), functions › sub-functions.
 	const kids = (id: string) => model.nodes.filter((n) => n.parent === id);
 	const revenueTypes = $derived(model.nodes.filter((n) => n.col === 3));
 	const functions = $derived(model.nodes.filter((n) => n.col === 5));
-	const types = $derived(
-		model.nodes.filter((n) => n.kind === 'etype').sort((a, b) => b.value - a.value)
-	);
 </script>
 
 <div class="gf-sankey" data-testid="sankey">
@@ -71,12 +66,7 @@
 		{/each}
 
 		{#each L.ribbons as r (r.link.from + '>' + r.link.to)}
-			<path
-				class="gf-ribbon {r.link.family ?? 'fn'}"
-				class:cross={r.link.cross}
-				class:hatch={r.link.hatch}
-				d={r.d}
-			/>
+			<path class="gf-ribbon {r.link.family ?? 'fn'}" class:hatch={r.link.hatch} d={r.d} />
 		{/each}
 
 		{#each L.nodes as p (p.id)}
@@ -190,16 +180,6 @@
 				{/each}
 			</ul>
 		</div>
-		{#if types.length}
-			<div class="gf-list">
-				<h3>By economic type</h3>
-				<ul>
-					{#each types as t (t.id)}
-						{@render row(t, 0, model.spending)}
-					{/each}
-				</ul>
-			</div>
-		{/if}
 	</div>
 </div>
 
@@ -220,7 +200,7 @@
 		fill: var(--text-muted);
 	}
 
-	/* Families: revenue in blues, functions green, economic types teal; totals neutral. */
+	/* Families: revenue in blues, spending green; totals neutral. */
 	.taxes {
 		--c: var(--data-1);
 	}
@@ -233,9 +213,6 @@
 	.fn {
 		--c: var(--data-3);
 	}
-	.etype {
-		--c: var(--data-10);
-	}
 	.neutral {
 		--c: var(--text-muted);
 	}
@@ -243,10 +220,6 @@
 	.gf-ribbon {
 		fill: var(--c);
 		opacity: 0.32;
-	}
-	.gf-ribbon.cross {
-		fill: var(--data-10);
-		opacity: 0.2;
 	}
 	.gf-ribbon.hatch {
 		fill: url(#gf-hatch);
