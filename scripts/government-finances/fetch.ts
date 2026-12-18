@@ -287,6 +287,14 @@ async function oecd(source: string, url: string) {
 			value: Number(r.OBS_VALUE) * 10 ** (Number(r.UNIT_MULT || 0) - 6),
 			flag: OECD_FLAGS[r.OBS_STATUS]
 		}));
+	// A query with an open dimension (Table 11's counterpart sector) must still give one row per
+	// code and year, or toSeries would keep the last one silently.
+	const seen = new Set<string>();
+	for (const r of rows) {
+		const key = `${codeOf(r.dims)} ${r.year}`;
+		if (seen.has(key)) throw new Error(`${source}: two rows for ${key} (${url})`);
+		seen.add(key);
+	}
 	return toSeries(rows, source, 'MIO_NAC', (r) => codeOf(r.dims) as string);
 }
 

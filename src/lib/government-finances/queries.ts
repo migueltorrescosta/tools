@@ -181,7 +181,8 @@ export const OECD_QUERIES: Record<string, OecdQuery> = {
 	},
 	// Spending by function (OTE, kept under the COFOG code) and by function × transaction at COFOG
 	// level 1 and in total (kept as GF07.D1, _T.P2). The counterpart sector is left open: D4, D7
-	// and D9 are published under counterpart S13, the others under _Z.
+	// and D9 are published under counterpart S13, the others under _Z (each code under one
+	// counterpart only, checked in the cache; fetch.ts throws if a code and year come twice).
 	'oecd:table11': {
 		flowRef: 'OECD.SDD.NAD,DSD_NASEC10@DF_TABLE11,',
 		key: (iso3) => `A.${iso3}.S13..D.${T11_ITEMS.join('+')}...XDC....`,
