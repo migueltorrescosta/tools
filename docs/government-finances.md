@@ -28,6 +28,7 @@ Same shape as `/company-trends`: generated source files, pure build rules in `sr
    - `prices` is 100 in `pricesBase`, the last year with prices;
    - sub-functions sum to their function, except IMF years where the published groups add up to less than the function while some groups are missing (IMF COFOG then publishes only some groups; a generated note names those years);
    - revenue − spending = balance;
+   - in the detail files, revenue bases sum to total revenue, each base's items to the base, and each function's economic types to the function (the total's to the COFOG total); no part is shown in a year without its parent; the bases refine the revenue groups (see Revenue layers); no revenue base or item is negative except where the source is (DK 2014, other grants);
    - every series names a source in `sources.json`.
      Sum-check failures that are in the published data are listed with their reason in `SUM_CHECK_EXCEPTIONS` (`build.ts`: AL and BY functions against TOTOUT, SM 2003 economic affairs groups); the spec also fails on an exception that no longer matches a failure. Where the functions' COFOG total differs from total spending (TE, OTE, G2M) by more than 0.5 %, the build writes a note with those years instead of listing an exception. The checks allow the larger of 0.5 % and 0.05 million per summed part (publishers round each value to 0.1 million).
 5. Each country's check against its national source is recorded in `data/sources/verification/<ISO2>.md`, and `VERIFICATION.md` indexes them.
@@ -104,7 +105,7 @@ type Country = {
 type Series = (number | null)[];
 ```
 
-`data/detail/<ISO2>.json` holds the COFOG sub-functions (`GF0101`…), loaded when a function is opened: `{ id, firstYear, total?, functions: Record<Cofog2, Series>, sources, flags }` (only sub-functions with data). `total` is the functions' own COFOG total as the source publishes it, in years with functions; it can differ from total spending.
+`data/detail/<ISO2>.json` holds the COFOG sub-functions (`GF0101`…), loaded when a function is opened, and the Sankey's outer layers: `{ id, firstYear, total?, functions: Record<Cofog2, Series>, revenue?, types?, sources, flags }` (only sub-functions with data). `total` is the functions' own COFOG total as the source publishes it, in years with functions; it can differ from total spending. `revenue` holds the revenue bases and items (Revenue layers) and `types` the spending by function × economic type (Spending by type), both million EUR; a series that is null or 0 in every year is left out, and so is a block with no series. `sources` lists every source behind the file (sub-functions, revenue layers, types); the summary's `sources` blocks do not include `gov_10a_taxag` where only the layers use it. About 21-31 KB raw (8-13 KB gzipped) for ESA countries and the UK (SK 38 KB: its sub-function flags), 3-17 KB for IMF countries (December 2026).
 
 Denominators are kept only between a country's first and last year with money data.
 
@@ -138,6 +139,58 @@ GFSM totals run 1-3 % below ESA for the same country (sales 13-25 % lower; same 
 LI has taxes by OECD code (1100, 1200, 5111, 2000, the rest); its non-tax revenue (WEO revenue − OECD `TOTALTAX`) has no breakdown and is counted in sales, the same rule as IMF countries whose other revenue is not broken down. ME has totals only.
 
 IMF COFOG codes are mapped to the Eurostat form: `GF071` and `GF0140` (two-digit function, one-digit group, optional trailing 0 for collective services) become `GF0701` and `GF0104`; `GF0712` is the IMF's code for 07.1 and becomes `GF0701`; other level-3 lines only fill a missing group as their sum; `TOTOUT` (total outlays) is the IMF countries' COFOG total (`cofogTotal`): the functions' sum check runs against it, the gap note compares it with total spending, and it is the detail file's `total`; it is total spending only where the IMF publishes no expenditure (MD 2002). Sub-functions are dropped in years where their function is missing.
+
+### Revenue layers
+
+The Sankey's left side has three layers into total revenue: the three revenue types (taxes, social contributions, other revenue), nine bases, and eleven items under four of the bases (`REVENUE_TYPES`, `REVENUE_BASES`, `REVENUE_ITEMS` in `schema.ts`). The bases refine the summary's revenue groups, so the two always agree: taxes on income + on goods and services + property and other taxes = income tax + corporate tax + VAT + other taxes; the three contribution bases = social contributions; sales and fees + property income = sales, fees and property income; grants = grants and transfers received. Types are sums of their bases and are not stored.
+
+| Base / item                        | ESA 2010 (Eurostat)                        | GFSM 2014 (IMF)                      | UK (OECD Table 12)                 |
+| ---------------------------------- | ------------------------------------------ | ------------------------------------ | ---------------------------------- |
+| **Taxes on income**                | D51REC (taxag D51)                         | G111                                 | D51                                |
+| Income tax on people               | the summary's income tax                   | the summary's income tax (G1111)     | D51M                               |
+| Corporate tax                      | the summary's corporate tax                | G1112                                | D51O                               |
+| Other income taxes                 | the rest                                   | the rest (G1113)                     | the rest                           |
+| **Taxes on goods and services**    | D21REC − D214C                             | G114 + G115                          | D21                                |
+| VAT                                | D211REC                                    | G11411                               | D211                               |
+| Excise and import duties           | D214A + D212                               | G1142 + G115                         | not split                          |
+| Other taxes on goods and services  | the rest                                   | the rest                             | the rest                           |
+| **Property and other taxes**       | the rest of taxes: D29 + D59 + D91 + D214C | the rest of G11: G112 + G113 + G116  | the rest of taxes: D29 + D59 + D91 |
+| Property, wealth and capital taxes | D29A + D59A + D91REC + D214C               | G113                                 | not split                          |
+| Payroll taxes                      | D29C                                       | G112                                 | not split                          |
+| Other taxes                        | the rest                                   | the rest                             | not split                          |
+| **Employers' contributions**       | D611REC + D612                             | G1212 + G1222 + G1223                | D611 + D612_D614                   |
+| **Households' contributions**      | D613REC                                    | G1211 + G1213 + G1221                | D613                               |
+| **Other contributions**            | the rest of D61REC                         | the rest of G12                      | the rest of D61                    |
+| **Sales and fees**                 | P11_P12_P131 + D39REC                      | sales − G141                         | P11 + P12 + P131 + D39             |
+| **Property income**                | D4REC                                      | G141                                 | D4                                 |
+| **Grants and transfers**           | the summary's transfers                    | the summary's transfers (G13 + G144) | the summary's transfers            |
+| From the EU                        | D7REC_S212 + D9REC_S212                    | not split                            | not split                          |
+| Other grants and transfers         | the rest                                   |                                      |                                    |
+
+Codes without a table are `gov_10a_taxag` items (D214A, D214C, D212, D29A, D29C, D59A, D612; D51, D21, D611 and D613 fill gaps in the main table).
+
+- **D214C**, taxes on financial and capital transactions (property transfer taxes, stamp duties), is moved from goods and services to property taxes, where GFSM puts it (G1134), so the property items of ESA and IMF countries compare. GFSM puts recurrent property taxes of producers and households both in G113; ESA splits them between D29A and D59A, and the item adds them. Motor vehicle taxes are in goods and services for GFSM (G1145) and in other taxes for ESA (D29B, D59D): small, not moved.
+- **Residual items** ("Other …") take the rest of their base, so the items always add up. A residual within the sum checks' tolerance (0.5 % of the base, or 0.05 million per part) is 0: rounding and small differences between Eurostat tables, not money. A base with no item published that year has no items; other income taxes exist only where both income-tax splits are published, so a missing split is never shown as "other". An item left out by an override (SM and BA VAT) leaves its money in the residual, as in the summary. Excise duties missing in a year (EE before 2007) leave them in other taxes on goods and services; other missing ESA leaves are structural zeros (no payroll tax in DE, CZ, EE, MT, RO, SK; none of D29A in MT, D59A in BG, EE, MT, D214C in BG, EE).
+- **A year has bases** only where total revenue, the tax groups, taxes on income and taxes on goods and services are all known; it then has every base whose group is known. So the bases start and end with the summary's revenue groups everywhere (DK ends in 2023, like its groups).
+- **Social contributions** with no employer or household split, or the part neither covers, are other contributions: IMF years with no split (MK 2006-07) and the part the split leaves unallocated (MD, UA, AL, SM, RS, MK, BA), and in ESA the households' supplements less service charges (D614 − D61SC, up to 7 % in SE). Imputed contributions (D612, G1223) count as employers'.
+- **Other revenue:** where the IMF breaks down no other revenue (MD 2002-03), sales and fees hold all of it except grants, as the summary's sales group does.
+- **Gaps:** the UK has no excise, property or payroll split and no EU receipts; IMF countries have no EU receipts (no counterpart sector); XK has no social contributions. ME (totals only) and LI (OECD Global Revenue Statistics taxes, not split into bases) have no revenue layers.
+
+### Spending by type
+
+The Sankey's right side goes from the functions to seven economic types (`ECON_TYPES`), from the same table as the functions, at COFOG level 1 and in total (`types.total`):
+
+| Type            | ESA 2010 (`gov_10a_exp`)          | UK (OECD Table 11)                                           |
+| --------------- | --------------------------------- | ------------------------------------------------------------ |
+| Staff pay       | D1                                | D1                                                           |
+| Purchases       | P2_D29_D5_D8 (DK: P2 + D29_D5_D8) | OTE minus the other listed transactions (P2 + D29 + D5 + D8) |
+| Subsidies       | D3                                | D3                                                           |
+| Interest        | D4                                | D4                                                           |
+| Social benefits | D62_D632                          | D62 + D632                                                   |
+| Transfers       | D7 + D9                           | D7 + D9                                                      |
+| Investment      | OP5ANP (P5 + NP, gross)           | P5 + NP                                                      |
+
+TE = D1 + P2_D29_D5_D8 + D3 + D4 + D62_D632 + D7 + D9 + OP5ANP for every function and year (exact in Eurostat). A blank cell is a structural zero (interest outside general public services, benefits in defence) in a year where the function has any type. Table 11 lists no D29, D5 or D8 (other taxes on production, current taxes and the pension adjustment paid), which ESA's purchases include, so the UK's purchases are the function's OTE minus the listed transactions, from 1 % to 2 % above P2 in general public services, recreation and education; the types then add up exactly. Table 11 publishes D4, D7 and D9 under counterpart sector S13 and the rest under `_Z`, so the query leaves the counterpart open. Investment is negative where asset sales exceed purchases (housing in several countries, IT 2002 social protection, SK 2022-23 defence), and the types are shown as published. The IMF publishes no economic type by function, so IMF countries have no `types`; SK's start in 2010 and IS's in 1998.
 
 ### Corrections, flags and notes
 
