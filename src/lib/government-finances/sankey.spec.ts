@@ -137,6 +137,7 @@ describe('model', () => {
 		expect(sum(col(surplus, 3))).toBeCloseTo(sum(col(surplus, 5)), 6);
 	});
 	it('every column adds up to its parent, for every country-year', () => {
+		const bad: string[] = [];
 		for (const c of summary.countries) {
 			for (let i = 0; i <= summary.lastYear - summary.firstYear; i++) {
 				const m = buildModel(summary, c, i, details.get(c.id) ?? null, 'total');
@@ -149,30 +150,30 @@ describe('model', () => {
 				const over =
 					Math.max(0, left - m.revenue - Math.max(0, -m.balance)) +
 					Math.max(0, right - m.spending - Math.max(0, m.balance));
-				expect(Math.abs(left - right), where).toBeLessThanOrEqual(
-					over + 0.005 * Math.max(left, right) + 0.01
-				);
-				for (const n of m.nodes.filter((n) => n.col !== 4)) {
-					const kids = m.nodes.filter((k) => k.parent === n.id);
-					// Parts under 0.05 % of the total are not drawn, so a parent may exceed its
-					// children by that much.
-					if (kids.length)
-						expect(Math.abs(sum(kids) - n.value), `${where} ${n.id}`).toBeLessThanOrEqual(
-							0.0005 * Math.max(m.revenue, m.spending) + 0.5
-						);
+				if (Math.abs(left - right) > over + 0.005 * Math.max(left, right) + 0.01)
+					bad.push(`${where}: revenue side ${left} vs spending side ${right}`);
+				const ids = new Set(m.nodes.map((n) => n.id));
+				const kidsOf = new Map<string, Model['nodes']>();
+				for (const n of m.nodes) {
+					if (!n.parent) continue;
+					const ks = kidsOf.get(n.parent);
+					if (ks) ks.push(n);
+					else kidsOf.set(n.parent, [n]);
 				}
-				for (const l of m.links) {
-					expect(
-						m.nodes.some((n) => n.id === l.from),
-						`${where} ${l.from}`
-					).toBe(true);
-					expect(
-						m.nodes.some((n) => n.id === l.to),
-						`${where} ${l.to}`
-					).toBe(true);
+				// Parts under 0.05 % of the total are not drawn, so a parent may exceed its children
+				// by that much.
+				const slack = 0.0005 * Math.max(m.revenue, m.spending) + 0.5;
+				for (const n of m.nodes) {
+					const kids = n.col === 4 ? undefined : kidsOf.get(n.id);
+					if (kids && Math.abs(sum(kids) - n.value) > slack)
+						bad.push(`${where} ${n.id}: children ${sum(kids)} vs ${n.value}`);
 				}
+				for (const l of m.links)
+					for (const end of [l.from, l.to])
+						if (!ids.has(end)) bad.push(`${where}: link end ${end} has no node`);
 			}
 		}
+		expect(bad).toEqual([]);
 	});
 });
 
@@ -184,26 +185,29 @@ describe('layout', () => {
 		'never overlaps two labels, for every country-year and both spending views',
 		{ timeout: 60_000 },
 		() => {
+			const bad: string[] = [];
 			for (const c of summary.countries) {
 				const d = details.get(c.id) ?? null;
 				for (let i = 0; i <= summary.lastYear - summary.firstYear; i++) {
 					const fnPick = summary.functions
 						.map((f) => f.id)
 						.find((f) => (c.money.functions[f]?.[i] ?? 0) > 0);
-					for (const fn of ['total', fnPick ?? 'total'] as const) {
+					// Without a detail file a picked function draws the same chart as the total.
+					const views = d ? new Set(['total', fnPick ?? 'total']) : ['total'];
+					for (const fn of views) {
 						const m = buildModel(summary, c, i, d, fn as 'total');
 						if (!m) continue;
-						const L = layout(m, fmt);
-						const boxes = L.nodes.map((p) => ({ id: p.id, b: labelBox(p) }));
+						const boxes = layout(m, fmt).nodes.map((p) => ({ id: p.id, b: labelBox(p) }));
 						for (let a = 0; a < boxes.length; a++)
 							for (let b = a + 1; b < boxes.length; b++)
-								expect(
-									overlaps(boxes[a].b, boxes[b].b),
-									`${c.id} ${summary.firstYear + i} ${fn}: ${boxes[a].id} × ${boxes[b].id}`
-								).toBe(false);
+								if (overlaps(boxes[a].b, boxes[b].b))
+									bad.push(
+										`${c.id} ${summary.firstYear + i} ${fn}: ${boxes[a].id} × ${boxes[b].id}`
+									);
 					}
 				}
 			}
+			expect(bad).toEqual([]);
 		}
 	);
 
