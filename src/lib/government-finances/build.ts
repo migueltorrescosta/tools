@@ -1258,12 +1258,15 @@ type Layer = RevenueBase | RevenueItem;
 
 /**
  * A base's items: the published ones and a residual item with the rest of the base. With no item
- * published in a year (or, with `all`, any item missing), the base has no items that year.
+ * published in a year, or one of the first `need` items missing, the base has no items that year:
+ * the residual is labelled "other", so it must not hold a named item left unpublished.
  */
-function split(base: V, named: V[], all = false): { items: V[]; residual: V } {
+function split(base: V, named: V[], need = 0): { items: V[]; residual: V } {
 	const any = base.map(
 		(b, i) =>
-			b !== null && (all ? named.every((x) => x[i] !== null) : named.some((x) => x[i] !== null))
+			b !== null &&
+			named.some((x) => x[i] !== null) &&
+			named.slice(0, need).every((x) => x[i] !== null)
 	);
 	const items = named.map((x) => x.map((v, i) => (any[i] ? v : null)));
 	const residual = small(
@@ -1313,9 +1316,12 @@ function revenueLayers(g: Record<RevenueGroup, V>, revenue: V, l: Layers): Recor
 	const propertyIncome = within(l.propertyIncome, sales);
 	const salesFees = minus(sales, zeroIfMissing(propertyIncome, sales));
 	const grants = at(g.transfers);
-	// Other income taxes only where both splits are published: a missing split is not "other".
-	const income = split(taxIncome, [g.incomeTax, g.corporateTax], true);
-	const goods = split(taxGoods, [g.vat, l.excise]);
+	// A missing split is not "other": other income taxes only where both income-tax splits are
+	// published, other taxes on goods only where VAT is (an unpublished VAT, SM and BA, SI before
+	// 1999, is not other). Excise is not split everywhere (the UK, EE before 2007): the residual
+	// then holds it, and no excise item is drawn beside it.
+	const income = split(taxIncome, [g.incomeTax, g.corporateTax], 2);
+	const goods = split(taxGoods, [g.vat, l.excise], 1);
 	const property = split(taxProperty, [l.property, l.payroll]);
 	const transfers = split(grants, [l.fromEU]);
 	return {

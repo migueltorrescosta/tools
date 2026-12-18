@@ -13,8 +13,6 @@
 "incomePeople":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,123.2,212.5,260.9,269.8,271.1,260.3,270.9,277.5,301.8,319.7,320.1,317.1,338.9,421.2,514.4,592.5,null],
 "incomeCorporate":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,124.4,107.7,145.6,148.7,153,157.5,177.2,225.7,285.9,321,326.4,303,331.4,452.2,523,582,null],
 "incomeOther":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,32.73,48.78,0,0,0,0,0,0,0,0,0,0,7.84,11.09,14.69,15.43,null],
-"excise":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,26.98,20.5,24.65,21.08,42.35,66.7,36.77,69.37,69.96,55.4,59.05,86.37,0.02218,0.002481,null],
-"goodsOther":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,2588,2591,2513,2601,2736,2803,2950,3141,3293,3003,3506,3979,4331,4969,null],
 "property":[null,null,null,null,null,null,null,null,null,null,50.54,42.23,54.26,63.85,48.96,44.56,38.9,41.66,50.13,50.58,51.25,61.99,59.27,61.2,65.1,59.06,68.81,79.9,84.96,89.12,null],
 "payroll":[null,null,null,null,null,null,null,null,null,null,161.9,187.8,139.2,249,88.67,0,7.123,4.718,4.44,3.435,0,0,0,0,0,0,0,0,0,0,null],
 "taxOther":[null,null,null,null,null,null,null,null,null,null,16.07,11.02,12.13,18.12,6.345,3.676,16.79,11.29,10.06,14.2,14.47,21.99,22.16,18.55,22.9,26.75,26.46,31.85,37.39,41.51,null]

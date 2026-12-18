@@ -558,6 +558,22 @@ describe('government finances data', () => {
 		});
 	});
 
+	it('never shows a named item left unpublished as "other" (VAT, either income-tax split)', () => {
+		const bad: string[] = [];
+		const need: [string, string[]][] = [
+			['goodsOther', ['vat']],
+			['incomeOther', ['incomePeople', 'incomeCorporate']]
+		];
+		for (const d of details)
+			for (const [other, named] of need)
+				d.revenue?.[other as 'vat']?.forEach((x, i) => {
+					const missing = named.filter((n) => d.revenue?.[n as 'vat']?.[i] == null);
+					if (x !== null && missing.length)
+						bad.push(`${d.id} ${d.firstYear + i}: ${other} without ${missing.join(', ')}`);
+				});
+		expect(bad).toEqual([]);
+	});
+
 	it('keeps revenue bases and items non-negative except where the source is', () => {
 		// Published negatives: [country, series, from, to, reason].
 		const allowed: [string, string, number, number, string][] = [
