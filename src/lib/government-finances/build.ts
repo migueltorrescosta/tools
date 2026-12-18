@@ -199,7 +199,8 @@ const COFOG_GAP: Partial<Record<Plan, string>> = {
 	eurostat:
 		"Eurostat's spending by function adds up to its own COFOG total, which is revised separately from total spending",
 	oecd: "the OECD's spending by function is an older release than total spending",
-	imf: "the IMF's spending by function adds up to its own total outlays, which differ from total spending"
+	imf: "the IMF's spending by function adds up to its own total outlays, which differ from total spending",
+	etab: "the Finanzstatistik's spending by function differs from its total spending"
 };
 
 /**
@@ -285,6 +286,30 @@ interface Break {
 const BY_CLASSIFICATION =
 	'In 2014-2015 spending moves between general public services and housing (classification).';
 export const BREAKS: Break[] = [
+	{
+		country: 'UK',
+		year: 2011,
+		keys: ['households'],
+		note: '2011: the ONS household estimates change definition, so earlier years are not fully comparable.'
+	},
+	{
+		country: 'UA',
+		year: 2014,
+		keys: ['households'],
+		note: 'From 2014 the household figures exclude Crimea, Sevastopol and the occupied parts of Donbas.'
+	},
+	{
+		country: 'GE',
+		year: 2014,
+		keys: ['households'],
+		note: 'Households before 2014 are estimated from the population before the 2014 census, which counted about 17 % more people than the census found, so they are not comparable with 2014 onwards.'
+	},
+	{
+		country: 'MD',
+		year: 2014,
+		keys: ['households'],
+		note: 'Household sizes before 2014 are on the resident-population basis, from 2014 on the usual-resident basis (a break).'
+	},
 	{
 		country: 'AT',
 		year: 1997,
@@ -491,7 +516,7 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 	],
 	UK: [
 		'One-off receipts: the BNFL nuclear liabilities transfer (2005), Bank of England Asset Purchase Facility transfers recorded as dividends (2013) and a capital transfer of £20.9 billion (2022).',
-		'Eurostat stopped collecting UK household survey data after 2019.'
+		'Households are the ONS Labour Force Survey estimates (April-June, families and households), for the whole series: Eurostat stopped collecting UK household survey data after 2019. The ONS reweighted its 2020 and 2021 estimates for the pandemic.'
 	],
 	TR: [
 		'Sales, fees and property income includes property income and miscellaneous revenue; it jumps in 2023.',
@@ -532,8 +557,7 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 	],
 	ME: ['Figures for 2002-2005, before independence, may not be comparable with 2006 onwards.'],
 	LI: [
-		'WEO figures are not consolidated: transfers between the Land, the municipalities and social insurance count twice, so revenue and spending are 10-20 % above the consolidated national figures. The balance is not affected.',
-		'Revenue before 2011 is left out: WEO revenue then covers taxes only.',
+		'Figures are not consolidated: transfers between the Land, the municipalities and social insurance count in both revenue and spending, so both are larger than on the consolidated definition the other countries use (by 10-20 %), and the transfers received are in Sales, fees and property income. The balance is not affected.',
 		'2012: spending includes the recapitalisation of the state staff pension fund; 2020 corporate tax includes a one-time tax effect.'
 	]
 };
@@ -545,7 +569,7 @@ export const METHOD_NOTES = [
 	'Countries from IMF GFS (GFSM 2014) leave out some own-account output that ESA 2010 counts on both sides: their revenue and spending are 1-3 % lower and their sales 13-25 % lower than for an ESA 2010 country with the same finances; the balance is the same. IMF COFOG may also count long-term care under health rather than social protection.',
 	'Defence by function (COFOG) is narrower than NATO’s definition of defence spending.',
 	'Each figure is the latest release at retrieval; a national release may be newer or older.',
-	'Households are counted by the EU Labour Force Survey, whose counts have breaks (most in 2021). A break (b) is also marked where the population or the average household size moves by more than 5 % in a year.'
+	'Households are counted by the EU Labour Force Survey, whose counts have breaks (most in 2021), or, for countries outside it, by the national statistics office (a survey, census or register; register counts are marked d). A break (b) is also marked where the population or the average household size moves by more than 5 % in a year.'
 ];
 
 /** Source file as JSON with one series per line, so diffs show which series changed. */
@@ -1208,36 +1232,16 @@ function imfMoney(r: Reader): Money {
 	};
 }
 
-function weoMoney(r: Reader, withTaxes: boolean): Money {
+function weoMoney(r: Reader): Money {
 	const W = 'imf:weo';
-	const RS = 'oecd:rs_global';
-	// Revenue only in years with spending: before that LI's WEO revenue is taxes only.
 	const spending = r.eur(W, 'GGX');
 	const revenue = map2(r.eur(W, 'GGR'), spending, (x) => x);
-	const groups = emptyGroups(r.years.length);
-	if (withTaxes) {
-		const t = (code: string) => r.eur(RS, code);
-		const total = t('TOTALTAX');
-		groups.incomeTax = t('1100');
-		groups.corporateTax = t('1200');
-		groups.vat = t('5111');
-		groups.socialContributions = t('2000');
-		groups.otherTaxes = rest(
-			total,
-			groups.incomeTax,
-			groups.corporateTax,
-			groups.vat,
-			groups.socialContributions
-		);
-		// Non-tax revenue is not broken down: all of it counts as sales, as in imfMoney.
-		groups.sales = minus(revenue, total);
-	}
 	const rate = r.rateSources(revenue);
 	return {
 		revenue,
 		spending,
 		balance: map2(r.eur(W, 'GGXCNL'), spending, (x) => x),
-		groups,
+		groups: emptyGroups(r.years.length),
 		functions: {},
 		cofogTotal: nulls(r.years.length),
 		layers: null,
@@ -1246,11 +1250,99 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 			revenue: [W, ...rate],
 			spending: [W, ...rate],
 			balance: [W, ...rate],
-			revenueGroups: withTaxes ? [RS, W, ...rate] : [],
+			revenueGroups: [],
 			functions: []
 		},
 		flags: {},
 		notes: []
+	};
+}
+
+/**
+ * Liechtenstein: the Finanzstatistik (eTab, ESA 2010, million CHF), NOT consolidated (owner,
+ * 2026-12-18): revenue and spending include the transfers between the Land, the municipalities and
+ * social insurance, so the functions add up to spending. Taxes: income tax on people (1100),
+ * corporate tax (1200) and VAT (5111) from OECD Global Revenue Statistics, other taxes the rest of
+ * the national taxes; social contributions Sozialbeiträge; sales Verkäufe + Sonstige laufende
+ * Einnahmen (property income and the internal transfers received, which the unconsolidated total
+ * counts there); grants Vermögenstransfereinnahmen. Revenue layers: taxes on income = Direkte
+ * Steuern, on goods and services = Indirekte Steuern, property and other taxes = Kapitalsteuern.
+ * Types from 501.032: transfers = Sonstige laufende Ausgaben + Vermögenstransferausgaben.
+ */
+function etabMoney(r: Reader): Money {
+	const F = 'etab:501.021';
+	const FN = 'etab:501.031';
+	const FT = 'etab:501.032';
+	const RS = 'oecd:rs_global';
+	const x = (code: string) => r.eur(F, code);
+	const revenue = x('Einnahmen');
+	const taxes = x('Steuern');
+	const at = (a: V) => map2(a, revenue, (v) => v);
+	const groups = emptyGroups(r.years.length);
+	groups.incomeTax = at(r.eur(RS, '1100'));
+	groups.corporateTax = at(r.eur(RS, '1200'));
+	groups.vat = at(r.eur(RS, '5111'));
+	groups.otherTaxes = rest(taxes, groups.incomeTax, groups.corporateTax, groups.vat);
+	groups.socialContributions = x('Sozialbeiträge');
+	groups.sales = plus(x('Verkäufe'), x('Sonstige laufende Einnahmen'));
+	groups.transfers = x('Vermögenstransfereinnahmen');
+	const functions: Record<string, V> = {};
+	for (const f of FUNCTIONS) functions[f.id] = r.eur(FN, f.id);
+	const types = typesFrom(fnPrefixes('TOTAL'), (f) => {
+		const t = (item: string) => r.eur(FT, `${f}.${item}`);
+		return {
+			staff: t('Arbeitnehmerentgelt'),
+			purchases: t('Vorleistungen'),
+			subsidies: t('Subventionen'),
+			interest: t('Zinsen'),
+			benefits: t('Sozialleistungen'),
+			transfers: sumSome(t('Sonstige laufende Ausgaben'), t('Vermögenstransferausgaben')),
+			investment: t('Investitionsausgaben')
+		};
+	});
+	const none = nulls(r.years.length);
+	const rate = r.rateSources(revenue);
+	const usesOecd = [groups.incomeTax, groups.corporateTax, groups.vat].some((g) => !isEmpty(g));
+	const layers: Layers = {
+		taxIncome: x('Direkte Steuern'),
+		taxGoods: x('Indirekte Steuern'),
+		excise: none,
+		property: none,
+		payroll: none,
+		employers: none,
+		households: none,
+		propertyIncome: none,
+		fromEU: none,
+		sources: [F, ...(usesOecd ? [RS] : []), ...rate]
+	};
+	// The internal transfers, which the consolidated figures leave out, for the country note.
+	const internal = r.get(F, 'Transfereinnahmen innerstaatlich', 'MIO_NAC');
+	const internalText = r.years
+		.map((y, i) => (internal[i] === null || revenue[i] === null ? null : `${y} ${internal[i]}`))
+		.filter(Boolean)
+		.join(', ');
+	return {
+		revenue,
+		spending: x('Ausgaben'),
+		balance: x('Finanzierungssaldo (+)/(-)'),
+		groups,
+		functions,
+		cofogTotal: r.eur(FN, 'TOTAL'),
+		layers,
+		types,
+		sources: {
+			revenue: [F, ...rate],
+			spending: [F, ...rate],
+			balance: [F, ...rate],
+			revenueGroups: [F, ...(usesOecd ? [RS] : []), ...rate],
+			functions: [FN, FT, ...rate]
+		},
+		flags: {},
+		notes: internalText
+			? [
+					`Transfers between the Land, the municipalities and social insurance, counted in both revenue and spending here (million CHF): ${internalText}.`
+				]
+			: []
 	};
 }
 
@@ -1350,13 +1442,155 @@ function revenueLayers(g: Record<RevenueGroup, V>, revenue: V, l: Layers): Recor
 
 const coverage = (a: V, years: boolean[]) => a.filter((x, i) => x !== null && years[i]).length;
 
-/** Centred 3-year mean of the available values (smooths a size rounded to 0.1). */
-const smooth3 = (a: V): V =>
+/**
+ * Centred 3-year mean of the available values (smooths a size rounded to 0.1); the mean never
+ * reaches across index `cut`, the first year of a new series.
+ */
+const smooth3 = (a: V, cut = -1): V =>
 	a.map((x, i) => {
 		if (x === null) return null;
-		const w = [a[i - 1], x, a[i + 1]].filter((v): v is number => v !== null && v !== undefined);
+		const w = [i === cut ? null : a[i - 1], x, i + 1 === cut ? null : a[i + 1]].filter(
+			(v): v is number => v !== null && v !== undefined
+		);
 		return w.reduce((p, q) => p + q, 0) / w.length;
 	});
+
+/**
+ * Gaps between published values filled linearly; 'flat' also holds the first and last value
+ * before and after them.
+ */
+function fillGaps(a: V, mode: 'between' | 'flat'): V {
+	const known = a.flatMap((x, i) => (x === null ? [] : [i]));
+	return a.map((x, i) => {
+		if (x !== null) return x;
+		const lo = known.filter((j) => j < i).at(-1);
+		const hi = known.find((j) => j > i);
+		if (lo !== undefined && hi !== undefined)
+			return (a[lo] as number) + (((a[hi] as number) - (a[lo] as number)) * (i - lo)) / (hi - lo);
+		if (mode === 'flat' && (lo ?? hi) !== undefined) return a[(lo ?? hi) as number];
+		return null;
+	});
+}
+
+/**
+ * How a country's households are counted, and estimated where there is no count (docs:
+ * Households): counted years take the count; other years are population ÷ average household
+ * size, scaled by count ÷ estimate in the nearest counted year (unscaled with no count).
+ */
+interface HouseholdRule {
+	/** Count series (code HH, THS_HH) by priority; `flag` marks their years ('d': a register). */
+	counts: { source: string; flag?: string }[];
+	/** Average household size (persons), null where not published. */
+	size?: (r: Reader) => V;
+	/**
+	 * The count's own average size (persons in households ÷ households) in the counted years: the
+	 * estimate is then scaled by size ÷ this size, not by count ÷ estimate, so a population on
+	 * another basis than the count (GE before 2015) does not distort the scaling.
+	 */
+	countSize?: (r: Reader) => V;
+	/** The size is population ÷ count in the counted years (then the scaling is 1). */
+	sizeFromCounts?: boolean;
+	/** Sources behind `size`; their HH_SIZE flags pass through in estimated years. */
+	sizeSources: string[];
+	/** A centred 3-year mean of the size, not across this year (a new series). */
+	smooth?: { cut?: number };
+	/** Fill size gaps linearly ('between'), and hold the ends ('flat'). */
+	fill?: 'between' | 'flat';
+	/** First and last year an estimate may cover. */
+	window?: [number, number];
+	/** Page note: where the size comes from, and the count the estimate is scaled to. */
+	sizeText: string;
+	scaledTo?: string;
+}
+
+const EU_HOUSEHOLDS: HouseholdRule = {
+	counts: [{ source: 'eurostat:lfst_hhnhtych' }],
+	size: (r) => r.get('eurostat:ilc_lvph01', 'HH_SIZE', 'PERSON'),
+	sizeSources: ['eurostat:ilc_lvph01'],
+	smooth: {},
+	sizeText: 'EU-SILC, a 3-year mean of the size rounded to 0.1',
+	scaledTo: 'the nearest survey count'
+};
+const MD_SIZE = [
+	'statbank:NIV030100',
+	'statbank:NIV030100_2019-2024',
+	'statbank:NIV030100rcl',
+	'statbank:NIV030100_2006-2018'
+];
+/** Rules where Eurostat has no household count (owner, 2026-12-18); the rest use EU_HOUSEHOLDS. */
+export const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
+	UK: { counts: [{ source: 'ons:families_households' }], sizeSources: [], sizeText: '' },
+	GE: {
+		counts: [{ source: 'geostat:census2014_households' }],
+		size: (r) =>
+			map2(
+				r.get('geostat:income', 'INC_PER_HH', 'NAC'),
+				r.get('geostat:income', 'INC_PER_PERSON', 'NAC'),
+				(h, p) => h / p
+			),
+		countSize: (r) =>
+			map2(
+				r.get('geostat:census2014_households', 'PERSONS', 'PERSON'),
+				r.get('geostat:census2014_households', 'HH', 'THS_HH'),
+				(p, h) => p / h / 1000
+			),
+		sizeSources: ['geostat:income'],
+		sizeText: 'Integrated Household Survey: income per household ÷ income per person',
+		scaledTo: 'the average household size of the 2014 census'
+	},
+	MD: {
+		counts: [],
+		// The current table, then the series the statistics office discontinued, newest first; the
+		// 2006-2018 series (resident population) only before 2014 (a break).
+		size: (r) =>
+			MD_SIZE.map((k) => r.get(k, 'HH_SIZE', 'PERSON'))
+				.map((v, n) => (n === 3 ? v.map((x, i) => (r.years[i] < 2014 ? x : null)) : v))
+				.reduce(orElse),
+		sizeSources: MD_SIZE,
+		smooth: { cut: 2014 },
+		sizeText: 'Household Budget Survey, a 3-year mean of the size rounded to 0.1'
+	},
+	UA: {
+		counts: [{ source: 'manual:ukrstat' }],
+		size: (r) => r.get('manual:ukrstat', 'HH_SIZE', 'PERSON'),
+		sizeSources: ['manual:ukrstat'],
+		fill: 'between',
+		window: [2001, 2022],
+		sizeText: 'household living conditions survey, interpolated in years without a published size',
+		scaledTo: 'the 2018 survey count'
+	},
+	BY: {
+		counts: [],
+		size: (r) => r.get('manual:undesa_household_size', 'HH_SIZE', 'PERSON'),
+		sizeSources: ['manual:undesa_household_size'],
+		fill: 'flat',
+		sizeText: 'UN DESA for 2005, 2012 and 2019, interpolated between them and held flat outside'
+	},
+	AD: {
+		counts: [{ source: 'manual:ad_llars', flag: 'd' }],
+		sizeFromCounts: true,
+		sizeSources: [],
+		fill: 'flat',
+		sizeText: 'of 2021, the first year counted'
+	},
+	SM: {
+		counts: [{ source: 'manual:sm_supplemento', flag: 'd' }],
+		sizeFromCounts: true,
+		sizeSources: [],
+		fill: 'flat',
+		sizeText:
+			'of the register counts, interpolated between them and held at the nearest one outside them'
+	},
+	LI: {
+		counts: [{ source: 'etab:251.001d' }, { source: 'etab:411.222', flag: 'd' }],
+		sizeFromCounts: true,
+		sizeSources: [],
+		fill: 'flat',
+		sizeText:
+			'of the census and register counts, interpolated between them and held at the nearest one outside them'
+	}
+};
+export const householdRule = (country: string) => HOUSEHOLD_RULES[country] ?? EU_HOUSEHOLDS;
 
 /** "b" where a series moves by more than `limit` from one year to the next. */
 const jumps = (a: V, years: number[], limit: number): Record<string, string> => {
@@ -1444,13 +1678,31 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 		sources.prices = [
 			...new Set([...sources.prices, ...(plan === 'eurostat' ? [GDP] : r.rateSources(prices))])
 		];
-	// Households: EU-LFS counts; elsewhere population / smoothed EU-SILC size, scaled to the
-	// nearest year that has both a count and an estimate.
-	const counted = scale(r.get('eurostat:lfst_hhnhtych', 'HH', 'THS_HH'), 1000);
-	const size = smooth3(r.get('eurostat:ilc_lvph01', 'HH_SIZE', 'PERSON'));
+	// Households (HOUSEHOLD_RULES): counts; elsewhere population / average household size,
+	// scaled to the nearest year that has both a count and an estimate.
+	const rule = householdRule(r.file.country);
+	const countOf = rule.counts.map((c) => scale(r.get(c.source, 'HH', 'THS_HH'), 1000));
+	const counted = countOf.reduce(orElse, nulls(r.years.length));
+	// Which count series supplies each year (-1: none).
+	const countFrom = counted.map((_, i) => countOf.findIndex((c) => c[i] !== null));
+	const cutAt = (y?: number) => (y === undefined ? -1 : r.years.indexOf(y));
+	let size = rule.sizeFromCounts
+		? map2(population, counted, (p, c) => p / c)
+		: (rule.size?.(r) ?? nulls(r.years.length));
+	if (rule.smooth) size = smooth3(size, cutAt(rule.smooth.cut));
+	if (rule.fill) size = fillGaps(size, rule.fill);
+	const [from, to] = rule.window ?? [-Infinity, Infinity];
+	size = size.map((x, i) => (r.years[i] >= from && r.years[i] <= to ? x : null));
 	const raw_ = map2(population, size, (p, x) => p / x);
+	const countSize = rule.countSize?.(r);
 	const anchors = raw_.map((x, i) =>
-		x !== null && counted[i] !== null ? (counted[i] as number) / x : null
+		x === null || counted[i] === null
+			? null
+			: countSize
+				? countSize[i] === null
+					? null
+					: (size[i] as number) / (countSize[i] as number)
+				: (counted[i] as number) / x
 	);
 	const estimate = raw_.map((x, i) => {
 		if (x === null) return null;
@@ -1466,11 +1718,22 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 	});
 	const households = orElse(counted, estimate);
 	const householdsEstimated = counted.map((c, i) => c === null && estimate[i] !== null);
-	const silcFlags = r.flags('eurostat:ilc_lvph01', ['HH_SIZE'], 'PERSON');
+	const sizeFlags = mergeFlags(...rule.sizeSources.map((k) => r.flags(k, ['HH_SIZE'], 'PERSON')));
 	const hhFlags = mergeFlags(
-		isEmpty(counted) ? {} : r.flags('eurostat:lfst_hhnhtych', ['HH'], 'THS_HH'),
+		...rule.counts.map((c, n) =>
+			mergeFlags(
+				flagsIn(r.years, r.flags(c.source, ['HH'], 'THS_HH'), has(countOf[n])),
+				c.flag
+					? flagWhere(
+							r.years,
+							countFrom.map((k) => k === n),
+							c.flag
+						)
+					: {}
+			)
+		),
 		Object.fromEntries(
-			Object.entries(silcFlags).filter(([y]) => householdsEstimated[Number(y) - r.years[0]])
+			Object.entries(sizeFlags).filter(([y]) => householdsEstimated[Number(y) - r.years[0]])
 		),
 		jumps(
 			map2(population, households, (p, h) => p / h),
@@ -1478,12 +1741,13 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 			BREAK_LIMIT
 		)
 	);
-	if (!isEmpty(counted)) sources.households = ['eurostat:lfst_hhnhtych'];
+	const countSources = rule.counts.filter((_, n) => countFrom.includes(n)).map((c) => c.source);
+	if (countSources.length) sources.households = countSources;
 	if (householdsEstimated.some(Boolean))
 		sources.households = [
 			...new Set([
 				...(sources.households ?? []),
-				'eurostat:ilc_lvph01',
+				...rule.sizeSources.filter((k) => r.file.series.some((x) => x.source === k)),
 				...(sources.population ?? [])
 			])
 		];
@@ -1550,14 +1814,16 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 			money = imfMoney(r);
 			break;
 		case 'weo':
-		case 'weo-rs':
-			money = weoMoney(r, info.plan === 'weo-rs');
+			money = weoMoney(r);
+			break;
+		case 'etab':
+			money = etabMoney(r);
 			break;
 		case 'none':
 			money = emptyMoney(len);
 	}
-	// A year without total revenue shows no revenue groups (LI's OECD taxes before WEO revenue
-	// starts), the same partial-year rule as eurostatMoney: groups always add up to a revenue.
+	// A year without total revenue shows no revenue groups, the same partial-year rule as
+	// eurostatMoney: groups always add up to a revenue.
 	for (const g of REVENUE_GROUPS)
 		money.groups[g.id] = money.groups[g.id].map((x, i) => (money.revenue[i] === null ? null : x));
 	// Overrides: published values left out (OVERRIDES), with their note.
@@ -1632,7 +1898,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const est = den.householdsEstimated;
 	if (est.some(Boolean))
 		notes.push(
-			`Households are estimated in ${est.every((x, i) => x || den.households[i] === null) ? 'every year' : yearText(years, est)}: population divided by the average household size (EU-SILC, a 3-year mean of the size rounded to 0.1)${est.some((x, i) => !x && den.households[i] !== null) ? ', scaled to the nearest survey count' : ''}.`
+			`Households are estimated in ${est.every((x, i) => x || den.households[i] === null) ? 'every year' : yearText(years, est)}: population divided by the average household size (${householdRule(info.id).sizeText})${est.some((x, i) => !x && den.households[i] !== null) && householdRule(info.id).scaledTo ? `, scaled to ${householdRule(info.id).scaledTo}` : ''}.`
 		);
 	if (info.plan !== 'none' && isEmpty(den.households))
 		notes.push(
@@ -1814,7 +2080,8 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 
 /** Last year with any revenue or spending figure across the source files. */
 function lastMoneyYear(files: SourceFile[]): number {
-	const MONEY = /^(eurostat:gov_10a_main|eurostat:gov_10a_exp|oecd:table1|imf:gfs|imf:weo$)/;
+	const MONEY =
+		/^(eurostat:gov_10a_main|eurostat:gov_10a_exp|oecd:table1|imf:gfs|imf:weo$|etab:501\.0[23]1$)/;
 	let last = FIRST_YEAR;
 	for (const f of files)
 		for (const s of f.series) {

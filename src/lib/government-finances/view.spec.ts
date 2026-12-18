@@ -76,7 +76,8 @@ describe('units', () => {
 	it('falls back to per person, then % of GDP, when the unit has no denominator', () => {
 		const i = yearIndex(summary, 2024);
 		expect(unitFor(country('PT'), 'household', i)).toBe('household');
-		expect(unitFor(country('GE'), 'household', i)).toBe('person');
+		expect(unitFor(country('GE'), 'household', i)).toBe('household');
+		expect(unitFor(country('XK'), 'household', i)).toBe('person');
 		const noPeople = {
 			...toy(),
 			denominators: { ...toy().denominators, households: [null], population: [null] }
@@ -84,7 +85,7 @@ describe('units', () => {
 		expect(unitFor(noPeople, 'household', 0)).toBe('gdp');
 	});
 	it('gives no value without a denominator', () => {
-		const g = country('GE');
+		const g = country('XK');
 		const i = yearIndex(summary, 2024);
 		expect(inUnit(g, 1000, 'household', i)).toBeNull();
 		expect(inUnit(g, 1000, 'person', i)).not.toBeNull();
@@ -99,8 +100,8 @@ describe('comparisons', () => {
 			expect(rows[k - 1].value).toBeGreaterThanOrEqual(rows[k].value);
 		expect(missing).not.toContain('Monaco');
 		const byHousehold = ranking(summary, 'spending', 'total', 'household', i);
-		expect(byHousehold.noUnit).toContain('Georgia');
-		expect(byHousehold.missing).not.toContain('Georgia');
+		expect(byHousehold.noUnit).toContain('Kosovo');
+		expect(byHousehold.missing).not.toContain('Kosovo');
 		expect(rows.find((r) => r.id === 'DE')!.value).toBeCloseTo(47.7, 0);
 	});
 	it('weighs the EU average by each member’s denominator', () => {
