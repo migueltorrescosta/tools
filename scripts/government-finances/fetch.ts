@@ -287,6 +287,14 @@ async function oecd(source: string, url: string) {
 			value: Number(r.OBS_VALUE) * 10 ** (Number(r.UNIT_MULT || 0) - 6),
 			flag: OECD_FLAGS[r.OBS_STATUS]
 		}));
+	// A query with an open dimension (Table 11's counterpart sector) must still give one row per
+	// code and year, or toSeries would keep the last one silently.
+	const seen = new Set<string>();
+	for (const r of rows) {
+		const key = `${codeOf(r.dims)} ${r.year}`;
+		if (seen.has(key)) throw new Error(`${source}: two rows for ${key} (${url})`);
+		seen.add(key);
+	}
 	return toSeries(rows, source, 'MIO_NAC', (r) => codeOf(r.dims) as string);
 }
 
@@ -350,11 +358,19 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 
 	if (c.plan === 'eurostat') {
 		const rows = (dataset: string) => shared.estat.get(dataset)?.get(geo) ?? [];
-		const add = (dataset: string, codeOf: (r: Row) => string) =>
-			series.push(...toSeries(rows(dataset), `eurostat:${dataset}`, 'MIO_EUR', codeOf));
+		const add = (dataset: string, codeOf: (r: Row) => string, keep = (_: Row) => true) =>
+			series.push(
+				...toSeries(rows(dataset).filter(keep), `eurostat:${dataset}`, 'MIO_EUR', codeOf)
+			);
 		add('gov_10a_main', (r) => r.dims.na_item);
 		add('gov_10a_taxag', (r) => r.dims.na_item);
-		add('gov_10a_exp', (r) => r.dims.cofog99);
+		// TE under the COFOG code (GF07, GF0701, TOTAL); economic types at level 1 and in total as
+		// GF07.D1, TOTAL.D1.
+		add(
+			'gov_10a_exp',
+			(r) => (r.dims.na_item === 'TE' ? r.dims.cofog99 : `${r.dims.cofog99}.${r.dims.na_item}`),
+			(r) => r.dims.na_item === 'TE' || /^(TOTAL|GF\d\d)$/.test(r.dims.cofog99)
+		);
 		add('gov_10dd_edpt1', (r) => r.dims.na_item);
 		if (rows('gov_10a_main').length === 0) failures.push(`${c.id}: gov_10a_main returned no data`);
 	}

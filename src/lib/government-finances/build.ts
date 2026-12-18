@@ -50,6 +50,21 @@
 //   style (two-digit function, one-digit group, optional trailing 0) become GF0701 and GF0104;
 //   GF0712, the IMF's code for 07.1, becomes GF0701; other level 3 codes only fill a missing
 //   group as their sum. Sub-functions are dropped in years without their function.
+// - Revenue layers (detail files; docs "Revenue layers"): bases refine the revenue groups, so
+//   taxIncome + taxGoods + taxProperty = incomeTax + corporateTax + vat + otherTaxes,
+//   the contribution bases = socialContributions, salesFees + propertyIncome = sales and
+//   grants = transfers. taxIncome is D51 / G111, taxGoods D21 - D214C / G114 + G115, and
+//   taxProperty the rest of taxes (D29 + D59 + D91 + D214C / G112 + G113 + G116). Items: the
+//   summary's income tax, corporate tax and VAT; excise D214A + D212 / G1142 + G115; property
+//   D29A + D59A + D91 + D214C / G113; payroll D29C / G112; from the EU D7REC_S212 + D9REC_S212;
+//   each base's residual item (incomeOther, goodsOther, taxOther, grantsOther) takes the rest.
+//   Employers' contributions D611 + D612 / G1212 + G1222 + G1223 (UK D611 + D612_D614),
+//   households' D613 / G1211 + G1213 + G1221, other contributions the rest of D61 / G12.
+// - Spending by economic type (detail files): ESA gov_10a_exp and OECD Table 11 by COFOG level
+//   1 and in total: staff D1, purchases P2_D29_D5_D8 (DK P2 + D29_D5_D8; UK OTE minus the
+//   listed transactions, as Table 11 lists no D29, D5, D8), subsidies D3,
+//   interest D4, benefits D62_D632 (UK D62 + D632), transfers D7 + D9, investment OP5ANP (UK P5
+//   + NP). A blank cell is a zero where the function has types that year.
 // - Denominators: population, GDP and the consumer price index each come from one source per
 //   country: Eurostat, unless the IMF WEO covers more of the years with money data, or
 //   DENOMINATOR_SOURCE says otherwise. Households are EU-LFS counts; where there is none,
@@ -60,14 +75,20 @@
 //   household size moves more than 5 % in a year; BREAKS adds known breaks, each with its note.
 import {
 	COUNTRIES,
+	ECON_TYPES,
 	FUNCTIONS,
+	REVENUE_BASES,
 	REVENUE_GROUPS,
+	REVENUE_ITEMS,
 	SUB_FUNCTIONS,
 	type Cofog1,
+	type EconType,
 	type Plan,
 	type Country,
 	type Detail,
+	type RevenueBase,
 	type RevenueGroup,
+	type RevenueItem,
 	type Series,
 	type SourceFile,
 	type SourceSeries,
@@ -108,7 +129,14 @@ function partialL2(total: number | null, subs: (number | null)[]): boolean {
  */
 const SIGNIFICANT_DIGITS = 4;
 
-type Check = 'revenueGroups' | 'functions' | 'subfunctions' | 'balance';
+type Check =
+	| 'revenueGroups'
+	| 'functions'
+	| 'subfunctions'
+	| 'balance'
+	| 'revenueBases'
+	| 'revenueItems'
+	| 'types';
 
 interface SumCheckException {
 	country: string;
@@ -655,9 +683,30 @@ interface Money {
 	functions: Record<string, V>; // level 1 and 2
 	/** The functions' own source's COFOG total (gov_10a_exp TOTAL, Table 11 total, IMF TOTOUT). */
 	cofogTotal: V;
+	/** Inputs of the revenue layers (null when the plan has none). */
+	layers: Layers | null;
+	/** Spending by economic type, by COFOG level 1 id or 'total' (null when not published). */
+	types: Record<string, Record<EconType, V>> | null;
 	sources: Record<string, string[]>;
 	flags: Flags;
 	notes: string[];
+}
+
+/**
+ * What a plan publishes below the revenue groups, million EUR, null where not published. The
+ * bases and residual items are derived from these and the groups in revenueLayers().
+ */
+interface Layers {
+	taxIncome: V;
+	taxGoods: V;
+	excise: V;
+	property: V;
+	payroll: V;
+	employers: V;
+	households: V;
+	propertyIncome: V;
+	fromEU: V;
+	sources: string[];
 }
 
 type Flags = Record<string, Record<string, string>>;
@@ -672,6 +721,8 @@ const emptyMoney = (len: number): Money => ({
 	groups: emptyGroups(len),
 	functions: {},
 	cofogTotal: nulls(len),
+	layers: null,
+	types: null,
 	sources: {},
 	flags: {},
 	notes: []
@@ -723,6 +774,34 @@ function esaGroups(p: {
 		sales: p.sales
 	};
 }
+
+/** A series summed over its parts, a missing part counting as zero, null where all are missing. */
+const sumSome = (...xs: V[]): V =>
+	xs[0].map((_, i) =>
+		xs.every((x) => x[i] === null) ? null : xs.reduce((a, x) => a + (x[i] ?? 0), 0)
+	);
+
+/**
+ * Spending by economic type for each COFOG level 1 function and the total, from `get(prefix)`
+ * (the type's series for that function). A blank cell is a structural zero in a year where the
+ * function has any type; a year with none has no types.
+ */
+function typesFrom(
+	prefixes: Record<string, string>,
+	get: (prefix: string) => Record<EconType, V>
+): Record<string, Record<EconType, V>> {
+	const out: Record<string, Record<EconType, V>> = {};
+	for (const [id, prefix] of Object.entries(prefixes)) {
+		const t = get(prefix);
+		const any = sumSome(...ECON_TYPES.map((x) => t[x.id]));
+		out[id] = Object.fromEntries(
+			ECON_TYPES.map((x) => [x.id, zeroIfMissing(t[x.id], any)])
+		) as Record<EconType, V>;
+	}
+	return out;
+}
+const fnPrefixes = (total: string) =>
+	Object.fromEntries([...FUNCTIONS.map((f) => [f.id, f.id]), ['total', total]]);
 
 function eurostatMoney(r: Reader): Money {
 	const MAIN = 'eurostat:gov_10a_main';
@@ -815,6 +894,34 @@ function eurostatMoney(r: Reader): Money {
 			`Revenue by type is not shown for ${yearText(r.years, partial)}: Eurostat leaves part of it unpublished.`
 		);
 	}
+	// Revenue layers. D214C (taxes on financial and capital transactions) is moved from goods and
+	// services to property, as in GFSM (G1134). A missing leaf is a zero where its parent is
+	// published (no such tax), except excise duties (EE before 2007: kept in the residual).
+	const D21 = orElse(m('D21REC'), t('D21'));
+	const D214C = zeroIfMissing(t('D214C'), D21);
+	const layers: Layers = {
+		taxIncome: orElse(m('D51REC'), t('D51')),
+		taxGoods: minus(D21, D214C),
+		excise: plus(t('D214A'), zeroIfMissing(t('D212'), t('D214A'))),
+		property: sumSome(t('D29A'), t('D59A'), m('D91REC'), t('D214C')),
+		payroll: t('D29C'),
+		employers: plus(orElse(m('D611REC'), t('D611')), zeroIfMissing(t('D612'), m('D61REC'))),
+		households: orElse(m('D613REC'), t('D613')),
+		propertyIncome: m('D4REC'),
+		fromEU: sumSome(m('D7REC_S212'), m('D9REC_S212')),
+		sources: [MAIN, TAXAG]
+	};
+	const e = (code: string) => r.get(EXP, code, 'MIO_EUR');
+	const types = typesFrom(fnPrefixes('TOTAL'), (f) => ({
+		staff: e(`${f}.D1`),
+		// DK publishes P2 and D29_D5_D8 instead of their sum.
+		purchases: orElse(e(`${f}.P2_D29_D5_D8`), sumSome(e(`${f}.P2`), e(`${f}.D29_D5_D8`))),
+		subsidies: e(`${f}.D3`),
+		interest: e(`${f}.D4`),
+		benefits: e(`${f}.D62_D632`),
+		transfers: sumSome(e(`${f}.D7`), e(`${f}.D9`)),
+		investment: e(`${f}.OP5ANP`)
+	}));
 	return {
 		revenue,
 		spending: te,
@@ -822,6 +929,8 @@ function eurostatMoney(r: Reader): Money {
 		groups,
 		functions,
 		cofogTotal: r.get(EXP, 'TOTAL', 'MIO_EUR'),
+		layers,
+		types,
 		sources: {
 			revenue: [MAIN, ...extra],
 			spending: [MAIN],
@@ -865,6 +974,37 @@ function oecdMoney(r: Reader): Money {
 		...cofog.flags
 	};
 	const rate = r.rateSources(orElse(revenue, spending));
+	// Revenue layers: Table 12 has no excise, property or payroll split, nor EU receipts.
+	const none = nulls(r.years.length);
+	const layers: Layers = {
+		taxIncome: x('D51'),
+		taxGoods: x('D21'),
+		excise: none,
+		property: none,
+		payroll: none,
+		employers: plus(x('D611'), zeroIfMissing(x('D612_D614'), x('D611'))),
+		households: x('D613'),
+		propertyIncome: x('D4'),
+		fromEU: none,
+		sources: [REV, ...rate]
+	};
+	// Table 11 lists no D29, D5 or D8 (other taxes on production, current taxes, pension
+	// adjustment paid), which ESA's purchases type P2_D29_D5_D8 includes: purchases are P2 plus
+	// them, i.e. the function's OTE minus the listed transactions, in years with P2.
+	const e = (code: string) => r.eur(T11, code);
+	const types = typesFrom(fnPrefixes('_T'), (f) => {
+		const listed = {
+			staff: e(`${f}.D1`),
+			subsidies: e(`${f}.D3`),
+			interest: e(`${f}.D4`),
+			benefits: sumSome(e(`${f}.D62`), e(`${f}.D632`)),
+			transfers: sumSome(e(`${f}.D7`), e(`${f}.D9`)),
+			investment: sumSome(e(`${f}.P5`), e(`${f}.NP`))
+		};
+		const ote = e(f);
+		const purchases = map2(e(`${f}.P2`), rest(ote, ...Object.values(listed)), (_, x) => x);
+		return { ...listed, purchases };
+	});
 	return {
 		revenue,
 		spending,
@@ -872,6 +1012,8 @@ function oecdMoney(r: Reader): Money {
 		groups,
 		functions,
 		cofogTotal: r.eur(T11, '_T'),
+		layers,
+		types,
 		sources: {
 			revenue: [REV, ...rate],
 			spending: [EXPT, ...rate],
@@ -1030,6 +1172,21 @@ function imfMoney(r: Reader): Money {
 	}
 	const rate = r.rateSources(orElse(revenue, spending));
 	const hasCofog = Object.keys(functions).length > 0;
+	// Revenue layers (GFSM 2014): taxes on income G111, on goods and services G114 + G115 (trade
+	// taxes, mostly import duties, go with excises), the rest of G11 property and other taxes.
+	const G115 = zeroIfMissing(s('G115'), s('G114'));
+	const layers: Layers = {
+		taxIncome: G111,
+		taxGoods: plus(s('G114'), G115),
+		excise: plus(s('G1142'), zeroIfMissing(s('G115'), s('G1142'))),
+		property: s('G113'),
+		payroll: s('G112'),
+		employers: sumSome(s('G1212'), s('G1222'), s('G1223')),
+		households: sumSome(s('G1211'), s('G1213'), s('G1221')),
+		propertyIncome: s('G141'),
+		fromEU: nulls(r.years.length),
+		sources: [SOO, ...rate]
+	};
 	return {
 		revenue,
 		spending,
@@ -1037,6 +1194,8 @@ function imfMoney(r: Reader): Money {
 		groups,
 		functions,
 		cofogTotal: totout,
+		layers,
+		types: null,
 		sources: {
 			revenue: [SOO, ...rate],
 			spending: [SOO, ...(outlaysOnly.some(Boolean) ? [COFOG] : []), ...rate],
@@ -1081,6 +1240,8 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 		groups,
 		functions: {},
 		cofogTotal: nulls(r.years.length),
+		layers: null,
+		types: null,
 		sources: {
 			revenue: [W, ...rate],
 			spending: [W, ...rate],
@@ -1090,6 +1251,100 @@ function weoMoney(r: Reader, withTaxes: boolean): Money {
 		},
 		flags: {},
 		notes: []
+	};
+}
+
+type Layer = RevenueBase | RevenueItem;
+
+/**
+ * A base's items: the published ones and a residual item with the rest of the base. With no item
+ * published in a year, or one of the first `need` items missing, the base has no items that year:
+ * the residual is labelled "other", so it must not hold a named item left unpublished.
+ */
+function split(base: V, named: V[], need = 0): { items: V[]; residual: V } {
+	const any = base.map(
+		(b, i) =>
+			b !== null &&
+			named.some((x) => x[i] !== null) &&
+			named.slice(0, need).every((x) => x[i] !== null)
+	);
+	const items = named.map((x) => x.map((v, i) => (any[i] ? v : null)));
+	const residual = small(
+		rest(
+			base.map((b, i) => (any[i] ? b : null)),
+			...items
+		),
+		base,
+		named.length + 1
+	);
+	return { items, residual };
+}
+
+/**
+ * A residual within the sum checks' tolerance of `base` (0.5 %, or 0.05 million per part) is 0:
+ * publishers' rounding and small differences between tables, not money.
+ */
+const small = (res: V, base: V, parts: number): V =>
+	res.map((x, i) => (x !== null && close(x, 0, Math.abs(base[i] as number), parts) ? 0 : x));
+
+/**
+ * The revenue layers of a year (docs "Revenue layers"), from the revenue groups after overrides
+ * and the plan's Layers. The bases refine the groups: taxes on income, on goods and services, and
+ * property and other taxes add up to the four tax groups; the contribution bases to social
+ * contributions; sales and fees plus property income to sales; grants to transfers. A year has
+ * bases only where total revenue, the tax groups, taxes on income and taxes on goods and services
+ * are all known; another base is absent where its group is.
+ */
+function revenueLayers(g: Record<RevenueGroup, V>, revenue: V, l: Layers): Record<Layer, V> {
+	const taxes = g.otherTaxes.map((o, i) =>
+		o === null ? null : o + (g.incomeTax[i] ?? 0) + (g.corporateTax[i] ?? 0) + (g.vat[i] ?? 0)
+	);
+	const ok = revenue.map(
+		(x, i) => x !== null && taxes[i] !== null && l.taxIncome[i] !== null && l.taxGoods[i] !== null
+	);
+	const at = (a: V): V => a.map((x, i) => (ok[i] ? x : null));
+	const within = (a: V, parent: V): V => a.map((x, i) => (parent[i] === null ? null : x));
+	const taxIncome = at(l.taxIncome);
+	const taxGoods = at(l.taxGoods);
+	const taxProperty = at(minus(taxes, plus(taxIncome, taxGoods)));
+	const sc = at(g.socialContributions);
+	const employers = within(l.employers, sc);
+	const households = within(l.households, sc);
+	// Contributions with no employer/household split are other contributions.
+	const contribOther = small(rest(sc, employers, households), sc, 3);
+	const sales = at(g.sales);
+	const propertyIncome = within(l.propertyIncome, sales);
+	const salesFees = minus(sales, zeroIfMissing(propertyIncome, sales));
+	const grants = at(g.transfers);
+	// A missing split is not "other": other income taxes only where both income-tax splits are
+	// published, other taxes on goods only where VAT is (an unpublished VAT, SM and BA, SI before
+	// 1999, is not other). Excise is not split everywhere (the UK, EE before 2007): the residual
+	// then holds it, and no excise item is drawn beside it.
+	const income = split(taxIncome, [g.incomeTax, g.corporateTax], 2);
+	const goods = split(taxGoods, [g.vat, l.excise], 1);
+	const property = split(taxProperty, [l.property, l.payroll]);
+	const transfers = split(grants, [l.fromEU]);
+	return {
+		taxIncome,
+		taxGoods,
+		taxProperty,
+		contribEmployers: employers,
+		contribHouseholds: households,
+		contribOther,
+		salesFees,
+		propertyIncome,
+		grants,
+		incomePeople: income.items[0],
+		incomeCorporate: income.items[1],
+		incomeOther: income.residual,
+		vat: goods.items[0],
+		excise: goods.items[1],
+		goodsOther: goods.residual,
+		property: property.items[0],
+		payroll: property.items[1],
+		taxOther: property.residual,
+		fromEU: transfers.items[0],
+		grantsOther: transfers.residual
 	};
 }
 
@@ -1257,6 +1512,15 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 /** The series of `o` that have any data: an absent series means no data. */
 const present = <K extends string>(o: Record<K, V>) =>
 	Object.fromEntries(Object.entries<V>(o).filter(([, v]) => !isEmpty(v))) as Partial<Record<K, V>>;
+
+/** Rounded series of `o` with a non-zero value in some year (zero or null throughout is left out). */
+const nonZero = <K extends string>(o: Partial<Record<K, V>>) =>
+	Object.fromEntries(
+		Object.entries<V | undefined>(o)
+			.filter((e): e is [string, V] => e[1] !== undefined)
+			.map(([k, v]) => [k, roundAll(v)] as const)
+			.filter(([, v]) => v.some((x) => x !== null && x !== 0))
+	) as Partial<Record<K, V>>;
 
 /** Significant digits, after dropping float residue of derived sums (3e-08 becomes 0). */
 function roundAll(a: V): V {
@@ -1448,6 +1712,25 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		if (v && !isEmpty(v)) l2[f.id] = roundAll(v);
 	}
 	const total = roundAll(money.cofogTotal.map((x, i) => (anyFunction[i] ? x : null)));
+	// Revenue layers and spending by economic type (detail file only).
+	const layers = money.layers && revenueLayers(money.groups, money.revenue, money.layers);
+	const revenueLayersOut = layers
+		? nonZero(
+				Object.fromEntries([...REVENUE_BASES, ...REVENUE_ITEMS].map((x) => [x.id, layers[x.id]]))
+			)
+		: {};
+	const types: NonNullable<Detail['types']> = {};
+	for (const [fn, byType] of Object.entries(money.types ?? {})) {
+		const parent = fn === 'total' ? total : l1[fn as Cofog1];
+		const t = nonZero(
+			Object.fromEntries(
+				ECON_TYPES.map((x) => [x.id, byType[x.id].map((v, i) => (parent[i] === null ? null : v))])
+			) as Record<EconType, V>
+		);
+		if (Object.keys(t).length) types[fn as Cofog1 | 'total'] = t;
+	}
+	const hasLayers = Object.keys(revenueLayersOut).length > 0;
+	const hasTypes = Object.keys(types).length > 0;
 	// IMF COFOG publishes only some groups of a function in some years: say so (the sum check
 	// skips those years).
 	if (file.method === 'GFSM2014') {
@@ -1515,7 +1798,15 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		firstYear,
 		...(isEmpty(total) ? {} : { total }),
 		functions: l2,
-		sources: Object.keys(l2).length ? (sources.functions ?? []) : [],
+		...(hasLayers ? { revenue: revenueLayersOut } : {}),
+		...(hasTypes ? { types } : {}),
+		// Every source behind the detail file: sub-functions and types, then revenue layers.
+		sources: [
+			...new Set([
+				...(Object.keys(l2).length || hasTypes ? (sources.functions ?? []) : []),
+				...(hasLayers ? (money.layers?.sources ?? []) : [])
+			])
+		],
 		flags: detailFlags
 	};
 	return { country, detail };
@@ -1549,7 +1840,7 @@ export function buildAll(
 			generated,
 			firstYear: FIRST_YEAR,
 			lastYear,
-			revenueGroups: [...REVENUE_GROUPS],
+			revenueGroups: REVENUE_GROUPS.map(({ id, label }) => ({ id, label })),
 			functions: [...FUNCTIONS],
 			subFunctions: SUB_FUNCTIONS,
 			methodNotes: METHOD_NOTES,
@@ -1573,12 +1864,39 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 	const m = country.money;
 	const issue = (check: Check, i: number, text: string) =>
 		out.push({ country: country.id, check, year: firstYear + i, detail: text });
+	/**
+	 * Parts against their total, year by year. `orphans`: a part in a year without its total is an
+	 * issue too. `perPart`: the tolerance grows by 0.05 million per published part. `skip`: years
+	 * not to check.
+	 */
+	const tree = (
+		check: Check,
+		label: string,
+		parent: V | undefined,
+		parts: V[],
+		{
+			orphans = true,
+			perPart = true,
+			skip
+		}: { orphans?: boolean; perPart?: boolean; skip?: (total: number, i: number) => boolean } = {}
+	) =>
+		parts[0]?.forEach((_, i) => {
+			const vals = parts.map((p) => p[i]);
+			if (vals.every((v) => v === null)) return;
+			const total = parent?.[i] ?? null;
+			if (total === null) {
+				if (orphans) issue(check, i, `${label}: parts without a total`);
+				return;
+			}
+			if (skip?.(total, i)) return;
+			const sum = vals.reduce<number>((a, v) => a + (v ?? 0), 0);
+			const n = perPart ? vals.filter((v) => v !== null).length + 1 : 1;
+			if (!close(sum, total, Math.abs(total), n))
+				issue(check, i, `${label}: parts ${sum.toFixed(1)} vs ${total}`);
+		});
+	const summed = { orphans: false, perPart: false };
+	tree('revenueGroups', 'groups', m.revenue, Object.values(m.revenueGroups), summed);
 	m.revenue?.forEach((rev, i) => {
-		const groups = Object.values(m.revenueGroups).map((g) => g[i]);
-		if (rev !== null && groups.some((g) => g !== null)) {
-			const sum = groups.reduce<number>((a, g) => a + (g ?? 0), 0);
-			if (!close(sum, rev)) issue('revenueGroups', i, `groups ${sum.toFixed(1)} vs revenue ${rev}`);
-		}
 		const sp = m.spending?.[i] ?? null;
 		const bal = m.balance?.[i] ?? null;
 		if (rev !== null && sp !== null && bal !== null && !close(rev - sp, bal, Math.abs(rev)))
@@ -1586,34 +1904,43 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 	});
 	// Functions against their source's own COFOG total, else total spending.
 	const fnSeries = Object.values(m.functions);
-	fnSeries[0]?.forEach((_, i) => {
-		const fns = fnSeries.map((f) => f[i]);
-		const total = detail.total?.[i] ?? m.spending?.[i] ?? null;
-		if (total !== null && fns.some((f) => f !== null)) {
-			const sum = fns.reduce<number>((a, f) => a + (f ?? 0), 0);
-			if (!close(sum, total))
-				issue('functions', i, `functions ${sum.toFixed(1)} vs COFOG total ${total}`);
-		}
-	});
+	const cofogTotal = fnSeries[0]?.map((_, i) => detail.total?.[i] ?? m.spending?.[i] ?? null);
+	tree('functions', 'functions', cofogTotal, fnSeries, summed);
 	for (const f of FUNCTIONS) {
-		const subs = Object.entries(detail.functions).filter(([k]) => k.startsWith(f.id));
-		m.functions[f.id]?.forEach((total, i) => {
-			const vals = subs.map(([, v]) => v[i]);
-			if (total === null || vals.every((v) => v === null)) return;
-			if (
+		const subs = Object.entries(detail.functions)
+			.filter(([k]) => k.startsWith(f.id))
+			.map(([, v]) => v);
+		tree('subfunctions', `${f.id}: sub-functions`, m.functions[f.id], subs, {
+			orphans: false,
+			// IMF COFOG publishes only some groups in some years.
+			skip: (total, i) =>
 				country.method === 'GFSM2014' &&
 				partialL2(
 					total,
 					groupsOf(f.id).map((k) => detail.functions[k]?.[i] ?? null)
 				)
-			)
-				return;
-			const sum = vals.reduce<number>((a, v) => a + (v ?? 0), 0);
-			const parts = vals.filter((v) => v !== null).length + 1;
-			if (!close(sum, total, Math.abs(total), parts))
-				issue('subfunctions', i, `${f.id}: sub-functions ${sum.toFixed(1)} vs ${total}`);
 		});
 	}
+	// Tree checks on the detail file: bases = total revenue, each base's items = the base, each
+	// function's economic types = the function (the total's = the COFOG total). A part in a year
+	// without its parent is an issue too.
+	const rev = detail.revenue ?? {};
+	const present = <T>(xs: (T | undefined)[]) => xs.filter((x): x is T => x !== undefined);
+	tree('revenueBases', 'bases', m.revenue, present(REVENUE_BASES.map((b) => rev[b.id])));
+	for (const b of REVENUE_BASES)
+		tree(
+			'revenueItems',
+			b.id,
+			rev[b.id],
+			present(REVENUE_ITEMS.filter((x) => x.base === b.id).map((x) => rev[x.id]))
+		);
+	for (const [fn, t] of Object.entries(detail.types ?? {}))
+		tree(
+			'types',
+			fn,
+			fn === 'total' ? detail.total : m.functions[fn as Cofog1],
+			present(ECON_TYPES.map((x) => t[x.id]))
+		);
 	return out;
 }
 
@@ -1664,7 +1991,13 @@ export function formatSummary(s: Summary): string {
 }
 
 export function formatDetail(d: Detail): string {
-	const fns = Object.entries(d.functions).map(([k, v]) => `${line(k)}:${line(v)}`);
+	const rows = (o: object) => Object.entries(o).map(([k, v]) => `${line(k)}:${line(v)}`);
 	const total = d.total ? `"total":${line(d.total)},` : '';
-	return `{"id":${line(d.id)},"firstYear":${d.firstYear},${total}"functions":{\n${fns.join(',\n')}\n},"sources":${line(d.sources)},"flags":${line(d.flags)}}\n`;
+	const revenue = d.revenue ? `"revenue":{\n${rows(d.revenue).join(',\n')}\n},` : '';
+	const types = d.types
+		? `"types":{\n${Object.entries(d.types)
+				.map(([fn, t]) => `${line(fn)}:{\n${rows(t).join(',\n')}\n}`)
+				.join(',\n')}\n},`
+		: '';
+	return `{"id":${line(d.id)},"firstYear":${d.firstYear},${total}"functions":{\n${rows(d.functions).join(',\n')}\n},${revenue}${types}"sources":${line(d.sources)},"flags":${line(d.flags)}}\n`;
 }

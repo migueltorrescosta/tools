@@ -29,6 +29,7 @@ const ROUTES = [
 	'/timelines?t=llm-breakthroughs',
 	'/volt',
 	'/company-trends',
+	'/government-finances',
 	'/liars-game',
 	'/test-results',
 	'/bandit',

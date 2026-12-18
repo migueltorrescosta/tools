@@ -1,3 +1,19 @@
 {"id":"BA","firstYear":1995,"functions":{
 
-},"sources":[],"flags":{}}
+},"revenue":{
+"taxIncome":[null,null,null,null,null,null,null,null,null,null,71.54,92.48,155.4,143.2,280.3,369,406.5,418.4,424.1,417.9,448.1,503.2,587.7,640.7,646.5,620.1,678.1,884.5,1052,1190,null],
+"taxGoods":[null,null,null,null,null,null,null,null,null,null,1746,2196,2470,2566,2312,2467,2615,2611,2538,2622,2779,2869,2987,3211,3363,3059,3565,4065,4331,4969,null],
+"taxProperty":[null,null,null,null,null,null,null,null,null,null,228.5,241.1,205.5,331,144,48.24,62.81,57.67,64.63,68.21,65.72,83.98,81.43,79.75,88,85.81,95.27,111.8,122.3,130.6,null],
+"contribEmployers":[null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,8.961,11.06,15.75,10.68,8.387,8.818,8.984,13.22,9.516,8.888,9.75,10.59,11.49,11.89,null],
+"contribHouseholds":[null,null,null,null,null,null,null,null,null,null,1074,1297,1487,1825,1860,1950,2048,2056,2080,2143,2205,2278,2412,2565,2722,2742,2953,3302,3775,4163,null],
+"contribOther":[null,null,null,null,null,null,null,null,null,null,0,0,0,0,0,0,0,0,0,11.68,0,0,0,0,0,0,0,0,0,0,null],
+"salesFees":[null,null,null,null,null,null,null,null,null,null,329.3,270.9,317.9,391,373.6,392.9,425.7,428.8,513.6,471.9,481,504,532.4,534.5,563.4,497.5,535.6,591.6,659.3,677.7,null],
+"propertyIncome":[null,null,null,null,null,null,null,null,null,null,143.9,175.2,251.5,205.9,205.6,182.2,118.2,146.7,144.8,212.9,126.8,121.1,97.75,178.1,77.22,62.17,96.45,79,93.49,130.4,null],
+"grants":[null,null,null,null,null,null,null,null,null,null,47.86,117.9,139.9,112.8,112.1,145.6,115,127.6,43.4,157.9,192.7,158.9,184.9,142.3,207.3,301.1,272.6,265.9,336.3,193.8,null],
+"incomePeople":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,123.2,212.5,260.9,269.8,271.1,260.3,270.9,277.5,301.8,319.7,320.1,317.1,338.9,421.2,514.4,592.5,null],
+"incomeCorporate":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,124.4,107.7,145.6,148.7,153,157.5,177.2,225.7,285.9,321,326.4,303,331.4,452.2,523,582,null],
+"incomeOther":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,32.73,48.78,0,0,0,0,0,0,0,0,0,0,7.84,11.09,14.69,15.43,null],
+"property":[null,null,null,null,null,null,null,null,null,null,50.54,42.23,54.26,63.85,48.96,44.56,38.9,41.66,50.13,50.58,51.25,61.99,59.27,61.2,65.1,59.06,68.81,79.9,84.96,89.12,null],
+"payroll":[null,null,null,null,null,null,null,null,null,null,161.9,187.8,139.2,249,88.67,0,7.123,4.718,4.44,3.435,0,0,0,0,0,0,0,0,0,0,null],
+"taxOther":[null,null,null,null,null,null,null,null,null,null,16.07,11.02,12.13,18.12,6.345,3.676,16.79,11.29,10.06,14.2,14.47,21.99,22.16,18.55,22.9,26.75,26.46,31.85,37.39,41.51,null]
+},"sources":["imf:gfs_soo","eurostat:ert_bil_eur_a"],"flags":{}}

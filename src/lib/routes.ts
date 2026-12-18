@@ -200,6 +200,15 @@ export const routes: ToolRoute[] = [
 		related: ['/volt', '/timelines']
 	},
 	{
+		path: '/government-finances',
+		name: 'Government Finances',
+		emoji: '💶',
+		description: 'Where European governments’ money comes from and goes.',
+		group: 'World data',
+		keywords: ['budget', 'taxes', 'public spending', 'revenue', 'cofog', 'eurostat', 'deficit'],
+		related: ['/institutions', '/company-trends']
+	},
+	{
 		path: '/symbolic-regression',
 		name: 'Symbolic Regression',
 		emoji: '🧮',
