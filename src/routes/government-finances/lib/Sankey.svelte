@@ -5,14 +5,7 @@
 	it becomes nested lists. Nodes with a category are buttons that pick it for the charts below.
 -->
 <script lang="ts">
-	import {
-		FONT,
-		layout,
-		W,
-		type Model,
-		type Placed,
-		type SNode
-	} from '#lib/government-finances/sankey.js';
+	import { layout, W, type Model, type SNode } from '#lib/government-finances/sankey.js';
 	import { per100, type Side } from '#lib/government-finances/view.js';
 
 	let {
@@ -44,12 +37,6 @@
 		n.kind === 'pool' || n.kind === 'gap'
 			? 'neutral'
 			: (n.family ?? (n.kind === 'etype' ? 'etype' : 'fn'));
-	const SIZES = {
-		total: [FONT.totalName, FONT.totalValue],
-		sub: [FONT.subName, FONT.subValue],
-		leaf: [FONT.leafName, FONT.leafValue]
-	};
-	const lineHeight = (p: Placed, value: boolean) => SIZES[p.text.tier][value ? 1 : 0] * 1.3;
 
 	// Nested lists: revenue as a tree (types › bases › items), functions, then the last column.
 	const kids = (id: string) => model.nodes.filter((n) => n.parent === id);
@@ -117,11 +104,17 @@
 						<tspan
 							class="gf-name"
 							x={p.text.x}
-							dy={j === 0 ? lineHeight(p, false) * 0.8 : lineHeight(p, false)}>{`${line} `}</tspan
+							font-size={p.text.nameSize}
+							dy={p.text.nameSize * p.text.line * (j === 0 ? 0.8 : 1)}>{`${line} `}</tspan
 						>
 					{/each}
 					{#each p.text.values as line, j (j)}
-						<tspan class="gf-value" x={p.text.x} dy={lineHeight(p, true)}>{`${line} `}</tspan>
+						<tspan
+							class="gf-value"
+							x={p.text.x}
+							font-size={p.text.valueSize}
+							dy={p.text.valueSize * p.text.line}>{`${line} `}</tspan
+						>
 					{/each}
 				</text>
 			{/snippet}
@@ -288,28 +281,18 @@
 		fill: var(--text);
 	}
 	.gf-label.total .gf-name {
-		font-size: 15px;
 		font-weight: 700;
 	}
 	.gf-label.total .gf-value {
-		font-size: 22px;
 		font-weight: 700;
 		fill: var(--text);
 	}
 	.gf-label.sub .gf-name {
-		font-size: 13px;
 		font-weight: 700;
 		fill: color-mix(in oklab, var(--c) 60%, var(--text));
 	}
-	.gf-label.sub .gf-value {
-		font-size: 12.5px;
-	}
 	.gf-label.leaf .gf-name {
-		font-size: 12px;
 		font-weight: 600;
-	}
-	.gf-label.leaf .gf-value {
-		font-size: 11.5px;
 	}
 	.gf-value {
 		fill: var(--text-muted);

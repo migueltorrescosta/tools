@@ -37,6 +37,9 @@ export const FLOW_BLOCKS = ['revenue', 'revenueGroups', 'spending', 'functions',
 
 export const at = (s: Series | undefined, i: number): number | null => s?.[i] ?? null;
 
+/** Lower case for mid-sentence, except an acronym such as VAT. */
+export const lower = (t: string) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+
 /** The money series (million EUR) behind a category. */
 export function moneySeries(c: Country, side: Side, cat: Category): Series | undefined {
 	if (cat === 'total') return c.money[side];

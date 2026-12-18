@@ -99,14 +99,15 @@ export const COUNTRIES: CountryInfo[] = [
 export const methodOf = (plan: Plan): Method =>
 	plan === 'eurostat' || plan === 'oecd' ? 'ESA2010' : plan === 'none' ? 'none' : 'GFSM2014';
 
+/** The summary's seven revenue groups, each under one revenue type (REVENUE_TYPES). */
 export const REVENUE_GROUPS = [
-	{ id: 'incomeTax', label: 'Income tax on people' },
-	{ id: 'corporateTax', label: 'Corporate tax' },
-	{ id: 'vat', label: 'VAT' },
-	{ id: 'otherTaxes', label: 'Other taxes' },
-	{ id: 'socialContributions', label: 'Social contributions' },
-	{ id: 'transfers', label: 'Grants and transfers received' },
-	{ id: 'sales', label: 'Sales, fees and property income' }
+	{ id: 'incomeTax', label: 'Income tax on people', type: 'taxes' },
+	{ id: 'corporateTax', label: 'Corporate tax', type: 'taxes' },
+	{ id: 'vat', label: 'VAT', type: 'taxes' },
+	{ id: 'otherTaxes', label: 'Other taxes', type: 'taxes' },
+	{ id: 'socialContributions', label: 'Social contributions', type: 'contributions' },
+	{ id: 'transfers', label: 'Grants and transfers received', type: 'other' },
+	{ id: 'sales', label: 'Sales, fees and property income', type: 'other' }
 ] as const;
 export type RevenueGroup = (typeof REVENUE_GROUPS)[number]['id'];
 
@@ -313,40 +314,68 @@ export interface Detail {
 	flags: Record<string, Record<string, string>>;
 }
 
+// The revenue layers below. `group` is the summary revenue group a type, base or item stands for
+// when it is one group (or within one); taxIncome and taxGoods span several, so have none.
+
 /** Revenue by base: the middle revenue layer, between the items and the three revenue types. */
 export const REVENUE_BASES = [
 	{ id: 'taxIncome', label: 'Taxes on income', type: 'taxes' },
 	{ id: 'taxGoods', label: 'Taxes on goods and services', type: 'taxes' },
-	{ id: 'taxProperty', label: 'Property and other taxes', type: 'taxes' },
-	{ id: 'contribEmployers', label: 'Employers’ contributions', type: 'contributions' },
-	{ id: 'contribHouseholds', label: 'Households’ contributions', type: 'contributions' },
-	{ id: 'contribOther', label: 'Other contributions', type: 'contributions' },
-	{ id: 'salesFees', label: 'Sales and fees', type: 'other' },
-	{ id: 'propertyIncome', label: 'Property income', type: 'other' },
-	{ id: 'grants', label: 'Grants and transfers', type: 'other' }
+	{ id: 'taxProperty', label: 'Property and other taxes', type: 'taxes', group: 'otherTaxes' },
+	{
+		id: 'contribEmployers',
+		label: 'Employers’ contributions',
+		type: 'contributions',
+		group: 'socialContributions'
+	},
+	{
+		id: 'contribHouseholds',
+		label: 'Households’ contributions',
+		type: 'contributions',
+		group: 'socialContributions'
+	},
+	{
+		id: 'contribOther',
+		label: 'Other contributions',
+		type: 'contributions',
+		group: 'socialContributions'
+	},
+	{ id: 'salesFees', label: 'Sales and fees', type: 'other', group: 'sales' },
+	{ id: 'propertyIncome', label: 'Property income', type: 'other', group: 'sales' },
+	{ id: 'grants', label: 'Grants and transfers', type: 'other', group: 'transfers' }
 ] as const;
 export type RevenueBase = (typeof REVENUE_BASES)[number]['id'];
 
 /** Revenue items: the outer revenue layer, each under one base. */
 export const REVENUE_ITEMS = [
-	{ id: 'incomePeople', label: 'Income tax on people', base: 'taxIncome' },
-	{ id: 'incomeCorporate', label: 'Corporate tax', base: 'taxIncome' },
-	{ id: 'incomeOther', label: 'Other income taxes', base: 'taxIncome' },
-	{ id: 'vat', label: 'VAT', base: 'taxGoods' },
-	{ id: 'excise', label: 'Excise and import duties', base: 'taxGoods' },
-	{ id: 'goodsOther', label: 'Other taxes on goods and services', base: 'taxGoods' },
-	{ id: 'property', label: 'Property, wealth and capital taxes', base: 'taxProperty' },
-	{ id: 'payroll', label: 'Payroll taxes', base: 'taxProperty' },
-	{ id: 'taxOther', label: 'Other taxes', base: 'taxProperty' },
-	{ id: 'fromEU', label: 'From the EU', base: 'grants' },
-	{ id: 'grantsOther', label: 'Other grants and transfers', base: 'grants' }
+	{ id: 'incomePeople', label: 'Income tax on people', base: 'taxIncome', group: 'incomeTax' },
+	{ id: 'incomeCorporate', label: 'Corporate tax', base: 'taxIncome', group: 'corporateTax' },
+	{ id: 'incomeOther', label: 'Other income taxes', base: 'taxIncome', group: 'otherTaxes' },
+	{ id: 'vat', label: 'VAT', base: 'taxGoods', group: 'vat' },
+	{ id: 'excise', label: 'Excise and import duties', base: 'taxGoods', group: 'otherTaxes' },
+	{
+		id: 'goodsOther',
+		label: 'Other taxes on goods and services',
+		base: 'taxGoods',
+		group: 'otherTaxes'
+	},
+	{
+		id: 'property',
+		label: 'Property, wealth and capital taxes',
+		base: 'taxProperty',
+		group: 'otherTaxes'
+	},
+	{ id: 'payroll', label: 'Payroll taxes', base: 'taxProperty', group: 'otherTaxes' },
+	{ id: 'taxOther', label: 'Other taxes', base: 'taxProperty', group: 'otherTaxes' },
+	{ id: 'fromEU', label: 'From the EU', base: 'grants', group: 'transfers' },
+	{ id: 'grantsOther', label: 'Other grants and transfers', base: 'grants', group: 'transfers' }
 ] as const;
 export type RevenueItem = (typeof REVENUE_ITEMS)[number]['id'];
 
 /** The three revenue types, each the sum of its bases. */
 export const REVENUE_TYPES = [
 	{ id: 'taxes', label: 'Taxes' },
-	{ id: 'contributions', label: 'Social contributions' },
+	{ id: 'contributions', label: 'Social contributions', group: 'socialContributions' },
 	{ id: 'other', label: 'Other revenue' }
 ] as const;
 export type RevenueType = (typeof REVENUE_TYPES)[number]['id'];

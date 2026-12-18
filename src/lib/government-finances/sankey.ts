@@ -9,18 +9,19 @@
 import {
 	ECON_TYPES,
 	REVENUE_BASES,
+	REVENUE_GROUPS,
 	REVENUE_ITEMS,
 	REVENUE_TYPES,
 	type Country,
 	type Detail,
 	type RevenueGroup,
-	type Series,
+	type RevenueType,
 	type Summary
 } from './schema.ts';
-import type { Category, Side } from './view.ts';
+import { at, lower, type Category, type Side } from './view.ts';
 
-export type Kind = 'rtype' | 'rbase' | 'ritem' | 'pool' | 'fn' | 'etype' | 'sub' | 'gap';
-export type Family = 'taxes' | 'contributions' | 'other';
+/** What a node is, where its column can't tell: the budget, a gap node, a function, a type. */
+type Kind = 'pool' | 'gap' | 'fn' | 'etype';
 
 export interface SNode {
 	id: string;
@@ -28,8 +29,9 @@ export interface SNode {
 	/** Million EUR. */
 	value: number;
 	col: number;
-	kind: Kind;
-	family?: Family;
+	/** Gap nodes are borrowing, surplus and net receipts; spending functions include the rest. */
+	kind?: Kind;
+	family?: RevenueType;
 	/** The node it flows into (revenue) or out of (spending), for grouping and ordering. */
 	parent?: string;
 	/** A residual or grouped node ("Other …"), drawn muted. */
@@ -40,12 +42,12 @@ export interface SNode {
 	pick?: { side: Side; id: string };
 }
 
-export interface SLink {
+interface SLink {
 	from: string;
 	to: string;
 	/** Million EUR. */
 	value: number;
-	family?: Family;
+	family?: RevenueType;
 	/** Ribbons into economic types cross-cut the functions: drawn lighter. */
 	cross?: boolean;
 	hatch?: boolean;
@@ -66,12 +68,14 @@ const MIN_ITEM = 0.02;
 /** Parts under 0.05 % of the total are rounding residuals or absent taxes: not drawn. */
 const ZERO = 0.0005;
 
-const at = (s: Series | undefined, i: number) => s?.[i] ?? null;
-
 interface Part {
 	id: string;
 	label: string;
 	value: number;
+	/** A residual or grouped part ("Other …"). */
+	rest?: boolean;
+	/** Its own parts, for the next layer out. */
+	kids?: Part[];
 }
 
 /**
@@ -79,23 +83,18 @@ interface Part {
  * residual "Other" for the gap, largest first with the residual last. A parent with one child
  * shows none, so the branch ends there.
  */
-export function prune(
-	parent: Part,
-	parts: Part[],
-	total: number,
-	group: boolean
-): (Part & { rest?: boolean })[] {
-	const keep: (Part & { rest?: boolean })[] = [];
+export function prune(parent: Part, parts: Part[], total: number, group: boolean): Part[] {
+	const keep: Part[] = [];
 	const small: Part[] = [];
 	for (const p of parts) {
-		if (Math.abs(p.value) < ZERO * total || p.value < 0) continue;
+		if (p.value < ZERO * total) continue;
 		(group && p.value < MIN_ITEM * total ? small : keep).push(p);
 	}
 	keep.sort((a, b) => b.value - a.value);
 	if (small.length > 1) {
 		keep.push({
 			id: `${parent.id}-small`,
-			label: `Other ${lowerFirst(parent.label)}`,
+			label: `Other ${lower(parent.label)}`,
 			value: small.reduce((n, p) => n + p.value, 0),
 			rest: true
 		});
@@ -109,7 +108,7 @@ export function prune(
 		else
 			keep.push({
 				id: `${parent.id}-rest`,
-				label: `Other ${lowerFirst(parent.label)}`,
+				label: `Other ${lower(parent.label)}`,
 				value: gap,
 				rest: true
 			});
@@ -117,41 +116,21 @@ export function prune(
 	return keep.length > 1 ? keep : [];
 }
 
-const lowerFirst = (t: string) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
-
-/** Which summary revenue group a revenue base or item stands for, when it is one group. */
-const GROUP_OF: Record<string, RevenueGroup> = {
-	incomePeople: 'incomeTax',
-	incomeCorporate: 'corporateTax',
-	vat: 'vat',
-	incomeOther: 'otherTaxes',
-	excise: 'otherTaxes',
-	goodsOther: 'otherTaxes',
-	property: 'otherTaxes',
-	payroll: 'otherTaxes',
-	taxOther: 'otherTaxes',
-	taxProperty: 'otherTaxes',
-	contribEmployers: 'socialContributions',
-	contribHouseholds: 'socialContributions',
-	contribOther: 'socialContributions',
-	contributions: 'socialContributions',
-	salesFees: 'sales',
-	propertyIncome: 'sales',
-	grants: 'transfers',
-	fromEU: 'transfers',
-	grantsOther: 'transfers'
-};
-
-/** The summary's seven groups by revenue type, for the view before the detail file loads. */
-const TYPE_OF_GROUP: Record<RevenueGroup, Family> = {
-	incomeTax: 'taxes',
-	corporateTax: 'taxes',
-	vat: 'taxes',
-	otherTaxes: 'taxes',
-	socialContributions: 'contributions',
-	transfers: 'other',
-	sales: 'other'
-};
+/**
+ * The summary revenue group a revenue node stands for, when it is one: a group itself (before the
+ * detail file loads), or a type, base or item with a `group`.
+ */
+const GROUP = new Map<string, RevenueGroup>([
+	...REVENUE_GROUPS.map((g) => [g.id, g.id] as const),
+	...[...REVENUE_TYPES, ...REVENUE_BASES, ...REVENUE_ITEMS].flatMap((x) =>
+		'group' in x ? [[x.id, x.group] as const] : []
+	)
+]);
+/** The revenue group the comparison charts switch to when a revenue node is picked. */
+function pickOf(id: string): SNode['pick'] {
+	const group = GROUP.get(id);
+	return group ? { side: 'revenue', id: group } : undefined;
+}
 
 /**
  * The year's nodes and ribbons. `detail` adds the outer layers; without it (still loading, or
@@ -172,6 +151,13 @@ export function buildModel(
 	const nodes: SNode[] = [];
 	const links: SLink[] = [];
 	const total = Math.max(revenue, spending);
+	/** Adds a node and its ribbon to `parent`: into it on the revenue side, out of it after. */
+	const add = (n: SNode, parent?: string) => {
+		nodes.push(n);
+		if (!parent) return;
+		const ends = n.col < 4 ? { from: n.id, to: parent } : { from: parent, to: n.id };
+		links.push({ ...ends, value: n.value, family: n.family, hatch: n.hatch });
+	};
 
 	// Functions with net receipts (negative) are drawn on the revenue side, never dropped.
 	const fns = s.functions
@@ -182,178 +168,119 @@ export function buildModel(
 	const rev = detail?.revenue;
 	const base = (id: string) => at(rev?.[id as keyof typeof rev], i);
 	const hasBases = !!rev && REVENUE_BASES.some((b) => base(b.id) !== null);
-	type Branch = { part: Part; family: Family; kids: (Part & { kids?: Part[] })[] };
-	const branches: Branch[] = REVENUE_TYPES.map((t) => {
-		let kids: (Part & { kids?: Part[] })[];
-		if (hasBases) {
-			kids = REVENUE_BASES.filter((b) => b.type === t.id).map((b) => ({
-				id: b.id,
-				label: b.label,
-				value: base(b.id) ?? 0,
-				kids: REVENUE_ITEMS.filter((it) => it.base === b.id).map((it) => ({
-					id: it.id,
-					label: it.label,
-					value: base(it.id) ?? 0
+	const branches: (Part & { family: RevenueType })[] = REVENUE_TYPES.map((t) => {
+		const kids: Part[] = hasBases
+			? REVENUE_BASES.filter((b) => b.type === t.id).map((b) => ({
+					id: b.id,
+					label: b.label,
+					value: base(b.id) ?? 0,
+					kids: REVENUE_ITEMS.filter((it) => it.base === b.id).map((it) => ({
+						id: it.id,
+						label: it.label,
+						value: base(it.id) ?? 0
+					}))
 				}))
-			}));
-		} else {
-			kids = s.revenueGroups
-				.filter((g) => TYPE_OF_GROUP[g.id] === t.id)
-				.map((g) => ({ id: g.id, label: g.label, value: at(c.money.revenueGroups[g.id], i) ?? 0 }));
-		}
-		return {
-			part: { id: t.id, label: t.label, value: kids.reduce((n, k) => n + Math.max(0, k.value), 0) },
-			family: t.id,
-			kids
-		};
+			: REVENUE_GROUPS.filter((g) => g.type === t.id).map((g) => ({
+					id: g.id,
+					label: g.label,
+					value: at(c.money.revenueGroups[g.id], i) ?? 0
+				}));
+		const value = kids.reduce((n, k) => n + Math.max(0, k.value), 0);
+		return { id: t.id, label: t.label, value, family: t.id, kids };
 	});
-	const typed = branches.reduce((n, b) => n + b.part.value, 0);
+	const typed = branches.reduce((n, b) => n + b.value, 0);
 	if (typed < revenue * (1 - ZERO)) {
 		// Revenue with no (or a partial) breakdown: one muted node for what isn't split.
 		branches.push({
-			part: {
-				id: 'revenue-rest',
-				label: typed === 0 ? 'Revenue (no breakdown)' : 'Other revenue',
-				value: revenue - typed
+			id: 'revenue-rest',
+			label: typed === 0 ? 'Revenue (no breakdown)' : 'Other revenue',
+			value: revenue - typed,
+			rest: true,
+			family: 'other'
+		});
+	}
+	const largestFirst = <P extends Part>(ps: P[]) => ps.sort((a, b) => b.value - a.value);
+	/**
+	 * A revenue node and its parts, layer by layer outwards, each layer largest first (an
+	 * "Other …" too); only items group small parts.
+	 */
+	const branch = (p: Part, col: number, family: RevenueType, parent?: string) => {
+		const { id, label, value, rest } = p;
+		add({ id, label, value, col, family, parent, rest, pick: pickOf(id) }, parent ?? 'pool');
+		if (col > 1)
+			for (const k of largestFirst(prune(p, p.kids ?? [], revenue, col === 2)))
+				branch(k, col - 1, family, id);
+	};
+	// The gap nodes come after the types.
+	for (const b of largestFirst(branches)) if (b.value >= ZERO * total) branch(b, 3, b.family);
+	for (const f of fns.filter((f) => f.value < 0))
+		add(
+			{
+				id: `${f.id}-net`,
+				label: `${f.label} (net receipts)`,
+				value: -f.value,
+				col: 3,
+				kind: 'gap',
+				rest: true
 			},
-			family: 'other',
-			kids: []
-		});
-	}
-	for (const b of branches) {
-		if (b.part.value < ZERO * total) continue;
-		const rest = b.part.id === 'revenue-rest';
-		nodes.push({
-			...b.part,
-			col: 3,
-			kind: 'rtype',
-			family: b.family,
-			rest,
-			pick: GROUP_OF[b.part.id] ? { side: 'revenue', id: GROUP_OF[b.part.id] } : undefined
-		});
-		links.push({ from: b.part.id, to: 'pool', value: b.part.value, family: b.family });
-		for (const k of prune(b.part, b.kids, revenue, false)) {
-			const groupPick =
-				GROUP_OF[k.id] ?? (s.revenueGroups.some((g) => g.id === k.id) ? k.id : undefined);
-			nodes.push({
-				id: k.id,
-				label: k.label,
-				value: k.value,
-				col: 2,
-				kind: 'rbase',
-				family: b.family,
-				parent: b.part.id,
-				rest: k.rest,
-				pick: groupPick ? { side: 'revenue', id: groupPick } : undefined
-			});
-			links.push({ from: k.id, to: b.part.id, value: k.value, family: b.family });
-			const src = b.kids.find((x) => x.id === k.id);
-			for (const it of prune(k, src?.kids ?? [], revenue, true)) {
-				nodes.push({
-					id: it.id,
-					label: it.label,
-					value: it.value,
-					col: 1,
-					kind: 'ritem',
-					family: b.family,
-					parent: k.id,
-					rest: it.rest,
-					pick: GROUP_OF[it.id] ? { side: 'revenue', id: GROUP_OF[it.id] } : undefined
-				});
-				links.push({ from: it.id, to: k.id, value: it.value, family: b.family });
-			}
-		}
-	}
-	for (const f of fns.filter((f) => f.value < 0)) {
-		nodes.push({
-			id: `${f.id}-net`,
-			label: `${f.label} (net receipts)`,
-			value: -f.value,
-			col: 3,
-			kind: 'gap',
-			rest: true
-		});
-		links.push({ from: `${f.id}-net`, to: 'pool', value: -f.value });
-	}
-	if (balance < 0) {
-		nodes.push({
-			id: 'borrowing',
-			label: 'Borrowing',
-			value: -balance,
-			col: 3,
-			kind: 'gap',
-			hatch: true
-		});
-		links.push({ from: 'borrowing', to: 'pool', value: -balance, hatch: true });
-	}
+			'pool'
+		);
+	if (balance < 0)
+		add(
+			{ id: 'borrowing', label: 'Borrowing', value: -balance, col: 3, kind: 'gap', hatch: true },
+			'pool'
+		);
 
 	// ---- Spending: functions (col 5) → economic types or sub-functions (col 6)
 	const spent = fns.filter((f) => f.value > 0).sort((a, b) => b.value - a.value);
 	const fnSum =
 		spent.reduce((n, f) => n + f.value, 0) +
 		fns.filter((f) => f.value < 0).reduce((n, f) => n - f.value, 0);
-	for (const f of spent) {
-		if (f.value < ZERO * total) continue;
-		nodes.push({
-			id: f.id,
-			label: f.label,
-			value: f.value,
-			col: 5,
-			kind: 'fn',
-			pick: { side: 'spending', id: f.id }
-		});
-		links.push({ from: 'pool', to: f.id, value: f.value });
-	}
+	for (const f of spent)
+		if (f.value >= ZERO * total)
+			add(
+				{
+					id: f.id,
+					label: f.label,
+					value: f.value,
+					col: 5,
+					kind: 'fn',
+					pick: { side: 'spending', id: f.id }
+				},
+				'pool'
+			);
 	const gap = spending - fnSum;
 	if (spent.length === 0 || gap >= ZERO * total) {
 		const none = spent.length === 0;
-		nodes.push({
-			id: 'spending-rest',
-			label: none ? 'Spending (no breakdown)' : 'Other spending',
-			value: none ? spending : gap,
-			col: 5,
-			kind: 'fn',
-			rest: true
-		});
-		links.push({ from: 'pool', to: 'spending-rest', value: none ? spending : gap });
+		add(
+			{
+				id: 'spending-rest',
+				label: none ? 'Spending (no breakdown)' : 'Other spending',
+				value: none ? spending : gap,
+				col: 5,
+				kind: 'fn',
+				rest: true
+			},
+			'pool'
+		);
 	}
-	if (balance > 0) {
-		nodes.push({
-			id: 'surplus',
-			label: 'Surplus',
-			value: balance,
-			col: 5,
-			kind: 'gap',
-			hatch: true
-		});
-		links.push({ from: 'pool', to: 'surplus', value: balance, hatch: true });
-	}
+	if (balance > 0)
+		add(
+			{ id: 'surplus', label: 'Surplus', value: balance, col: 5, kind: 'gap', hatch: true },
+			'pool'
+		);
 
 	let last: Model['last'] = 'none';
 	const drawn = new Set(nodes.filter((n) => n.kind === 'fn' && !n.rest).map((n) => n.id));
 	// All functions' sub-functions at once (no economic types published) group the small ones;
 	// one picked function shows all of its own.
-	const subsOf = (id: string, value: number, group: boolean) =>
-		prune(
-			{ id, label: s.functions.find((f) => f.id === id)?.label ?? id, value },
-			s.subFunctions
-				.filter((sf) => sf.id.startsWith(id))
-				.map((sf) => ({ id: sf.id, label: sf.label, value: at(detail?.functions[sf.id], i) ?? 0 })),
-			spending,
-			group
-		);
 	const addSubs = (id: string, value: number, group = false) => {
-		for (const sf of subsOf(id, value, group)) {
-			nodes.push({
-				id: sf.id,
-				label: sf.label,
-				value: sf.value,
-				col: 6,
-				kind: 'sub',
-				parent: id,
-				rest: sf.rest
-			});
-			links.push({ from: id, to: sf.id, value: sf.value });
+		const parts = s.subFunctions
+			.filter((sf) => sf.id.startsWith(id))
+			.map((sf) => ({ id: sf.id, label: sf.label, value: at(detail?.functions[sf.id], i) ?? 0 }));
+		const label = s.functions.find((f) => f.id === id)?.label ?? id;
+		for (const sf of prune({ id, label, value }, parts, spending, group)) {
+			add({ id: sf.id, label: sf.label, value: sf.value, col: 6, parent: id, rest: sf.rest }, id);
 			last = 'subs';
 		}
 	};
@@ -373,28 +300,15 @@ export function buildModel(
 				.filter((p) => p.x > 0);
 			const v = parts.reduce((n, p) => n + p.x, 0);
 			if (v < ZERO * total) continue;
-			for (const p of parts)
-				links.push({ from: p.f, to: t.id, value: p.x, cross: true, hatch: t.id === 'interest' });
-			nodes.push({
-				id: t.id,
-				label: t.label,
-				value: v,
-				col: 6,
-				kind: 'etype',
-				hatch: t.id === 'interest'
-			});
+			const hatch = t.id === 'interest';
+			for (const p of parts) links.push({ from: p.f, to: t.id, value: p.x, cross: true, hatch });
+			add({ id: t.id, label: t.label, value: v, col: 6, kind: 'etype', hatch });
 		}
 	} else if (detail) {
 		for (const f of spent) if (drawn.has(f.id)) addSubs(f.id, f.value, true);
 	}
 
-	nodes.push({
-		id: 'pool',
-		label: 'Budget',
-		value: Math.max(revenue + Math.max(0, -balance), spending + Math.max(0, balance)),
-		col: 4,
-		kind: 'pool'
-	});
+	add({ id: 'pool', label: 'Budget', value: total, col: 4, kind: 'pool' });
 	return { nodes, links, revenue, spending, balance, last };
 }
 
@@ -402,9 +316,9 @@ export function buildModel(
 
 export const W = 1120;
 /** Left edge of each column's nodes. The gap before the functions holds their labels. */
-export const X: Record<number, number> = { 1: 172, 2: 336, 3: 462, 4: 560, 5: 808, 6: 950 };
-export const NODE = 16;
-export const POOL = 22;
+const X: Record<number, number> = { 1: 172, 2: 336, 3: 462, 4: 560, 5: 808, 6: 950 };
+const NODE = 16;
+const POOL = 22;
 /** Room at the top for the column heads and the budget's label. */
 const TOP = 66;
 const GAP = 8;
@@ -414,22 +328,19 @@ const POOL_H = 560;
 const INSET = 0.5;
 const MIN_RIBBON = 0.6;
 
-export const FONT = {
-	totalName: 15,
-	totalValue: 22,
-	subName: 13,
-	subValue: 12.5,
-	leafName: 12,
-	leafValue: 11.5,
-	head: 11
+/** Name and value sizes in px, per tier. */
+const FONT = {
+	total: { name: 15, value: 22 },
+	sub: { name: 13, value: 12.5 },
+	leaf: { name: 12, value: 11.5 }
 };
+/** Line height, as a multiple of the font size. */
 const LINE = 1.3;
 
-/** Text width in px, a Noto/system sans estimate; the spec's overlap check uses the same. */
-export const textWidth = (t: string, size: number, bold = false) =>
-	t.length * size * (bold ? 0.6 : 0.55);
+/** Text width in px, a Noto/system sans estimate; label boxes and wrapping use it. */
+const textWidth = (t: string, size: number, bold = false) => t.length * size * (bold ? 0.6 : 0.55);
 
-export function wrap(t: string, size: number, max: number, bold = true): string[] {
+function wrap(t: string, size: number, max: number, bold = true): string[] {
 	const out: string[] = [];
 	let cur = '';
 	for (const w of t.split(' ')) {
@@ -443,15 +354,18 @@ export function wrap(t: string, size: number, max: number, bold = true): string[
 	return out;
 }
 
-export type Place = 'above' | 'top' | 'left' | 'right';
-export interface Label {
+type Place = 'above' | 'top' | 'left' | 'right';
+interface Label {
 	place: Place;
 	/** The name, wrapped to its lane. */
 	name: string[];
 	/** The value, with its share on the same line or the next. */
 	values: string[];
-	share: string;
 	tier: 'total' | 'sub' | 'leaf';
+	/** Font sizes in px, and the line height as a multiple of them. */
+	nameSize: number;
+	valueSize: number;
+	line: number;
 	/** Anchor point: x of the text, y of the first baseline. */
 	x: number;
 	y: number;
@@ -459,7 +373,7 @@ export interface Label {
 	height: number;
 }
 
-export interface Placed extends SNode {
+interface Placed extends SNode {
 	x: number;
 	y: number;
 	w: number;
@@ -468,7 +382,7 @@ export interface Placed extends SNode {
 	text: Label;
 }
 
-export interface Ribbon {
+interface Ribbon {
 	d: string;
 	link: SLink;
 }
@@ -492,9 +406,9 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 	const k = POOL_H / Math.max(1, m.nodes.find((n) => n.kind === 'pool')!.value);
 	const share = (n: SNode) => {
 		if (n.kind === 'pool') return '';
-		const of = n.col < 4 || n.id === 'surplus' ? m.revenue : m.spending;
-		const p = (100 * n.value) / of;
-		return `${p < 10 ? p.toFixed(1) : Math.round(p)}% of ${n.col < 4 || n.id === 'surplus' ? 'revenue' : 'spending'}`;
+		const revenue = n.col < 4 || n.id === 'surplus';
+		const p = (100 * n.value) / (revenue ? m.revenue : m.spending);
+		return `${p < 10 ? p.toFixed(1) : Math.round(p)}% of ${revenue ? 'revenue' : 'spending'}`;
 	};
 
 	// Label text and size per node.
@@ -506,10 +420,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 		// for the bases and functions in the free space to their left, over their own ribbons.
 		const place: Place =
 			n.col === 6 ? 'right' : n.kind === 'pool' ? 'top' : n.col === 3 ? 'above' : 'left';
-		const nameSize =
-			tier === 'total' ? FONT.totalName : tier === 'sub' ? FONT.subName : FONT.leafName;
-		const valueSize =
-			tier === 'total' ? FONT.totalValue : tier === 'sub' ? FONT.subValue : FONT.leafValue;
+		const { name: nameSize, value: valueSize } = FONT[tier];
 		const lane =
 			n.col === 1
 				? X[1] - 10
@@ -522,10 +433,9 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 							: 200;
 		const name = n.kind === 'pool' ? ['Budget'] : wrap(n.label, nameSize, lane);
 		const value = format(n.value);
-		const sh = share(n);
 		// "€2,204 · 21% of revenue" on one line where it fits the lane, else on two.
-		const one = n.kind === 'pool' ? [value] : [`${value} · ${sh}`];
-		const values = textWidth(one[0], valueSize, tier !== 'leaf') <= lane ? one : [value, sh];
+		const one = n.kind === 'pool' ? [value] : [`${value} · ${share(n)}`];
+		const values = textWidth(one[0], valueSize, tier !== 'leaf') <= lane ? one : [value, share(n)];
 		const width = Math.max(
 			...name.map((l) => textWidth(l, nameSize, true)),
 			...values.map((l) => textWidth(l, valueSize, tier !== 'leaf'))
@@ -537,7 +447,19 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 			y: 0,
 			w: n.kind === 'pool' ? POOL : NODE,
 			h,
-			text: { place, name, values, share: sh, tier, x: 0, y: 0, width, height }
+			text: {
+				place,
+				name,
+				values,
+				tier,
+				nameSize,
+				valueSize,
+				line: LINE,
+				x: 0,
+				y: 0,
+				width,
+				height
+			}
 		};
 	});
 
@@ -565,56 +487,35 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 		});
 		return ys;
 	};
-	const extent = (ps: Placed[], ys: number[]) => {
+	const extent = (ps: Placed[], ys: number[]): [number, number] => {
 		const bs = ps.map((p, idx) => box(p, ys[idx]));
 		return [Math.min(...bs.map((b) => b[0])), Math.max(...bs.map((b) => b[1]))];
 	};
 
-	// Column order: revenue in tree order with the gap nodes last; spending largest first.
-	const colNodes = (c: number) => {
-		const ps = placed.filter((p) => p.col === c);
-		if (c <= 3) {
-			const order = (p: Placed): number[] => {
-				const parent = p.parent ? byId.get(p.parent) : undefined;
-				return [...(parent ? order(parent) : []), p.kind === 'gap' ? 1e9 : -p.value];
-			};
-			const key = new Map(ps.map((p) => [p.id, order(p)]));
-			return ps.sort((a, b) => {
-				const ka = key.get(a.id)!;
-				const kb = key.get(b.id)!;
-				for (let j = 0; j < Math.min(ka.length, kb.length); j++)
-					if (ka[j] !== kb[j]) return ka[j] - kb[j];
-				return ka.length - kb.length;
-			});
-		}
-		return ps;
-	};
-
+	// Columns in model order: revenue in tree order, largest first, with the gap nodes last;
+	// spending largest first.
+	const colNodes = (c: number) => placed.filter((p) => p.col === c);
 	const columns = new Map([2, 3, 4, 5, 6].map((c) => [c, colNodes(c)]));
 	const packed = new Map([...columns].map(([c, ps]) => [c, pack(ps)]));
-	const heights = [...columns].map(([c, ps]) =>
-		ps.length ? extent(ps, packed.get(c)!)[1] - extent(ps, packed.get(c)!)[0] : 0
+	const extents = new Map(
+		[...columns].filter(([, ps]) => ps.length).map(([c, ps]) => [c, extent(ps, packed.get(c)!)])
 	);
-	const hMax = Math.max(...heights);
+	const hMax = Math.max(
+		...[...columns].map(([c]) => (extents.has(c) ? extents.get(c)![1] - extents.get(c)![0] : 0))
+	);
 	const mid = TOP + hMax / 2;
-	for (const [c, ps] of columns) {
-		if (!ps.length) continue;
-		const [lo, hi] = extent(ps, packed.get(c)!);
+	for (const [c, [lo, hi]] of extents) {
 		const off = mid - (lo + hi) / 2;
-		ps.forEach((p, idx) => (p.y = packed.get(c)![idx] + off));
+		columns.get(c)!.forEach((p, idx) => (p.y = packed.get(c)![idx] + off));
 	}
 	// Column 1: each item group centred on its base's ribbon slots, then kept apart.
 	const c1 = colNodes(1);
 	if (c1.length) {
+		const slot = new Map<string, number>();
 		const want = c1.map((p) => {
-			const sibs = c1.filter((x) => x.parent === p.parent);
-			const parent = byId.get(p.parent!)!;
-			let acc = parent.y;
-			for (const s of sibs) {
-				if (s === p) return acc + p.h / 2;
-				acc += s.h;
-			}
-			return acc;
+			const y = slot.get(p.parent!) ?? byId.get(p.parent!)!.y;
+			slot.set(p.parent!, y + p.h);
+			return y + p.h / 2;
 		});
 		let ys = pack(c1, want);
 		const [, hi] = extent(c1, ys);
@@ -645,9 +546,14 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 	const end = new Map<SLink, number>();
 	const outs = new Map<string, SLink[]>();
 	const ins = new Map<string, SLink[]>();
+	const push = (map: Map<string, SLink[]>, id: string, l: SLink) => {
+		const ls = map.get(id);
+		if (ls) ls.push(l);
+		else map.set(id, [l]);
+	};
 	for (const l of m.links) {
-		outs.set(l.from, [...(outs.get(l.from) ?? []), l]);
-		ins.set(l.to, [...(ins.get(l.to) ?? []), l]);
+		push(outs, l.from, l);
+		push(ins, l.to, l);
 	}
 	const stackAt = (
 		p: Placed,

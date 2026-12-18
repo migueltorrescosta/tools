@@ -14,8 +14,11 @@ import {
 	COUNTRIES,
 	ECON_TYPES,
 	REVENUE_BASES,
+	REVENUE_GROUPS,
 	REVENUE_ITEMS,
 	type Detail,
+	type RevenueBase,
+	type RevenueGroup,
 	type SourceFile,
 	type SourceInfo,
 	type Summary
@@ -493,26 +496,23 @@ describe('government finances data', () => {
 	});
 
 	it('refines the revenue groups with the revenue bases', () => {
+		// Taxes compare as one (taxIncome and taxGoods span several groups); the rest group by group.
+		const ofGroup = (g: (typeof REVENUE_GROUPS)[number]) => (g.type === 'taxes' ? 'taxes' : g.id);
+		const ofBase = (b: (typeof REVENUE_BASES)[number]) =>
+			b.type === 'taxes' ? 'taxes' : 'group' in b ? b.group : undefined;
+		const pairs = [...new Set(REVENUE_GROUPS.map(ofGroup))].map(
+			(k): [string, RevenueGroup[], RevenueBase[]] => [
+				k,
+				REVENUE_GROUPS.filter((g) => ofGroup(g) === k).map((g) => g.id),
+				REVENUE_BASES.filter((b) => ofBase(b) === k).map((b) => b.id)
+			]
+		);
 		const off: string[] = [];
 		summary.countries.forEach((c, k) => {
 			const r = details[k].revenue;
 			if (!r) return;
 			const g = c.money.revenueGroups;
 			const at = (s: (number | null)[] | undefined, i: number) => s?.[i] ?? 0;
-			const pairs: [string, (keyof typeof g)[], (keyof typeof r)[]][] = [
-				[
-					'taxes',
-					['incomeTax', 'corporateTax', 'vat', 'otherTaxes'],
-					['taxIncome', 'taxGoods', 'taxProperty']
-				],
-				[
-					'contributions',
-					['socialContributions'],
-					['contribEmployers', 'contribHouseholds', 'contribOther']
-				],
-				['sales', ['sales'], ['salesFees', 'propertyIncome']],
-				['transfers', ['transfers'], ['grants']]
-			];
 			r.taxIncome?.forEach((x, i) => {
 				if (x === null) return;
 				for (const [name, groups, bases] of pairs) {

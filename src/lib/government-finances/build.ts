@@ -1839,7 +1839,7 @@ export function buildAll(
 			generated,
 			firstYear: FIRST_YEAR,
 			lastYear,
-			revenueGroups: [...REVENUE_GROUPS],
+			revenueGroups: REVENUE_GROUPS.map(({ id, label }) => ({ id, label })),
 			functions: [...FUNCTIONS],
 			subFunctions: SUB_FUNCTIONS,
 			methodNotes: METHOD_NOTES,

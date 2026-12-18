@@ -39,6 +39,7 @@
 		hasUnit,
 		inUnit,
 		isMoney,
+		lower,
 		overTime,
 		per100,
 		ranking,
@@ -142,9 +143,6 @@
 				: '';
 		return `In ${v.year}, ${country.name}’s government collected ${money(revenue)}${per}${bal}.${most}${instead}`;
 	});
-
-	/** Lower case for mid-sentence, except an acronym such as VAT. */
-	const lower = (t: string) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
 
 	function pick(side: Side, id: string) {
 		v[side] = (v[side] === id ? 'total' : id) as Category;
