@@ -902,14 +902,10 @@ function eurostatMoney(r: Reader): Money {
 	const layers: Layers = {
 		taxIncome: orElse(m('D51REC'), t('D51')),
 		taxGoods: minus(D21, D214C),
-		excise: map2(t('D214A'), zeroIfMissing(t('D212'), t('D214A')), (a, b) => a + b),
+		excise: plus(t('D214A'), zeroIfMissing(t('D212'), t('D214A'))),
 		property: sumSome(t('D29A'), t('D59A'), m('D91REC'), t('D214C')),
 		payroll: t('D29C'),
-		employers: map2(
-			orElse(m('D611REC'), t('D611')),
-			zeroIfMissing(t('D612'), m('D61REC')),
-			(a, b) => a + b
-		),
+		employers: plus(orElse(m('D611REC'), t('D611')), zeroIfMissing(t('D612'), m('D61REC'))),
 		households: orElse(m('D613REC'), t('D613')),
 		propertyIncome: m('D4REC'),
 		fromEU: sumSome(m('D7REC_S212'), m('D9REC_S212')),
@@ -986,7 +982,7 @@ function oecdMoney(r: Reader): Money {
 		excise: none,
 		property: none,
 		payroll: none,
-		employers: map2(x('D611'), zeroIfMissing(x('D612_D614'), x('D611')), (a, b) => a + b),
+		employers: plus(x('D611'), zeroIfMissing(x('D612_D614'), x('D611'))),
 		households: x('D613'),
 		propertyIncome: x('D4'),
 		fromEU: none,
@@ -1182,7 +1178,7 @@ function imfMoney(r: Reader): Money {
 	const layers: Layers = {
 		taxIncome: G111,
 		taxGoods: plus(s('G114'), G115),
-		excise: map2(s('G1142'), zeroIfMissing(s('G115'), s('G1142')), (a, b) => a + b),
+		excise: plus(s('G1142'), zeroIfMissing(s('G115'), s('G1142'))),
 		property: s('G113'),
 		payroll: s('G112'),
 		employers: sumSome(s('G1212'), s('G1222'), s('G1223')),
@@ -1798,12 +1794,11 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 		functions: l2,
 		...(hasLayers ? { revenue: revenueLayersOut } : {}),
 		...(hasTypes ? { types } : {}),
-		// Every source behind the detail file: sub-functions, then revenue layers, then types.
+		// Every source behind the detail file: sub-functions and types, then revenue layers.
 		sources: [
 			...new Set([
-				...(Object.keys(l2).length ? (sources.functions ?? []) : []),
-				...(hasLayers ? (money.layers?.sources ?? []) : []),
-				...(hasTypes ? (sources.functions ?? []) : [])
+				...(Object.keys(l2).length || hasTypes ? (sources.functions ?? []) : []),
+				...(hasLayers ? (money.layers?.sources ?? []) : [])
 			])
 		],
 		flags: detailFlags
