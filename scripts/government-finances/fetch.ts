@@ -41,6 +41,7 @@ import {
 } from '../../src/lib/government-finances/queries.ts';
 import {
 	formatSourceFile,
+	householdSources,
 	roundSignificant,
 	yearRanges
 } from '../../src/lib/government-finances/build.ts';
@@ -486,8 +487,14 @@ function eurostatDenominators(c: CountryInfo, shared: Shared): SourceSeries[] {
 			: []),
 		...series('prc_ppp_ind', 'PLI_EU27_2020', 'INDEX'),
 		...series('prc_hicp_aind', 'CP00', 'INDEX'),
-		...series('lfst_hhnhtych', 'HH', 'THS_HH'),
-		...series('ilc_lvph01', 'HH_SIZE', 'PERSON')
+		// Eurostat's households only where the country's household rule reads them (the Eurostat
+		// datasets are one request for every geo, so they are still asked for all).
+		...[
+			['lfst_hhnhtych', 'HH', 'THS_HH'],
+			['ilc_lvph01', 'HH_SIZE', 'PERSON']
+		]
+			.filter(([dataset]) => householdSources(c.id).includes(`eurostat:${dataset}`))
+			.flatMap(([dataset, code, unit]) => series(dataset, code, unit))
 	];
 }
 

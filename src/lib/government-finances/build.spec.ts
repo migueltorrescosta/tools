@@ -6,6 +6,7 @@ import {
 	buildCountry,
 	formatDetail,
 	formatSummary,
+	householdSources,
 	imfCofog,
 	sumIssues,
 	unexplained
@@ -606,6 +607,12 @@ describe('government finances data', () => {
 		expect(files.map((f) => f.country).sort()).toEqual(COUNTRIES.map((c) => c.id).sort());
 	});
 
+	it('keeps Eurostat household series only where the household rule reads them', () => {
+		for (const f of files)
+			for (const s of f.series)
+				if (['eurostat:lfst_hhnhtych', 'eurostat:ilc_lvph01'].includes(s.source))
+					expect(householdSources(f.country), `${f.country} ${s.source}`).toContain(s.source);
+	});
 	it('matches a rebuild from the sources', () => {
 		const rebuilt = buildAll(files, summary.generated);
 		expect(formatSummary(rebuilt.summary)).toBe(summaryText);

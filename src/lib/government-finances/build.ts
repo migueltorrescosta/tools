@@ -1636,6 +1636,11 @@ const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
 	}
 };
 const householdRule = (country: string) => HOUSEHOLD_RULES[country] ?? EU_HOUSEHOLDS;
+/** The sources a country's household rule reads (fetch.ts keeps no others for households). */
+export const householdSources = (country: string): string[] => {
+	const rule = householdRule(country);
+	return [...rule.counts.map((c) => c.source), ...(rule.sizeSources ?? []).map((s) => s.source)];
+};
 
 /** "b" where a series moves by more than `limit` from one year to the next. */
 const jumps = (a: V, years: number[], limit: number): Record<string, string> => {
