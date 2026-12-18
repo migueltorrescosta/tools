@@ -97,3 +97,12 @@ Revenue and its groups match ONS ESA Table 2 exactly for 1995–2025. COFOG shar
 2. **Low, gap:** there are no households for 2020–2024, while population runs to 2024. ONS Families and Households has the UK series. The plan's one-source rule may argue for leaving the gap; if so, add a note.
 3. **Low, source one-offs:** transfers jump in 2005 (BNFL liabilities, D99 8.3 bn) and 2022 (D99 20.9 bn). Sales jump in 2013 (APF transfers to HM Treasury as D42, 20.7 bn). These are real ESA recordings, but citizens may misread them. Consider page notes for these years.
 4. **Low, wording:** change the note to say that Eurostat no longer publishes any UK government series (not only "after 2020"), so OECD is used for all years.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+Households now come from the ONS for the whole series (owner): Families and households in the UK, sheet 5 (households by size, UK), the "All households" row under the "<year> Estimate" headers, thousands, April-June (LFS), read from the .xlsx linked on the dataset page (today `familiesandhouseholdsuk2025.xlsx`). It replaces Eurostat `lfst_hhnhtych` (2005-2019) and the 2005 estimate.
+
+- Checked against the workbook: 2005 25,217, 2010 26,240, 2015 27,046, 2019 27,824, 2020 27,893, 2025 29,003 thousand, all as expected (the summary keeps 4 significant digits: 25,220,000 …).
+- 2005-2025: 21 years, all counted, none estimated. Per household now works in 2020-2025 too.
+- Break flagged in 2011 (ONS definition change); a country note says the ONS reweighted 2020 and 2021 for the pandemic. Population ÷ households stays between 2.38 and 2.42.
+- Against the old Eurostat counts the ONS series is 3-4 % lower (2005: 26.31 against 25.22 million), a level difference of definition, not a trend.

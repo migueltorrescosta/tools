@@ -6,6 +6,7 @@ import {
 	buildCountry,
 	formatDetail,
 	formatSummary,
+	householdSources,
 	imfCofog,
 	sumIssues,
 	unexplained
@@ -23,7 +24,8 @@ import {
 	type SourceInfo,
 	type Summary
 } from './schema.ts';
-import { SOURCES, countryQueries, fillTemplate } from './queries.ts';
+import { NATIONAL_QUERIES, SOURCES, countryQueries, fillTemplate } from './queries.ts';
+import type { ManualSeries } from './national.ts';
 
 const DATA = 'src/routes/government-finances/data';
 const SOURCE_DIR = join(DATA, 'sources');
@@ -40,6 +42,7 @@ const detailTexts = summary.countries.map((c) =>
 	readFileSync(join(DATA, 'detail', `${c.id}.json`), 'utf8')
 );
 const details = detailTexts.map((t) => JSON.parse(t) as Detail);
+const manual = read<{ series: ManualSeries[] }>(join(SOURCE_DIR, 'manual.json')).series;
 
 describe('imfCofog', () => {
 	it.each([
@@ -174,24 +177,225 @@ describe('build rules', () => {
 		expect(sum).toBe(100);
 	});
 
-	it('shows no revenue groups in a year without total revenue (LI taxes before WEO revenue)', () => {
-		const rs = (code: string, values: Record<string, number>) =>
-			imf(code, values, undefined, 'oecd:rs_global');
-		const weo = (code: string, values: Record<string, number>) =>
-			imf(code, values, undefined, 'imf:weo');
-		const { country } = buildCountry(
-			file('LI', 'EUR', [
-				weo('GGX', { 2011: 90 }),
-				weo('GGR', { 2010: 50, 2011: 100 }),
-				rs('TOTALTAX', { 2010: 50, 2011: 80 }),
-				rs('1100', { 2010: 20, 2011: 30 })
-			]),
+	it('maps the Liechtenstein Finanzstatistik, unconsolidated, with OECD tax splits', () => {
+		const li = (code: string, values: Record<string, number>, source = 'etab:501.021') =>
+			imf(code, values, undefined, source);
+		const { country, detail } = buildCountry(
+			{
+				...file('LI', 'EUR', [
+					li('Einnahmen', { 2011: 100 }),
+					li('Steuern', { 2010: 70, 2011: 60 }),
+					li('Direkte Steuern', { 2011: 40 }),
+					li('Indirekte Steuern', { 2011: 19 }),
+					li('Kapitalsteuern', { 2011: 1 }),
+					li('Sozialbeiträge', { 2011: 20 }),
+					li('Verkäufe', { 2011: 5 }),
+					li('Sonstige laufende Einnahmen', { 2011: 14 }),
+					li('Vermögenstransfereinnahmen', { 2011: 1 }),
+					li('Ausgaben', { 2011: 90 }),
+					li('Finanzierungssaldo (+)/(-)', { 2011: 10 }),
+					li('Transfereinnahmen innerstaatlich', { 2011: 12 }),
+					li('TOTAL', { 2011: 90 }, 'etab:501.031'),
+					li('GF01', { 2011: 30 }, 'etab:501.031'),
+					li('GF10', { 2011: 60 }, 'etab:501.031'),
+					li('GF10.Sozialleistungen', { 2011: 50 }, 'etab:501.032'),
+					li('GF10.Sonstige laufende Ausgaben', { 2011: 6 }, 'etab:501.032'),
+					li('GF10.Vermögenstransferausgaben', { 2011: 4 }, 'etab:501.032'),
+					// OECD taxes in a year without the national revenue are not shown.
+					li('1100', { 2010: 20, 2011: 15 }, 'oecd:rs_global'),
+					li('1200', { 2011: 10 }, 'oecd:rs_global'),
+					li('5111', { 2011: 12 }, 'oecd:rs_global')
+				]),
+				method: 'ESA2010'
+			},
 			2010,
 			2011
 		);
+		const g = country.money.revenueGroups;
 		expect(country.money.revenue).toEqual([null, 100]);
-		expect(country.money.revenueGroups.incomeTax).toEqual([null, 30]);
-		expect(country.money.revenueGroups.otherTaxes).toEqual([null, 50]);
+		expect(g.incomeTax).toEqual([null, 15]);
+		expect(g.otherTaxes).toEqual([null, 60 - 15 - 10 - 12]);
+		expect(g.sales).toEqual([null, 19]);
+		expect(g.transfers).toEqual([null, 1]);
+		expect(country.money.functions.GF10).toEqual([null, 60]);
+		expect(country.money.functions.GF02).toBeUndefined();
+		expect(detail.types?.GF10?.transfers).toEqual([null, 10]);
+		expect(detail.revenue?.taxIncome).toEqual([null, 40]);
+		expect(detail.revenue?.incomeOther).toEqual([null, 15]);
+		expect(detail.revenue?.goodsOther).toEqual([null, 7]);
+		expect(detail.revenue?.taxProperty).toEqual([null, 1]);
+		expect(country.notes.join(' ')).toContain('(million CHF): 2011 12.');
+	});
+
+	it('keeps LI sales when one of its parts is missing, so the groups still add up', () => {
+		const li = (code: string, values: Record<string, number>) =>
+			imf(code, values, undefined, 'etab:501.021');
+		const { country } = buildCountry(
+			{
+				...file('LI', 'EUR', [
+					li('Einnahmen', { 2011: 100, 2012: 100, 2013: 100 }),
+					li('Steuern', { 2011: 60, 2012: 60, 2013: 60 }),
+					li('Sozialbeiträge', { 2011: 20, 2012: 20, 2013: 20 }),
+					li('Verkäufe', { 2011: 5 }),
+					li('Sonstige laufende Einnahmen', { 2011: 14, 2012: 13, 2013: 13 }),
+					li('Vermögenstransfereinnahmen', { 2011: 1, 2012: 1 }),
+					li('Ausgaben', { 2011: 90, 2012: 90, 2013: 90 })
+				]),
+				method: 'ESA2010'
+			},
+			2011,
+			2013
+		);
+		const g = country.money.revenueGroups;
+		// 2012: what revenue leaves, 100 - 60 - 20 - 1, so the groups add up; 2013 (no transfers
+		// either): the published part alone.
+		expect(g.sales).toEqual([19, 19, 13]);
+		const sum = (i: number) =>
+			(['otherTaxes', 'socialContributions', 'sales', 'transfers'] as const).reduce(
+				(a, k) => a + (g[k]?.[i] ?? 0),
+				0
+			);
+		expect(sum(1)).toBe(100);
+		const notes = country.notes.join(' ');
+		expect(notes).toContain(
+			'In 2012, Verkäufe or Sonstige laufende Einnahmen is not published: Sales, fees and property income is revenue less the other groups there.'
+		);
+		expect(notes).toContain(
+			'In 2013, Verkäufe or Sonstige laufende Einnahmen is not published: Sales, fees and property income is the published part alone there.'
+		);
+	});
+
+	it('takes national household counts and estimates from count-based sizes (LI)', () => {
+		const { country } = buildCountry(
+			{
+				...file('LI', 'EUR', [
+					imf('Ausgaben', { 2010: 1, 2011: 1, 2012: 1, 2013: 1 }, undefined, 'etab:501.021'),
+					{
+						source: 'eurostat:demo_pjan',
+						code: 'POP',
+						unit: 'PERSON',
+						values: { 2010: 2000, 2011: 2050, 2012: 2100, 2013: 2150 }
+					},
+					{ source: 'etab:251.001d', code: 'HH', unit: 'THS_HH', values: { 2010: 1 } },
+					{
+						source: 'etab:411.222',
+						code: 'HH',
+						unit: 'THS_HH',
+						values: { 2010: 0.9, 2012: 1 },
+						// 2010 comes from the census, so the register's 2010 flag is not passed through.
+						flags: { 2010: 'p', 2012: 'e' }
+					}
+				]),
+				method: 'ESA2010'
+			},
+			2010,
+			2013
+		);
+		// 2010 census (size 2), 2012 register (size 2.1): 2011 at size 2.05, 2013 held at 2.1.
+		expect(country.denominators.households).toEqual([1000, 1000, 1000, 1024]);
+		expect(country.denominators.householdsEstimated).toEqual([2011, 2013]);
+		expect(country.flags.households).toEqual({ 2012: 'de' });
+		expect(country.sources.households).toEqual([
+			'etab:251.001d',
+			'etab:411.222',
+			'eurostat:demo_pjan'
+		]);
+	});
+
+	it('scales GE survey sizes by the census household size, not the population', () => {
+		const { country } = buildCountry(
+			file('GE', 'EUR', [
+				imf('G2M', { 2014: 1, 2015: 1 }),
+				{
+					source: 'eurostat:demo_pjan',
+					code: 'POP',
+					unit: 'PERSON',
+					values: { 2014: 4000, 2015: 3000 }
+				},
+				{
+					...imf('INC_PER_HH', { 2014: 400, 2015: 300 }, undefined, 'geostat:income'),
+					unit: 'NAC'
+				},
+				{
+					...imf('INC_PER_PERSON', { 2014: 100, 2015: 100 }, undefined, 'geostat:income'),
+					unit: 'NAC'
+				},
+				{
+					source: 'geostat:census2014_households',
+					code: 'HH',
+					unit: 'THS_HH',
+					values: { 2014: 0.9 }
+				},
+				{
+					source: 'geostat:census2014_households',
+					code: 'PERSONS',
+					unit: 'PERSON',
+					values: { 2014: 2700 }
+				}
+			]),
+			2014,
+			2015
+		);
+		// Survey size 4 in 2014 against the census's 3, so 2015 is 3000 ÷ 3 (its survey size) × 4 ÷ 3.
+		expect(country.denominators.households).toEqual([900, 1333]);
+		expect(country.denominators.householdsEstimated).toEqual([2015]); // The break note gives the pre-census population's gap from the data: 4000 ÷ 3000.
+		expect(country.notes.join(' ')).toContain('which is about 33 % above the population');
+	});
+
+	it('refuses to leave GE estimates unscaled when the census household size is missing', () => {
+		const ge = file('GE', 'EUR', [
+			imf('G2M', { 2014: 1, 2015: 1 }),
+			{
+				source: 'eurostat:demo_pjan',
+				code: 'POP',
+				unit: 'PERSON',
+				values: { 2014: 4000, 2015: 3000 }
+			},
+			{ ...imf('INC_PER_HH', { 2014: 400, 2015: 300 }, undefined, 'geostat:income'), unit: 'NAC' },
+			{
+				...imf('INC_PER_PERSON', { 2014: 100, 2015: 100 }, undefined, 'geostat:income'),
+				unit: 'NAC'
+			},
+			{ source: 'geostat:census2014_households', code: 'HH', unit: 'THS_HH', values: { 2014: 0.9 } }
+		]);
+		expect(() => buildCountry(ge, 2014, 2015)).toThrow(/countSize/);
+	});
+
+	it('takes the MD 2006-2018 size series, and its flags, only before 2014', () => {
+		const size = (
+			source: string,
+			values: Record<string, number>,
+			flags?: Record<string, string>
+		) => ({
+			source,
+			code: 'HH_SIZE',
+			unit: 'PERSON',
+			values,
+			...(flags ? { flags } : {})
+		});
+		const { country } = buildCountry(
+			file('MD', 'EUR', [
+				imf('G2M', { 2012: 1, 2013: 1, 2014: 1, 2015: 1 }),
+				{
+					source: 'eurostat:demo_pjan',
+					code: 'POP',
+					unit: 'PERSON',
+					values: { 2012: 3000, 2013: 3000, 2014: 3000, 2015: 3000 }
+				},
+				size(
+					'statbank:NIV030100_2006-2018',
+					{ 2012: 3, 2013: 3, 2014: 2, 2015: 2 },
+					{ 2013: 'e', 2014: 'p' }
+				),
+				size('statbank:NIV030100', { 2014: 3, 2015: 3 })
+			]),
+			2012,
+			2015
+		);
+		// Sizes are 3-year means within each side of 2014; the old series' 2014-2015 values (2) are left out.
+		expect(country.denominators.households).toEqual([1000, 1000, 1000, 1000]);
+		// 2014 'b' is the listed break (BREAKS), not the old series' 2014 flag.
+		expect(country.flags.households).toEqual({ 2013: 'e', 2014: 'b' });
 	});
 
 	it('counts a missing D91REC as zero in Eurostat transfers', () => {
@@ -403,6 +607,12 @@ describe('government finances data', () => {
 		expect(files.map((f) => f.country).sort()).toEqual(COUNTRIES.map((c) => c.id).sort());
 	});
 
+	it('keeps Eurostat household series only where the household rule reads them', () => {
+		for (const f of files)
+			for (const s of f.series)
+				if (['eurostat:lfst_hhnhtych', 'eurostat:ilc_lvph01'].includes(s.source))
+					expect(householdSources(f.country), `${f.country} ${s.source}`).toContain(s.source);
+	});
 	it('matches a rebuild from the sources', () => {
 		const rebuilt = buildAll(files, summary.generated);
 		expect(formatSummary(rebuilt.summary)).toBe(summaryText);
@@ -422,7 +632,9 @@ describe('government finances data', () => {
 	it('gives every source a page, an API template and a credit', () => {
 		for (const [key, s] of Object.entries(sources)) {
 			expect(s.page, key).toMatch(/^https:\/\//);
-			expect(s.api, key).toMatch(/\{(geo|currency)\}/);
+			// A national source is one country's own query (or document): no placeholders.
+			if (s.country) expect(s.api, key).toMatch(/^https:\/\/[^{}\s]+$/);
+			else expect(s.api, key).toMatch(/\{(geo|currency)\}/);
 			expect(s.credit, key).not.toBe('');
 			expect(s.licence, key).not.toBe('');
 		}
@@ -440,7 +652,30 @@ describe('government finances data', () => {
 				expect(sources[key], `${c.id} ${key}`).toBeDefined();
 				expect(fillTemplate(sources[key].api, c), `${c.id} ${key}`).toBe(url);
 			}
+		for (const [key, q] of Object.entries(NATIONAL_QUERIES)) {
+			used.add(key);
+			expect(sources[key], key).toMatchObject({ api: q.url, country: q.country });
+			expect(sources[key].body, key).toBe(q.body);
+		}
+		for (const m of manual) used.add(m.source);
 		expect([...used].sort()).toEqual(Object.keys(sources).sort());
+	});
+
+	it('names the documents behind every typed-in series, and merges each into its country', () => {
+		for (const m of manual) {
+			const key = `${m.country} ${m.source} ${m.code}`;
+			expect(m.urls.length, key).toBeGreaterThan(0);
+			for (const u of m.urls) expect(u, key).toMatch(/^https:\/\/\S+$/);
+			expect(sources[m.source]?.country, key).toBe(m.country);
+			expect(Object.keys(m.values).length, key).toBeGreaterThan(0);
+			const f = files.find((x) => x.country === m.country);
+			expect(f?.series, key).toContainEqual({
+				source: m.source,
+				code: m.code,
+				unit: m.unit,
+				values: m.values
+			});
+		}
 	});
 
 	it('has every series as long as the year range, and leaves out series with no data', () => {

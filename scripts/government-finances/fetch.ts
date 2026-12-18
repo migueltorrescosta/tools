@@ -31,6 +31,7 @@ import {
 	START,
 	WEO_DENOMINATORS,
 	WEO_TOTALS,
+	NATIONAL_QUERIES,
 	countryQueries,
 	eurostatUrl,
 	needsRate,
@@ -40,10 +41,24 @@ import {
 } from '../../src/lib/government-finances/queries.ts';
 import {
 	formatSourceFile,
+	householdSources,
 	roundSignificant,
 	yearRanges
 } from '../../src/lib/government-finances/build.ts';
 import { parseCsv } from '../../src/lib/symbolic-regression/csv.ts';
+import {
+	etabFunction,
+	etabItem,
+	jsonStatCells,
+	onsHouseholds,
+	onsXlsxLink,
+	parseJsonStat,
+	readXlsxSheet,
+	yearOf,
+	type JsonStatCube,
+	type ManualSeries,
+	type PxRow
+} from '../../src/lib/government-finances/national.ts';
 
 const OUT = 'src/routes/government-finances/data/sources';
 
@@ -64,8 +79,17 @@ interface Response_ {
 	body: string;
 }
 
-async function get(url: string): Promise<Response_> {
-	const key = createHash('sha1').update(url).digest('hex');
+/**
+ * A GET of `url`, or a POST of `opts.body` (PxWeb, JSON); `opts.binary` keeps the body as base64
+ * (the ONS workbook).
+ */
+async function get(
+	url: string,
+	opts: { body?: string; binary?: boolean } = {}
+): Promise<Response_> {
+	const key = createHash('sha1')
+		.update(opts.body === undefined ? url : `${url}\n${opts.body}`)
+		.digest('hex');
 	const file = cacheDir ? join(cacheDir, `${key}.json`) : null;
 	if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Response_;
 	let delay = 5000;
@@ -74,8 +98,15 @@ async function get(url: string): Promise<Response_> {
 		if (wait > 0) await sleep(wait);
 		lastRequest = Date.now();
 		try {
-			const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-			const body = await res.text();
+			const res = await fetch(url, {
+				signal: AbortSignal.timeout(180_000),
+				...(opts.body === undefined
+					? {}
+					: { method: 'POST', body: opts.body, headers: { 'content-type': 'application/json' } })
+			});
+			const body = opts.binary
+				? Buffer.from(await res.arrayBuffer()).toString('base64')
+				: await res.text();
 			// 4xx (except 429) means "no such data" at these APIs: cache it as an empty answer.
 			if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
 				const out = { status: res.status, body: res.ok ? body : body.slice(0, 500) };
@@ -107,31 +138,26 @@ interface Row {
 async function eurostat(dataset: string, params: Params): Promise<Row[] | null> {
 	const res = await get(eurostatUrl(dataset, params));
 	if (res.status !== 200) return null;
-	const d = JSON.parse(res.body) as {
-		id: string[];
-		size: number[];
-		dimension: Record<string, { category: { index: Record<string, number> } }>;
-		value: Record<string, number> | number[];
-		status?: Record<string, string> | string[];
-	};
-	const codes = d.id.map((dim) => {
-		const out: string[] = [];
-		for (const [code, i] of Object.entries(d.dimension[dim].category.index)) out[i] = code;
-		return out;
-	});
-	const rows: Row[] = [];
-	for (const [k, value] of Object.entries(d.value)) {
-		if (value === null || value === undefined) continue;
-		let rest = Number(k);
-		const dims: Record<string, string> = {};
-		for (let j = d.id.length - 1; j >= 0; j--) {
-			dims[d.id[j]] = codes[j][rest % d.size[j]];
-			rest = Math.floor(rest / d.size[j]);
-		}
-		const flag = d.status ? (d.status as Record<string, string>)[k] : undefined;
-		rows.push({ dims, year: dims.time, value, flag: flag || undefined });
+	const d = JSON.parse(res.body) as JsonStatCube & { status?: Record<string, string> };
+	return jsonStatCells(d).map(({ k, dims, value }) => ({
+		dims,
+		year: dims.time,
+		value,
+		flag: d.status?.[k] || undefined
+	}));
+}
+
+/**
+ * Throws when two rows share a code and year: toSeries would keep the last one silently (a query
+ * with an open dimension, such as Table 11's counterpart sector, or a PxWeb table).
+ */
+function assertOnePerYear(rows: Row[], codeOf: (r: Row) => string, what: string) {
+	const seen = new Set<string>();
+	for (const r of rows) {
+		const key = `${codeOf(r)} ${r.year}`;
+		if (seen.has(key)) throw new Error(`${what}: two values for ${key}`);
+		seen.add(key);
 	}
-	return rows;
 }
 
 /** Group rows into series by one dimension (or a fixed code). */
@@ -287,16 +313,138 @@ async function oecd(source: string, url: string) {
 			value: Number(r.OBS_VALUE) * 10 ** (Number(r.UNIT_MULT || 0) - 6),
 			flag: OECD_FLAGS[r.OBS_STATUS]
 		}));
-	// A query with an open dimension (Table 11's counterpart sector) must still give one row per
-	// code and year, or toSeries would keep the last one silently.
-	const seen = new Set<string>();
-	for (const r of rows) {
-		const key = `${codeOf(r.dims)} ${r.year}`;
-		if (seen.has(key)) throw new Error(`${source}: two rows for ${key} (${url})`);
-		seen.add(key);
-	}
+	assertOnePerYear(rows, (r) => codeOf(r.dims) as string, `${source} (${url})`);
 	return toSeries(rows, source, 'MIO_NAC', (r) => codeOf(r.dims) as string);
 }
+
+// ---- National sources -------------------------------------------------------------------------
+
+// A national source that fails (an HTTP error or an answer that does not parse) throws: the
+// main loop records it in `failures`, keeps the country's previous source file and goes on with
+// the next country. National series are the only household source of their countries, so a file
+// written without them would silently lose the households.
+
+/** Cells of a national PxWeb table (NATIONAL_QUERIES). */
+async function pxweb(key: string): Promise<PxRow[]> {
+	const q = NATIONAL_QUERIES[key];
+	const res = await get(q.url, { body: q.body });
+	if (res.status !== 200) throw new Error(`${key} answered HTTP ${res.status}`);
+	try {
+		return parseJsonStat(res.body);
+	} catch (err) {
+		throw new Error(`${key}: ${(err as Error).message}`, { cause: err });
+	}
+}
+
+/**
+ * Series from PxWeb cells, by year (the `time` dimension's label); two cells for one code and
+ * year throw.
+ */
+function pxSeries(
+	rows: PxRow[],
+	source: string,
+	unit: string,
+	codeOf: (r: PxRow) => string,
+	time = 'Jahr',
+	scale = 1
+): SourceSeries[] {
+	const byYear = rows.map((r) => ({ ...r, year: yearOf(r.dims[time]) }));
+	// By code and year, not by counting values: toSeries drops the years before START.
+	assertOnePerYear(byYear, codeOf, source);
+	return toSeries(byYear, source, unit, codeOf, scale);
+}
+
+/** First year of the ONS series used: the owner's choice, 2005-2025 (docs: Households). */
+const ONS_FROM = 2005;
+
+/** Household counts and sizes from national statistics offices (docs: Households). */
+async function nationalHouseholds(c: CountryInfo): Promise<SourceSeries[]> {
+	if (c.id === 'UK') {
+		const key = 'ons:families_households';
+		const page = await get(NATIONAL_QUERIES[key].url);
+		if (page.status !== 200) throw new Error(`ONS dataset page answered HTTP ${page.status}`);
+		const xlsx = await get(onsXlsxLink(page.body), { binary: true });
+		if (xlsx.status !== 200) throw new Error(`ONS workbook answered HTTP ${xlsx.status}`);
+		const all = onsHouseholds(readXlsxSheet(Buffer.from(xlsx.body, 'base64'), '5'));
+		const values = Object.fromEntries(Object.entries(all).filter(([y]) => Number(y) >= ONS_FROM));
+		return [{ source: key, code: 'HH', unit: 'THS_HH', values }];
+	}
+	if (c.id === 'GE') {
+		const income = await pxweb('geostat:income');
+		const census = await pxweb('geostat:census2014_households');
+		const byTarget = (r: PxRow) =>
+			r.dims.Target === 'Per Household' ? 'INC_PER_HH' : 'INC_PER_PERSON';
+		return [
+			...pxSeries(income, 'geostat:income', 'NAC', byTarget, 'Year'),
+			// The 2014 census (5 November 2014): private households, and the persons living in them.
+			...census.map((r) => {
+				const persons = /persons/i.test(r.dims['households by size']);
+				return {
+					source: 'geostat:census2014_households',
+					code: persons ? 'PERSONS' : 'HH',
+					unit: persons ? 'PERSON' : 'THS_HH',
+					values: { '2014': roundSignificant(persons ? r.value : r.value / 1000, 10) }
+				};
+			})
+		];
+	}
+	if (c.id === 'MD') {
+		const out: SourceSeries[] = [];
+		for (const key of Object.keys(NATIONAL_QUERIES).filter((k) => k.startsWith('statbank:')))
+			out.push(...pxSeries(await pxweb(key), key, 'PERSON', () => 'HH_SIZE', 'Ani'));
+		return out;
+	}
+	if (c.id === 'LI')
+		return [
+			...pxSeries(
+				await pxweb('etab:251.001d'),
+				'etab:251.001d',
+				'THS_HH',
+				() => 'HH',
+				'Stichtag',
+				1e-3
+			),
+			...pxSeries(await pxweb('etab:411.222'), 'etab:411.222', 'THS_HH', () => 'HH', 'Jahr', 1e-3)
+		];
+	return [];
+}
+
+/**
+ * Liechtenstein's Finanzstatistik (ESA 2010, million CHF, not consolidated): revenue and spending
+ * by type (501.021, kept under the item's label, e.g. "Steuern"), spending by COFOG function
+ * (501.031, GF01 ... and TOTAL) and by function and type (501.032, GF01.Vorleistungen).
+ */
+async function liFinance(): Promise<SourceSeries[]> {
+	const out = [
+		...pxSeries(await pxweb('etab:501.021'), 'etab:501.021', 'MIO_NAC', (r) =>
+			etabItem(r.dims.Art)
+		),
+		...pxSeries(await pxweb('etab:501.031'), 'etab:501.031', 'MIO_NAC', (r) =>
+			etabFunction(r.dims.Funktion)
+		),
+		...pxSeries(
+			await pxweb('etab:501.032'),
+			'etab:501.032',
+			'MIO_NAC',
+			(r) => `${etabFunction(r.dims.Funktion)}.${etabItem(r.dims.Art)}`
+		)
+	];
+	if (!out.some((s) => s.source === 'etab:501.021'))
+		throw new Error('Finanzstatistik 501.021 returned no data');
+	return out;
+}
+
+/** Series typed in from national publications (data/sources/manual.json), by country. */
+const MANUAL = (
+	JSON.parse(readFileSync(join(OUT, 'manual.json'), 'utf8')) as { series: ManualSeries[] }
+).series;
+const manualSeries = (c: CountryInfo): SourceSeries[] =>
+	MANUAL.filter((m) => m.country === c.id).map(({ source, code, unit, values }) => ({
+		source,
+		code,
+		unit,
+		values
+	}));
 
 // ---- Per-country queries ------------------------------------------------------------------
 
@@ -339,8 +487,14 @@ function eurostatDenominators(c: CountryInfo, shared: Shared): SourceSeries[] {
 			: []),
 		...series('prc_ppp_ind', 'PLI_EU27_2020', 'INDEX'),
 		...series('prc_hicp_aind', 'CP00', 'INDEX'),
-		...series('lfst_hhnhtych', 'HH', 'THS_HH'),
-		...series('ilc_lvph01', 'HH_SIZE', 'PERSON')
+		// Eurostat's households only where the country's household rule reads them (the Eurostat
+		// datasets are one request for every geo, so they are still asked for all).
+		...[
+			['lfst_hhnhtych', 'HH', 'THS_HH'],
+			['ilc_lvph01', 'HH_SIZE', 'PERSON']
+		]
+			.filter(([dataset]) => householdSources(c.id).includes(`eurostat:${dataset}`))
+			.flatMap(([dataset, code, unit]) => series(dataset, code, unit))
 	];
 }
 
@@ -403,7 +557,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 
 	// One WEO request per country outside Eurostat GFS: totals for the WEO plans, denominators
 	// for all of them.
-	const totals = c.plan === 'weo' || c.plan === 'weo-rs';
+	const totals = c.plan === 'weo';
 	const denominators = usesWeo(c);
 	const w = denominators ? await weo(q['imf:weo']) : null;
 	const weoSeries = (codes: string[]) => (w?.series ?? []).filter((s) => codes.includes(s.code));
@@ -414,9 +568,11 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 			`Revenue, spending and balance are totals from the IMF World Economic Outlook (years to ${w?.lastYear ?? '?'}; later years are IMF estimates or projections and are left out).`
 		);
 	}
-	if (c.plan === 'weo-rs') {
-		series.push(...(await oecd('oecd:rs_global', q['oecd:rs_global'])));
-		notes.push('Taxes by type come from OECD Global Revenue Statistics.');
+	if (c.plan === 'etab') {
+		series.push(...(await liFinance()), ...(await oecd('oecd:rs_global', q['oecd:rs_global'])));
+		notes.push(
+			'Revenue, spending, the balance and spending by function come from the Finanzstatistik of the Amt für Statistik Liechtenstein (ESA 2010 general government, from 2011); income tax on people, corporate tax and VAT from OECD Global Revenue Statistics.'
+		);
 	}
 
 	if (c.plan === 'none') {
@@ -426,6 +582,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 	} else {
 		series.push(...eurostatDenominators(c, shared));
 		if (denominators) series.push(...exchangeRates(c, shared), ...weoSeries(WEO_DENOMINATORS));
+		series.push(...(await nationalHouseholds(c)), ...manualSeries(c));
 	}
 
 	return {
@@ -455,7 +612,7 @@ for (const c of targets) {
 		writeFileSync(join(OUT, 'countries', `${c.id}.json`), formatSourceFile(file));
 		console.log(`  ${file.series.length} series`);
 	} catch (err) {
-		failures.push(`${c.id}: ${(err as Error).message}`);
+		failures.push(`${c.id}: ${(err as Error).message} (previous source file kept)`);
 		console.error(`  failed: ${(err as Error).message}`);
 	}
 }

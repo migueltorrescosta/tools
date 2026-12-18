@@ -180,5 +180,176 @@
 		"api": "https://api.imf.org/external/sdmx/2.1/data/IMF.RES,WEO/{geo}.GGR+GGX+GGXCNL+LP+NGDP+NGDPD+PCPI.A?startPeriod=1995",
 		"licence": "IMF copyright and terms of use: free non-commercial redistribution with attribution",
 		"credit": "Source: International Monetary Fund, World Economic Outlook database, https://data.imf.org/en/datasets/IMF.RES:WEO"
+	},
+	"ons:families_households": {
+		"publisher": "Office for National Statistics",
+		"dataset": "familiesandhouseholds",
+		"title": "Families and households in the UK (households by size, table 5)",
+		"page": "https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/families/datasets/familiesandhouseholdsfamiliesandhouseholds",
+		"licence": "Open Government Licence v3.0",
+		"credit": "Source: Office for National Statistics, Families and households in the UK, licensed under the Open Government Licence v3.0",
+		"api": "https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/families/datasets/familiesandhouseholdsfamiliesandhouseholds",
+		"country": "UK"
+	},
+	"geostat:income": {
+		"publisher": "National Statistics Office of Georgia (Geostat)",
+		"dataset": "income.px",
+		"title": "Average monthly incomes per household and per person (Integrated Household Survey)",
+		"page": "https://pc-axis.geostat.ge",
+		"licence": "Geostat: free reuse with the source named",
+		"api": "https://pc-axis.geostat.ge/PxWeb/api/v1/en/Database/Social%20Statistics/Living%20Conditions,%20Subsistence%20Minimum/income.px",
+		"body": "{\"query\":[{\"code\":\"Target\",\"selection\":{\"filter\":\"item\",\"values\":[\"1\",\"2\"]}},{\"code\":\"Source\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Year\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Area\",\"selection\":{\"filter\":\"item\",\"values\":[\"2\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "GE",
+		"credit": "Source: National Statistics Office of Georgia (Geostat), Average monthly incomes per household and per person (Integrated Household Survey), https://pc-axis.geostat.ge"
+	},
+	"geostat:census2014_households": {
+		"publisher": "National Statistics Office of Georgia (Geostat)",
+		"dataset": "54_Distribution of private households by size.px",
+		"title": "Private households, 2014 General Population Census",
+		"page": "https://pc-axis.geostat.ge",
+		"licence": "Geostat: free reuse with the source named",
+		"api": "https://pc-axis.geostat.ge/PxWeb/api/v1/en/Database/Population%20Census%202014/Households/54_Distribution%20of%20private%20%20households%20by%20size.px",
+		"body": "{\"query\":[{\"code\":\"Regions\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Urban/Rural\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"households by size\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\",\"1\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "GE",
+		"credit": "Source: National Statistics Office of Georgia (Geostat), Private households, 2014 General Population Census, https://pc-axis.geostat.ge"
+	},
+	"statbank:NIV030100": {
+		"publisher": "National Bureau of Statistics of the Republic of Moldova",
+		"dataset": "NIV030100",
+		"title": "Average size of households by area, current year (Household Budget Survey)",
+		"page": "https://statbank.statistica.md",
+		"licence": "NBS Moldova: free reuse with the source named",
+		"api": "https://statbank.statistica.md/PxWeb/api/v1/en/30%20Statistica%20sociala/04%20NIV/NIV030/NIV030100.px",
+		"body": "{\"query\":[{\"code\":\"Medii\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "MD",
+		"credit": "Source: National Bureau of Statistics of the Republic of Moldova, Average size of households by area, current year (Household Budget Survey), https://statbank.statistica.md"
+	},
+	"statbank:NIV030100_2019-2024": {
+		"publisher": "National Bureau of Statistics of the Republic of Moldova",
+		"dataset": "NIV030100_2019-2024",
+		"title": "Average size of households by area, 2019-2024 (Household Budget Survey)",
+		"page": "https://statbank.statistica.md",
+		"licence": "NBS Moldova: free reuse with the source named",
+		"api": "https://statbank.statistica.md/PxWeb/api/v1/en/30%20Statistica%20sociala/04%20NIV/NIV030/Serii%20intrerupte/NIV030_2019-2024/NIV030100_2019-2024.px",
+		"body": "{\"query\":[{\"code\":\"Medii\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "MD",
+		"credit": "Source: National Bureau of Statistics of the Republic of Moldova, Average size of households by area, 2019-2024 (Household Budget Survey), https://statbank.statistica.md"
+	},
+	"statbank:NIV030100rcl": {
+		"publisher": "National Bureau of Statistics of the Republic of Moldova",
+		"dataset": "NIV030100rcl",
+		"title": "Average size of households by area, 2014-2018, usual residents (Household Budget Survey)",
+		"page": "https://statbank.statistica.md",
+		"licence": "NBS Moldova: free reuse with the source named",
+		"api": "https://statbank.statistica.md/PxWeb/api/v1/en/30%20Statistica%20sociala/04%20NIV/NIV030/Serii%20intrerupte/04%20NIV_2014-2018/NIV030100rcl.px",
+		"body": "{\"query\":[{\"code\":\"Medii\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "MD",
+		"credit": "Source: National Bureau of Statistics of the Republic of Moldova, Average size of households by area, 2014-2018, usual residents (Household Budget Survey), https://statbank.statistica.md"
+	},
+	"statbank:NIV030100_2006-2018": {
+		"publisher": "National Bureau of Statistics of the Republic of Moldova",
+		"dataset": "NIV030100 (2006-2018)",
+		"title": "Average size of households by area, 2006-2018, resident population (Household Budget Survey)",
+		"page": "https://statbank.statistica.md",
+		"licence": "NBS Moldova: free reuse with the source named",
+		"api": "https://statbank.statistica.md/PxWeb/api/v1/en/30%20Statistica%20sociala/04%20NIV/NIV030/Serii%20intrerupte/04%20NIV_2006-2018/NIV030100.px",
+		"body": "{\"query\":[{\"code\":\"Medii\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "MD",
+		"credit": "Source: National Bureau of Statistics of the Republic of Moldova, Average size of households by area, 2006-2018, resident population (Household Budget Survey), https://statbank.statistica.md"
+	},
+	"etab:251.001d": {
+		"publisher": "Amt für Statistik Liechtenstein",
+		"dataset": "251.001d",
+		"title": "Private households (census)",
+		"page": "https://etab.llv.li",
+		"licence": "Amt für Statistik Liechtenstein: free reuse with the source named",
+		"credit": "Source: Amt für Statistik Liechtenstein, Private households (census) (eTab 251.001d), https://etab.llv.li",
+		"api": "https://etab.llv.li/PXWEb/api/v1/de/eTab/Bev%C3%B6lkerung/Haushalte,%20Familien/251.001d.px",
+		"body": "{\"query\":[{\"code\":\"Stichtag\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Haushaltstyp\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Haushaltsgrösse\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Gemeinde\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "LI"
+	},
+	"etab:411.222": {
+		"publisher": "Amt für Statistik Liechtenstein",
+		"dataset": "411.222",
+		"title": "Private households (statistics of household finances, register)",
+		"page": "https://etab.llv.li",
+		"licence": "Amt für Statistik Liechtenstein: free reuse with the source named",
+		"credit": "Source: Amt für Statistik Liechtenstein, Private households (statistics of household finances, register) (eTab 411.222), https://etab.llv.li",
+		"api": "https://etab.llv.li/PXWEb/api/v1/de/eTab/Soziales/Verm%C3%B6gens-%20und%20Einkommensverteilung/Verm%C3%B6gen/411.222.px",
+		"body": "{\"query\":[{\"code\":\"Jahr\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Haushaltsgrösse\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Vermögen\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Vermögensklasse\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "LI"
+	},
+	"etab:501.021": {
+		"publisher": "Amt für Statistik Liechtenstein",
+		"dataset": "501.021",
+		"title": "General government revenue and spending by type (Finanzstatistik)",
+		"page": "https://etab.llv.li",
+		"licence": "Amt für Statistik Liechtenstein: free reuse with the source named",
+		"credit": "Source: Amt für Statistik Liechtenstein, Finanzstatistik (eTab 501.021), https://etab.llv.li",
+		"api": "https://etab.llv.li/PXWEb/api/v1/de/eTab/Staat%20und%20Politik/%C3%96ffentliche%20Finanzen/501.021.px",
+		"body": "{\"query\":[{\"code\":\"Jahr\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Art\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Teilsektor\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}},{\"code\":\"Institutionelle Einheit\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "LI"
+	},
+	"etab:501.031": {
+		"publisher": "Amt für Statistik Liechtenstein",
+		"dataset": "501.031",
+		"title": "General government spending by function (Finanzstatistik)",
+		"page": "https://etab.llv.li",
+		"licence": "Amt für Statistik Liechtenstein: free reuse with the source named",
+		"credit": "Source: Amt für Statistik Liechtenstein, Finanzstatistik (eTab 501.031), https://etab.llv.li",
+		"api": "https://etab.llv.li/PXWEb/api/v1/de/eTab/Staat%20und%20Politik/%C3%96ffentliche%20Finanzen/501.031.px",
+		"body": "{\"query\":[{\"code\":\"Jahr\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Funktion\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Teilsektor\",\"selection\":{\"filter\":\"item\",\"values\":[\"0\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "LI"
+	},
+	"etab:501.032": {
+		"publisher": "Amt für Statistik Liechtenstein",
+		"dataset": "501.032",
+		"title": "General government spending by function and type (Finanzstatistik)",
+		"page": "https://etab.llv.li",
+		"licence": "Amt für Statistik Liechtenstein: free reuse with the source named",
+		"credit": "Source: Amt für Statistik Liechtenstein, Finanzstatistik (eTab 501.032), https://etab.llv.li",
+		"api": "https://etab.llv.li/PXWEb/api/v1/de/eTab/Staat%20und%20Politik/%C3%96ffentliche%20Finanzen/501.032.px",
+		"body": "{\"query\":[{\"code\":\"Jahr\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Funktion\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}},{\"code\":\"Art\",\"selection\":{\"filter\":\"all\",\"values\":[\"*\"]}}],\"response\":{\"format\":\"json-stat\"}}",
+		"country": "LI"
+	},
+	"manual:ukrstat": {
+		"publisher": "State Statistics Service of Ukraine",
+		"dataset": "Household living conditions survey",
+		"title": "Number and average size of households (sample survey of household living conditions)",
+		"page": "https://ukrstat.gov.ua",
+		"api": "https://kr.ukrstat.gov.ua/include/mvc/view/public/plangraf/pkp23/osdhdo2.pdf",
+		"licence": "State Statistics Service of Ukraine: free reuse with the source named",
+		"country": "UA",
+		"credit": "Source: State Statistics Service of Ukraine, Number and average size of households (sample survey of household living conditions), https://kr.ukrstat.gov.ua/include/mvc/view/public/plangraf/pkp23/osdhdo2.pdf"
+	},
+	"manual:undesa_household_size": {
+		"publisher": "United Nations, Department of Economic and Social Affairs, Population Division",
+		"dataset": "Database on Household Size and Composition",
+		"title": "Average household size (Database on Household Size and Composition)",
+		"page": "https://www.un.org/development/desa/pd/data/household-size-and-composition",
+		"api": "https://statbase.ru/data/blr-average-household-size/",
+		"licence": "United Nations: free reuse with the source named",
+		"country": "BY",
+		"credit": "Source: United Nations, Department of Economic and Social Affairs, Population Division, Average household size (Database on Household Size and Composition), https://statbase.ru/data/blr-average-household-size/"
+	},
+	"manual:ad_llars": {
+		"publisher": "Departament d'Estadística d'Andorra",
+		"dataset": "A013",
+		"title": "Estadística de llars (households, from the population estimate)",
+		"page": "https://www.estadistica.ad",
+		"api": "https://www.altaveu.com/uploads/s1/23/40/80/4/estadi-stica-de-llars-any-2025.pdf",
+		"licence": "Departament d'Estadística: free reuse with the source named",
+		"country": "AD",
+		"credit": "Source: Departament d'Estadística d'Andorra, Estadística de llars (households, from the population estimate), https://www.altaveu.com/uploads/s1/23/40/80/4/estadi-stica-de-llars-any-2025.pdf"
+	},
+	"manual:sm_supplemento": {
+		"publisher": "Ufficio Informatica, Tecnologia, Dati e Statistica, San Marino",
+		"dataset": "Supplemento al Bollettino di Statistica",
+		"title": "Households in the population register (Supplemento al Bollettino di Statistica)",
+		"page": "https://www.statistica.sm",
+		"api": "https://www.statistica.sm/pub2/StatisticaSM/dam/jcr:8c8d58b8-903e-4fcd-a59b-22314f7f1621/Supplemento_2025.pdf",
+		"licence": "Ufficio di Statistica San Marino: free reuse with the source named",
+		"country": "SM",
+		"credit": "Source: Ufficio Informatica, Tecnologia, Dati e Statistica, San Marino, Households in the population register (Supplemento al Bollettino di Statistica), https://www.statistica.sm/pub2/StatisticaSM/dam/jcr:8c8d58b8-903e-4fcd-a59b-22314f7f1621/Supplemento_2025.pdf"
 	}
 }

@@ -11,7 +11,7 @@ export type Plan =
 	| 'eurostat' // gov_10a_main + gov_10a_exp (ESA 2010)
 	| 'oecd' // UK: OECD SNA Table 12 (revenue) + Table 11 (COFOG)
 	| 'imf' // IMF GFS_SOO + GFS_COFOG (GFSM 2014)
-	| 'weo-rs' // LI: IMF WEO totals + OECD Global Revenue Statistics taxes
+	| 'etab' // LI: national Finanzstatistik (eTab, ESA 2010) + OECD Global Revenue Statistics tax splits
 	| 'weo' // ME: IMF WEO totals only
 	| 'none'; // MC, VA
 
@@ -91,13 +91,17 @@ export const COUNTRIES: CountryInfo[] = [
 		currency: 'BAM'
 	},
 	{ id: 'ME', name: 'Montenegro', plan: 'weo', eurostat: 'ME', iso3: 'MNE', currency: 'EUR' },
-	{ id: 'LI', name: 'Liechtenstein', plan: 'weo-rs', eurostat: 'LI', iso3: 'LIE', currency: 'CHF' },
+	{ id: 'LI', name: 'Liechtenstein', plan: 'etab', eurostat: 'LI', iso3: 'LIE', currency: 'CHF' },
 	{ id: 'MC', name: 'Monaco', plan: 'none', eurostat: null, iso3: 'MCO', currency: 'EUR' },
 	{ id: 'VA', name: 'Vatican City', plan: 'none', eurostat: null, iso3: 'VAT', currency: 'EUR' }
 ];
 
 export const methodOf = (plan: Plan): Method =>
-	plan === 'eurostat' || plan === 'oecd' ? 'ESA2010' : plan === 'none' ? 'none' : 'GFSM2014';
+	plan === 'eurostat' || plan === 'oecd' || plan === 'etab'
+		? 'ESA2010'
+		: plan === 'none'
+			? 'none'
+			: 'GFSM2014';
 
 /** The summary's seven revenue groups, each under one revenue type (REVENUE_TYPES). */
 export const REVENUE_GROUPS = [
@@ -235,6 +239,16 @@ export interface SourceInfo {
 	 * country at once, with one geo= per country.
 	 */
 	api: string;
+	/**
+	 * For a PxWeb table: the exact JSON body fetch.ts POSTs to `api` (a GET of `api` gives the
+	 * table's metadata).
+	 */
+	body?: string;
+	/**
+	 * A national source, for this country only: `api` has no placeholders. Sources typed in from
+	 * a publication (manual.json) give the document as `api`.
+	 */
+	country?: string;
 	licence: string;
 	credit: string;
 }

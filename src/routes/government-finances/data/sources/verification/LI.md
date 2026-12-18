@@ -81,3 +81,22 @@ The CHF to EUR conversion, the population and the GDP level are right, and the b
 7. Low, source-error: OECD moves money from other taxes into income tax on people in 2014 (188.6 to 283.7 M), probably a reclassification.
 8. Low, pipeline-bug: WEO has `LATEST_ACTUAL_ANNUAL_DATA` per country. The pipeline's "update year minus two" heuristic and the doc's claim that WEO has no actual marker should use it instead.
 9. Low, gap: no households, although census households (average about 2.3 people) exist.
+
+## Finanzstatistik and households (2026-12-18, bead w-zduz.3)
+
+The owner chose the national Finanzstatistik over the IMF WEO totals, **unconsolidated** (so the functions add up), with a note. eTab PxWeb `Staat und Politik/Öffentliche Finanzen/` 501.021 (revenue and spending by type, S.13 Staat, total of all units), 501.031 (by function), 501.032 (by function and type), ESA 2010, 2011-2024, million CHF.
+
+| M CHF | WEO revenue | eTab revenue | WEO spending | eTab spending | WEO balance | eTab balance | eTab consolidated revenue / spending |
+| ----- | ----------- | ------------ | ------------ | ------------- | ----------- | ------------ | ------------------------------------ |
+| 2011  | 1,711.3     | 1,723.9      | 1,602.8      | 1,602.9       | 108.5       | 121.1        | 1,452.4 / 1,331.3                    |
+| 2015  | 1,679.9     | 1,692.6      | 1,465.4      | 1,465.3       | 214.5       | 227.3        | 1,477.6 / 1,250.3                    |
+| 2020  | 2,328.8     | 2,329.1      | 1,884.1      | 1,883.6       | 444.7       | 445.5        | 1,955.8 / 1,510.3                    |
+| 2023  | 2,106.6     | 2,106.6      | 1,781.2      | 1,781.2       | 325.4       | 325.5        | 1,921.5 / 1,596.1                    |
+| 2024  | 2,131.7     | 2,130.9      | 1,887.7      | 1,911.7       | 244.0       | 219.1        | 1,910.8 / 1,691.7                    |
+
+- The expected values hold: revenue 2011 1,723.9 and 2023 2,106.6, spending 2011 1,602.9 and 2023 1,781.2. Functions add up to spending (501.031 total = Ausgaben) and the types to each function; revenue groups to revenue.
+- Revenue groups: income tax on people, corporate tax and VAT stay OECD (1100, 1200, 5111); other taxes = Steuern − those; social contributions = Sozialbeiträge (equal to OECD 2000 from 2014, within 3 M before); sales = Verkäufe + Sonstige laufende Einnahmen (holding the internal transfers received); grants = Vermögenstransfereinnahmen. The OECD splits fit inside Direkte and Indirekte Steuern in every year, so the revenue bases and items have no negative residual (2023 other income taxes 7.2 M).
+- Internal transfers (Transfereinnahmen innerstaatlich), in the generated country note: 2011 271.5, 2012 270.5, 2013 272.7, 2014 224.0, 2015 215.1, 2016 217.4, 2017 217.8, 2018 189.0, 2019 183.1, 2020 373.3, 2021 190.6, 2022 190.7, 2023 185.1, 2024 220.1 M CHF (10-22 % of consolidated revenue).
+- Issues above: 1 (taxes-only revenue before 2011), 3 (non-tax revenue), 4 (COFOG) and 9 (households) are resolved; 2 stays as the owner's choice (unconsolidated, with the note).
+
+Households: census 2010 15,463, 2015 16,506, 2020 17,571 (eTab 251.001d, 31 December) and the household finance register 2021-2024 (eTab 411.222, Total/Total/Bruttofinanzvermögen: 17,681 … 18,351; 2020 17,499 is not used, the census wins). Register years flagged `d`. Other years: population ÷ the size of the counted years, interpolated, held at 2010's before it. 2011-2024: 14 years, 6 counted, 8 estimated (2024: 18,350).
