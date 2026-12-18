@@ -328,12 +328,13 @@ const OFFSET = 6;
  * edge outside), less the offset at both ends; above it, a fixed 200.
  */
 const LANE: Record<number, number> = {
-	1: X[1] - 2 * OFFSET,
+	// The outer columns run to the chart's edge: one offset, on the node side.
+	1: X[1] - OFFSET,
 	2: X[2] - RIGHT(1) - 2 * OFFSET,
 	3: 200,
 	4: 200,
 	5: X[5] - RIGHT(4) - 2 * OFFSET,
-	6: W - RIGHT(6) - 2 * OFFSET
+	6: W - RIGHT(6) - OFFSET
 };
 /** The column heads' row (11 px caps on a 12 px baseline) and the space under it. */
 const HEAD_ROW = 18;
