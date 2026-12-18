@@ -432,6 +432,8 @@ export interface Layout {
 	ribbons: Ribbon[];
 	height: number;
 	heads: { x: number; text: string }[];
+	/** Where the columns start, under the budget's label and the heads. */
+	top: number;
 }
 
 const HEADS: Record<number, string> = {
@@ -504,15 +506,18 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 		const c = y + p.h / 2;
 		return [c - slot / 2, c + slot / 2];
 	};
-	/** Top-down placement keeping boxes apart; `want` is a wished centre per node. */
-	const pack = (ps: Placed[], want?: number[]) => {
+	/**
+	 * Top-down placement keeping boxes apart; `want` is a wished centre per node, `from` the
+	 * highest the first box may start.
+	 */
+	const pack = (ps: Placed[], want?: number[], from = 0) => {
 		const ys: number[] = [];
 		let bottom: number | null = null;
 		let parent: string | undefined;
 		ps.forEach((p, idx) => {
 			const [t, b] = box(p, 0);
 			const gap = GAP + (bottom !== null && p.parent !== parent ? GROUP_GAP : 0);
-			const lo = bottom === null ? -t : bottom + gap - t;
+			const lo = bottom === null ? from - t : bottom + gap - t;
 			const y = want ? Math.max(lo, want[idx] - p.h / 2) : lo;
 			ys.push(y);
 			bottom = y + b;
@@ -541,7 +546,8 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 		const off = mid - (lo + hi) / 2;
 		columns.get(c)!.forEach((p, idx) => (p.y = packed.get(c)![idx] + off));
 	}
-	// Column 1: each item group centred on its base's ribbon slots, then kept apart.
+	// Column 1: each item group centred on its base's ribbon slots, then kept apart below the
+	// columns' top; where that runs past their bottom, moved up, never above the top.
 	const c1 = colNodes(1);
 	if (c1.length) {
 		const slot = new Map<string, number>();
@@ -550,13 +556,14 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 			slot.set(p.parent!, y + p.h);
 			return y + p.h / 2;
 		});
-		let ys = pack(c1, want);
-		const [, hi] = extent(c1, ys);
-		const floor = top + hMax;
-		if (hi > floor)
+		let ys = pack(c1, want, top);
+		const [lo, hi] = extent(c1, ys);
+		const up = Math.min(hi - (top + hMax), lo - top);
+		if (up > 0)
 			ys = pack(
 				c1,
-				ys.map((y, idx) => y - (hi - floor) + c1[idx].h / 2)
+				ys.map((y, idx) => y - up + c1[idx].h / 2),
+				top
 			);
 		c1.forEach((p, idx) => (p.y = ys[idx]));
 	}
@@ -635,7 +642,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 			x: X[6] + NODE / 2,
 			text: m.last === 'types' ? 'By economic type' : 'By sub-function'
 		});
-	return { nodes: placed, ribbons, height: bottom + 12, heads };
+	return { nodes: placed, ribbons, height: bottom + 12, heads, top };
 }
 
 /** Label boxes as [x0, y0, x1, y1], for the overlap check. */
@@ -648,4 +655,13 @@ export function labelBox(p: Placed): [number, number, number, number] {
 				? t.x - t.width
 				: t.x;
 	return [x0, t.y, x0 + t.width, t.y + t.height];
+}
+
+/**
+ * A column head's box as [x0, y0, x1, y1], for the overlap check: 11 px caps, 0.08 em apart
+ * (Sankey.svelte), in the head row.
+ */
+export function headBox(h: Layout['heads'][number]): [number, number, number, number] {
+	const width = h.text.length * 11 * (0.68 + 0.08);
+	return [h.x - width / 2, 0, h.x + width / 2, HEAD_ROW];
 }

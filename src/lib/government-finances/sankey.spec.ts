@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import summaryJson from '../../routes/government-finances/data/summary.json';
 import type { Country, Detail, Summary } from './schema.ts';
-import { buildModel, labelBox, layout, prune, type Model } from './sankey.ts';
+import { buildModel, headBox, labelBox, layout, prune, type Model } from './sankey.ts';
 
 const summary = summaryJson as unknown as Summary;
 const DETAIL = 'src/routes/government-finances/data/detail';
@@ -317,30 +317,24 @@ describe('layout', () => {
 		a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 	it(
-		'never overlaps two labels, for every country-year and both spending views',
+		'never overlaps two labels or a column head, nor puts a label above the columns’ top',
 		{ timeout: 60_000 },
 		() => {
 			const bad: string[] = [];
-			for (const c of summary.countries) {
-				const d = details.get(c.id) ?? null;
-				for (let i = 0; i <= summary.lastYear - summary.firstYear; i++) {
-					const fnPick = summary.functions
-						.map((f) => f.id)
-						.find((f) => (c.money.functions[f]?.[i] ?? 0) > 0);
-					// Without a detail file a picked function draws the same chart as the total.
-					const views = d ? new Set(['total', fnPick ?? 'total']) : ['total'];
-					for (const fn of views) {
-						const m = buildModel(summary, c, i, d, fn as 'total');
-						if (!m) continue;
-						const boxes = layout(m, fmt).nodes.map((p) => ({ id: p.id, b: labelBox(p) }));
-						for (let a = 0; a < boxes.length; a++)
-							for (let b = a + 1; b < boxes.length; b++)
-								if (overlaps(boxes[a].b, boxes[b].b))
-									bad.push(
-										`${c.id} ${summary.firstYear + i} ${fn}: ${boxes[a].id} × ${boxes[b].id}`
-									);
-					}
-				}
+			for (const { where, m } of models()) {
+				const L = layout(m, fmt);
+				const boxes = [
+					...L.nodes.map((p) => ({ id: p.id, b: labelBox(p) })),
+					...L.heads.map((h) => ({ id: `head ${h.text}`, b: headBox(h) }))
+				];
+				for (let a = 0; a < boxes.length; a++)
+					for (let b = a + 1; b < boxes.length; b++)
+						if (overlaps(boxes[a].b, boxes[b].b))
+							bad.push(`${where}: ${boxes[a].id} × ${boxes[b].id}`);
+				// Only the budget's label and the heads sit above the columns.
+				for (const p of L.nodes)
+					if (p.kind !== 'pool' && Math.min(p.y, labelBox(p)[1]) < L.top - 0.01)
+						bad.push(`${where}: ${p.id} above the top`);
 			}
 			expect(bad).toEqual([]);
 		}
