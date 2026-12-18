@@ -117,20 +117,28 @@ export function prune(parent: Part, parts: Part[], total: number, group: boolean
 }
 
 /**
- * The summary revenue group a revenue node stands for, when it is one: a group itself (before the
- * detail file loads), or a type, base or item with a `group`.
+ * The revenue nodes that are exactly one summary revenue group, so picking one switches the
+ * comparison charts to it. Parts of a group (excise, the contribution bases, EU grants …) are
+ * not: the group is more than them. Before the detail file loads, the groups themselves are the
+ * second column, each picking itself.
  */
-const GROUP = new Map<string, RevenueGroup>([
-	...REVENUE_GROUPS.map((g) => [g.id, g.id] as const),
-	...[...REVENUE_TYPES, ...REVENUE_BASES, ...REVENUE_ITEMS].flatMap((x) =>
-		'group' in x ? [[x.id, x.group] as const] : []
-	)
-]);
+const PICK: Partial<Record<string, RevenueGroup>> = {
+	incomePeople: 'incomeTax',
+	incomeCorporate: 'corporateTax',
+	vat: 'vat',
+	grants: 'transfers',
+	contributions: 'socialContributions'
+};
+/** Summary groups drawn in the second column get their own ids (`transfers` is a type too). */
+const groupId = (g: RevenueGroup) => `group-${g}`;
+const GROUP_OF = new Map<string, RevenueGroup>(REVENUE_GROUPS.map((g) => [groupId(g.id), g.id]));
 /** The revenue group the comparison charts switch to when a revenue node is picked. */
 function pickOf(id: string): SNode['pick'] {
-	const group = GROUP.get(id);
+	const group = PICK[id] ?? GROUP_OF.get(id);
 	return group ? { side: 'revenue', id: group } : undefined;
 }
+/** Economic types get their own ids too (`transfers` is a revenue group). */
+const typeId = (t: string) => `type-${t}`;
 
 /**
  * The year's nodes and ribbons. `detail` adds the outer layers; without it (still loading, or
@@ -181,7 +189,7 @@ export function buildModel(
 					}))
 				}))
 			: REVENUE_GROUPS.filter((g) => g.type === t.id).map((g) => ({
-					id: g.id,
+					id: groupId(g.id),
 					label: g.label,
 					value: at(c.money.revenueGroups[g.id], i) ?? 0
 				}));
@@ -233,9 +241,8 @@ export function buildModel(
 
 	// ---- Spending: functions (col 5) → economic types or sub-functions (col 6)
 	const spent = fns.filter((f) => f.value > 0).sort((a, b) => b.value - a.value);
-	const fnSum =
-		spent.reduce((n, f) => n + f.value, 0) +
-		fns.filter((f) => f.value < 0).reduce((n, f) => n - f.value, 0);
+	// Spending already nets the net receipts, so the gap is against the functions' plain sum.
+	const fnSum = fns.reduce((n, f) => n + f.value, 0);
 	for (const f of spent)
 		if (f.value >= ZERO * total)
 			add(
@@ -293,22 +300,38 @@ export function buildModel(
 	if (fn !== 'total' && drawn.has(fn) && detail) {
 		addSubs(fn, spent.find((f) => f.id === fn)!.value);
 	} else if (hasTypes) {
-		last = 'types';
+		// Each function's types are drawn inside it, or not at all. A negative type (net receipts
+		// of a kind) can't be drawn, and leaving it out draws the others above the function: as in
+		// prune, parts above the parent mean no split, so that function's branch ends there.
+		const split = new Map<string, Map<string, number>>();
+		for (const f of spent) {
+			if (!drawn.has(f.id)) continue;
+			const xs = ECON_TYPES.map((t) => [t.id, typeValue(f.id, t.id) ?? 0] as const);
+			const over = xs.reduce((n, [, x]) => n + Math.max(0, x), 0) - f.value;
+			if (xs.some(([, x]) => x <= -ZERO * total) || over >= ZERO * total) continue;
+			split.set(f.id, new Map(xs.filter(([, x]) => x > 0)));
+		}
 		for (const t of ECON_TYPES) {
-			const parts = [...drawn]
-				.map((f) => ({ f, x: typeValue(f, t.id) ?? 0 }))
-				.filter((p) => p.x > 0);
+			const parts = [...split].flatMap(([f, xs]) => {
+				const x = xs.get(t.id);
+				return x ? [{ f, x }] : [];
+			});
 			const v = parts.reduce((n, p) => n + p.x, 0);
 			if (v < ZERO * total) continue;
+			const id = typeId(t.id);
 			const hatch = t.id === 'interest';
-			for (const p of parts) links.push({ from: p.f, to: t.id, value: p.x, cross: true, hatch });
-			add({ id: t.id, label: t.label, value: v, col: 6, kind: 'etype', hatch });
+			for (const p of parts) links.push({ from: p.f, to: id, value: p.x, cross: true, hatch });
+			add({ id, label: t.label, value: v, col: 6, kind: 'etype', hatch });
+			last = 'types';
 		}
 	} else if (detail) {
 		for (const f of spent) if (drawn.has(f.id)) addSubs(f.id, f.value, true);
 	}
 
-	add({ id: 'pool', label: 'Budget', value: total, col: 4, kind: 'pool' });
+	// The budget is as tall as the taller side as drawn, which differs from revenue and spending
+	// where published parts exceed their total or are too small to draw.
+	const side = (c: number) => nodes.reduce((n, x) => n + (x.col === c ? x.value : 0), 0);
+	add({ id: 'pool', label: 'Budget', value: Math.max(side(3), side(5)), col: 4, kind: 'pool' });
 	return { nodes, links, revenue, spending, balance, last };
 }
 
