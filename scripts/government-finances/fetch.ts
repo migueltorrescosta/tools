@@ -147,6 +147,19 @@ async function eurostat(dataset: string, params: Params): Promise<Row[] | null> 
 	}));
 }
 
+/**
+ * Throws when two rows share a code and year: toSeries would keep the last one silently (a query
+ * with an open dimension, such as Table 11's counterpart sector, or a PxWeb table).
+ */
+function assertOnePerYear(rows: Row[], codeOf: (r: Row) => string, what: string) {
+	const seen = new Set<string>();
+	for (const r of rows) {
+		const key = `${codeOf(r)} ${r.year}`;
+		if (seen.has(key)) throw new Error(`${what}: two values for ${key}`);
+		seen.add(key);
+	}
+}
+
 /** Group rows into series by one dimension (or a fixed code). */
 function toSeries(
 	rows: Row[],
@@ -300,28 +313,27 @@ async function oecd(source: string, url: string) {
 			value: Number(r.OBS_VALUE) * 10 ** (Number(r.UNIT_MULT || 0) - 6),
 			flag: OECD_FLAGS[r.OBS_STATUS]
 		}));
-	// A query with an open dimension (Table 11's counterpart sector) must still give one row per
-	// code and year, or toSeries would keep the last one silently.
-	const seen = new Set<string>();
-	for (const r of rows) {
-		const key = `${codeOf(r.dims)} ${r.year}`;
-		if (seen.has(key)) throw new Error(`${source}: two rows for ${key} (${url})`);
-		seen.add(key);
-	}
+	assertOnePerYear(rows, (r) => codeOf(r.dims) as string, `${source} (${url})`);
 	return toSeries(rows, source, 'MIO_NAC', (r) => codeOf(r.dims) as string);
 }
 
 // ---- National sources -------------------------------------------------------------------------
 
-/** Cells of a national PxWeb table (NATIONAL_QUERIES), or none when the query fails. */
+// A national source that fails (an HTTP error or an answer that does not parse) throws: the
+// main loop records it in `failures`, keeps the country's previous source file and goes on with
+// the next country. National series are the only household source of their countries, so a file
+// written without them would silently lose the households.
+
+/** Cells of a national PxWeb table (NATIONAL_QUERIES). */
 async function pxweb(key: string): Promise<PxRow[]> {
 	const q = NATIONAL_QUERIES[key];
 	const res = await get(q.url, { body: q.body });
-	if (res.status !== 200) {
-		failures.push(`${q.country}: ${key} answered HTTP ${res.status}`);
-		return [];
+	if (res.status !== 200) throw new Error(`${key} answered HTTP ${res.status}`);
+	try {
+		return parseJsonStat(res.body);
+	} catch (err) {
+		throw new Error(`${key}: ${(err as Error).message}`, { cause: err });
 	}
-	return parseJsonStat(res.body);
 }
 
 /**
@@ -336,16 +348,10 @@ function pxSeries(
 	time = 'Jahr',
 	scale = 1
 ): SourceSeries[] {
-	const out = toSeries(
-		rows.map((r) => ({ ...r, year: yearOf(r.dims[time]) })),
-		source,
-		unit,
-		codeOf,
-		scale
-	);
-	if (out.reduce((n, s) => n + Object.keys(s.values).length, 0) !== rows.length)
-		throw new Error(`${source}: two values for one code and year`);
-	return out;
+	const byYear = rows.map((r) => ({ ...r, year: yearOf(r.dims[time]) }));
+	// By code and year, not by counting values: toSeries drops the years before START.
+	assertOnePerYear(byYear, codeOf, source);
+	return toSeries(byYear, source, unit, codeOf, scale);
 }
 
 /** First year of the ONS series used: the owner's choice, 2005-2025 (docs: Households). */
@@ -356,15 +362,9 @@ async function nationalHouseholds(c: CountryInfo): Promise<SourceSeries[]> {
 	if (c.id === 'UK') {
 		const key = 'ons:families_households';
 		const page = await get(NATIONAL_QUERIES[key].url);
-		if (page.status !== 200) {
-			failures.push(`UK: ONS dataset page answered HTTP ${page.status}`);
-			return [];
-		}
+		if (page.status !== 200) throw new Error(`ONS dataset page answered HTTP ${page.status}`);
 		const xlsx = await get(onsXlsxLink(page.body), { binary: true });
-		if (xlsx.status !== 200) {
-			failures.push(`UK: ONS workbook answered HTTP ${xlsx.status}`);
-			return [];
-		}
+		if (xlsx.status !== 200) throw new Error(`ONS workbook answered HTTP ${xlsx.status}`);
 		const all = onsHouseholds(readXlsxSheet(Buffer.from(xlsx.body, 'base64'), '5'));
 		const values = Object.fromEntries(Object.entries(all).filter(([y]) => Number(y) >= ONS_FROM));
 		return [{ source: key, code: 'HH', unit: 'THS_HH', values }];
@@ -430,7 +430,7 @@ async function liFinance(): Promise<SourceSeries[]> {
 		)
 	];
 	if (!out.some((s) => s.source === 'etab:501.021'))
-		failures.push('LI: Finanzstatistik 501.021 returned no data');
+		throw new Error('Finanzstatistik 501.021 returned no data');
 	return out;
 }
 
@@ -612,7 +612,7 @@ for (const c of targets) {
 		writeFileSync(join(OUT, 'countries', `${c.id}.json`), formatSourceFile(file));
 		console.log(`  ${file.series.length} series`);
 	} catch (err) {
-		failures.push(`${c.id}: ${(err as Error).message}`);
+		failures.push(`${c.id}: ${(err as Error).message} (previous source file kept)`);
 		console.error(`  failed: ${(err as Error).message}`);
 	}
 }
