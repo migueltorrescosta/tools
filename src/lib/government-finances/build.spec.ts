@@ -238,7 +238,14 @@ describe('build rules', () => {
 						values: { 2010: 2000, 2011: 2050, 2012: 2100, 2013: 2150 }
 					},
 					{ source: 'etab:251.001d', code: 'HH', unit: 'THS_HH', values: { 2010: 1 } },
-					{ source: 'etab:411.222', code: 'HH', unit: 'THS_HH', values: { 2010: 0.9, 2012: 1 } }
+					{
+						source: 'etab:411.222',
+						code: 'HH',
+						unit: 'THS_HH',
+						values: { 2010: 0.9, 2012: 1 },
+						// 2010 comes from the census, so the register's 2010 flag is not passed through.
+						flags: { 2010: 'p', 2012: 'e' }
+					}
 				]),
 				method: 'ESA2010'
 			},
@@ -248,7 +255,7 @@ describe('build rules', () => {
 		// 2010 census (size 2), 2012 register (size 2.1): 2011 at size 2.05, 2013 held at 2.1.
 		expect(country.denominators.households).toEqual([1000, 1000, 1000, 1024]);
 		expect(country.denominators.householdsEstimated).toEqual([2011, 2013]);
-		expect(country.flags.households).toEqual({ 2012: 'd' });
+		expect(country.flags.households).toEqual({ 2012: 'de' });
 		expect(country.sources.households).toEqual([
 			'etab:251.001d',
 			'etab:411.222',
@@ -294,6 +301,46 @@ describe('build rules', () => {
 		expect(country.denominators.households).toEqual([900, 1333]);
 		expect(country.denominators.householdsEstimated).toEqual([2015]);		// The break note gives the pre-census population's gap from the data: 4000 ÷ 3000.
 		expect(country.notes.join(' ')).toContain('which is about 33 % above the population');
+	});
+
+	it('refuses to leave GE estimates unscaled when the census household size is missing', () => {
+		const ge = file('GE', 'EUR', [
+			imf('G2M', { 2014: 1, 2015: 1 }),
+			{ source: 'eurostat:demo_pjan', code: 'POP', unit: 'PERSON', values: { 2014: 4000, 2015: 3000 } },
+			{ ...imf('INC_PER_HH', { 2014: 400, 2015: 300 }, undefined, 'geostat:income'), unit: 'NAC' },
+			{ ...imf('INC_PER_PERSON', { 2014: 100, 2015: 100 }, undefined, 'geostat:income'), unit: 'NAC' },
+			{ source: 'geostat:census2014_households', code: 'HH', unit: 'THS_HH', values: { 2014: 0.9 } }
+		]);
+		expect(() => buildCountry(ge, 2014, 2015)).toThrow(/countSize/);
+	});
+
+	it('takes the MD 2006-2018 size series, and its flags, only before 2014', () => {
+		const size = (source: string, values: Record<string, number>, flags?: Record<string, string>) => ({
+			source,
+			code: 'HH_SIZE',
+			unit: 'PERSON',
+			values,
+			...(flags ? { flags } : {})
+		});
+		const { country } = buildCountry(
+			file('MD', 'EUR', [
+				imf('G2M', { 2012: 1, 2013: 1, 2014: 1, 2015: 1 }),
+				{
+					source: 'eurostat:demo_pjan',
+					code: 'POP',
+					unit: 'PERSON',
+					values: { 2012: 3000, 2013: 3000, 2014: 3000, 2015: 3000 }
+				},
+				size('statbank:NIV030100_2006-2018', { 2012: 3, 2013: 3, 2014: 2, 2015: 2 }, { 2013: 'e', 2014: 'p' }),
+				size('statbank:NIV030100', { 2014: 3, 2015: 3 })
+			]),
+			2012,
+			2015
+		);
+		// Sizes are 3-year means within each side of 2014; the old series' 2014-2015 values (2) are left out.
+		expect(country.denominators.households).toEqual([1000, 1000, 1000, 1000]);
+		// 2014 'b' is the listed break (BREAKS), not the old series' 2014 flag.
+		expect(country.flags.households).toEqual({ 2013: 'e', 2014: 'b' });
 	});
 
 	it('counts a missing D91REC as zero in Eurostat transfers', () => {

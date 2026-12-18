@@ -1490,6 +1490,16 @@ function fillGaps(a: V, mode: 'between' | 'flat'): V {
  * Households): counted years take the count; other years are population ÷ average household
  * size, scaled by count ÷ estimate in the nearest counted year (unscaled with no count).
  */
+interface SizeSource {
+	source: string;
+	window?: [number, number];
+}
+/** `a` inside the source's window, null outside it. */
+const inWindow = (r: Reader, s: SizeSource, a: V): V => {
+	const [from, to] = s.window ?? [-Infinity, Infinity];
+	return a.map((x, i) => (r.years[i] >= from && r.years[i] <= to ? x : null));
+};
+
 interface HouseholdRule {
 	/** Count series (code HH, THS_HH) by priority; `flag` marks their years ('d': a register). */
 	counts: { source: string; flag?: string }[];
@@ -1501,8 +1511,11 @@ interface HouseholdRule {
 	 * another basis than the count (GE before 2015) does not distort the scaling.
 	 */
 	countSize?: (r: Reader) => V;
-	/** Sources behind `size`; their HH_SIZE flags pass through in estimated years. */
-	sizeSources?: string[];
+	/**
+	 * Sources behind `size`, each with the years it may supply (all by default); their HH_SIZE flags
+	 * pass through in estimated years inside that window.
+	 */
+	sizeSources?: SizeSource[];
 	/** A centred 3-year mean of the size, not across this year (a new series). */
 	smooth?: { cut?: number };
 	/** Fill size gaps linearly ('between'), and hold the ends ('flat'). */
@@ -1517,16 +1530,20 @@ interface HouseholdRule {
 const EU_HOUSEHOLDS: HouseholdRule = {
 	counts: [{ source: 'eurostat:lfst_hhnhtych' }],
 	size: (r) => r.get('eurostat:ilc_lvph01', 'HH_SIZE', 'PERSON'),
-	sizeSources: ['eurostat:ilc_lvph01'],
+	sizeSources: [{ source: 'eurostat:ilc_lvph01' }],
 	smooth: {},
 	sizeText: 'EU-SILC, a 3-year mean of the size rounded to 0.1',
 	scaledTo: 'the nearest survey count'
 };
-const MD_SIZE = [
-	'statbank:NIV030100',
-	'statbank:NIV030100_2019-2024',
-	'statbank:NIV030100rcl',
-	'statbank:NIV030100_2006-2018'
+/**
+ * The current table, then the series the statistics office discontinued, newest first; the
+ * 2006-2018 series (resident population) only before 2014 (a break).
+ */
+const MD_SIZE: SizeSource[] = [
+	{ source: 'statbank:NIV030100' },
+	{ source: 'statbank:NIV030100_2019-2024' },
+	{ source: 'statbank:NIV030100rcl' },
+	{ source: 'statbank:NIV030100_2006-2018', window: [-Infinity, 2013] }
 ];
 /** Rules where Eurostat has no household count (owner, 2026-12-18); the rest use EU_HOUSEHOLDS. */
 const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
@@ -1545,18 +1562,14 @@ const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
 				r.get('geostat:census2014_households', 'HH', 'THS_HH'),
 				(p, h) => p / h / 1000
 			),
-		sizeSources: ['geostat:income'],
+		sizeSources: [{ source: 'geostat:income' }],
 		sizeText: 'Integrated Household Survey: income per household ÷ income per person',
 		scaledTo: 'the average household size of the 2014 census'
 	},
 	MD: {
 		counts: [],
-		// The current table, then the series the statistics office discontinued, newest first; the
-		// 2006-2018 series (resident population) only before 2014 (a break).
 		size: (r) =>
-			MD_SIZE.map((k) => r.get(k, 'HH_SIZE', 'PERSON'))
-				.map((v, n) => (n === 3 ? v.map((x, i) => (r.years[i] < 2014 ? x : null)) : v))
-				.reduce(orElse),
+			MD_SIZE.map((s) => inWindow(r, s, r.get(s.source, 'HH_SIZE', 'PERSON'))).reduce(orElse),
 		sizeSources: MD_SIZE,
 		smooth: { cut: 2014 },
 		sizeText: 'Household Budget Survey, a 3-year mean of the size rounded to 0.1'
@@ -1564,7 +1577,7 @@ const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
 	UA: {
 		counts: [{ source: 'manual:ukrstat' }],
 		size: (r) => r.get('manual:ukrstat', 'HH_SIZE', 'PERSON'),
-		sizeSources: ['manual:ukrstat'],
+		sizeSources: [{ source: 'manual:ukrstat' }],
 		fill: 'between',
 		window: [2001, 2022],
 		sizeText: 'household living conditions survey, interpolated in years without a published size',
@@ -1573,7 +1586,7 @@ const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
 	BY: {
 		counts: [],
 		size: (r) => r.get('manual:undesa_household_size', 'HH_SIZE', 'PERSON'),
-		sizeSources: ['manual:undesa_household_size'],
+		sizeSources: [{ source: 'manual:undesa_household_size' }],
 		fill: 'flat',
 		sizeText: 'UN DESA for 2005, 2012 and 2019, interpolated between them and held flat outside'
 	},
@@ -1690,6 +1703,7 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 	const counted = countOf.reduce(orElse, nulls(r.years.length));
 	// Which count series supplies each year (-1: none).
 	const countFrom = counted.map((_, i) => countOf.findIndex((c) => c[i] !== null));
+	const supplied = rule.counts.map((_, n) => countFrom.map((k) => k === n));
 	let size = rule.size?.(r) ?? map2(population, counted, (p, c) => p / c);
 	if (rule.smooth) size = smooth3(size, r.years.indexOf(rule.smooth.cut ?? -1));
 	if (rule.fill) size = fillGaps(size, rule.fill);
@@ -1697,6 +1711,12 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 	size = size.map((x, i) => (r.years[i] >= from && r.years[i] <= to ? x : null));
 	const raw_ = map2(population, size, (p, x) => p / x);
 	const countSize = rule.countSize?.(r);
+	// Without the count's own size the estimate would be left unscaled while the note says it is
+	// scaled (GE: by about a fifth).
+	if (countSize && counted.some((c, i) => c !== null && countSize[i] === null))
+		throw new Error(
+			`${r.file.country}: households: a counted year has no average household size for the count (countSize)`
+		);
 	const anchors = raw_.map((x, i) =>
 		x === null || counted[i] === null
 			? null
@@ -1706,6 +1726,7 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 					: (size[i] as number) / (countSize[i] as number)
 				: (counted[i] as number) / x
 	);
+	const scaledAt = raw_.map(() => false);
 	const estimate = raw_.map((x, i) => {
 		if (x === null) return null;
 		let best: number | null = null;
@@ -1716,24 +1737,21 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 				dist = Math.abs(j - i);
 			}
 		});
+		scaledAt[i] = best !== null;
 		return x * (best ?? 1);
 	});
 	const households = orElse(counted, estimate);
 	const householdsEstimated = counted.map((c, i) => c === null && estimate[i] !== null);
 	const sizeFlags = mergeFlags(
-		...(rule.sizeSources ?? []).map((k) => r.flags(k, ['HH_SIZE'], 'PERSON'))
+		...(rule.sizeSources ?? []).map((s) =>
+			flagsIn(r.years, r.flags(s.source, ['HH_SIZE'], 'PERSON'), has(inWindow(r, s, r.years)))
+		)
 	);
 	const hhFlags = mergeFlags(
 		...rule.counts.map((c, n) =>
 			mergeFlags(
-				flagsIn(r.years, r.flags(c.source, ['HH'], 'THS_HH'), has(countOf[n])),
-				c.flag
-					? flagWhere(
-							r.years,
-							countFrom.map((k) => k === n),
-							c.flag
-						)
-					: {}
+				flagsIn(r.years, r.flags(c.source, ['HH'], 'THS_HH'), supplied[n]),
+				c.flag ? flagWhere(r.years, supplied[n], c.flag) : {}
 			)
 		),
 		Object.fromEntries(
@@ -1751,7 +1769,9 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 		sources.households = [
 			...new Set([
 				...(sources.households ?? []),
-				...(rule.sizeSources ?? []).filter((k) => r.file.series.some((x) => x.source === k)),
+				...(rule.sizeSources ?? [])
+					.map((s) => s.source)
+					.filter((k) => r.file.series.some((x) => x.source === k)),
 				...(sources.population ?? [])
 			])
 		];
@@ -1768,6 +1788,8 @@ function denominators(r: Reader, moneyYears: boolean[], plan: string) {
 		population: trim(population, null),
 		households: trim(households, null),
 		householdsEstimated: trim(householdsEstimated, false),
+		/** Whether some estimate is scaled to a count (the note says so only then). */
+		householdsScaled: trim(scaledAt, false).some((x, i) => x && householdsEstimated[i]),
 		gdp: trim(gdp, null),
 		priceLevel: trim(priceLevel, null),
 		prices,
@@ -1903,7 +1925,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const { sizeText, scaledTo } = householdRule(info.id);
 	if (est.some(Boolean))
 		notes.push(
-			`Households are estimated in ${est.every((x, i) => x || den.households[i] === null) ? 'every year' : yearText(years, est)}: population divided by the average household size (${sizeText})${scaledTo && est.some((x, i) => !x && den.households[i] !== null) ? `, scaled to ${scaledTo}` : ''}.`
+			`Households are estimated in ${est.every((x, i) => x || den.households[i] === null) ? 'every year' : yearText(years, est)}: population divided by the average household size (${sizeText})${scaledTo && den.householdsScaled ? `, scaled to ${scaledTo}` : ''}.`
 		);
 	if (info.plan !== 'none' && isEmpty(den.households))
 		notes.push(
