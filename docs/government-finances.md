@@ -220,7 +220,7 @@ The page logic is in `src/lib/government-finances/view.ts`, with its spec next t
   - A node picks a comparison category only where it is exactly that category: income tax on people, corporate tax, VAT, grants and social contributions (the type, not its bases), the summary's groups before the detail file loads, and the functions. Parts of a group (excise, property taxes, EU grants …) do not.
   - Colours mean a family: revenue blues (taxes, contributions, other), spending green, totals grey; borrowing and surplus are hatched. Orange marks only the picked category.
   - Labels: the budget's in its own top row; revenue types above their nodes; items, bases and functions to the left, over their own ribbons on a halo; sub-functions to the right. Each shows the amount and its share of revenue or spending, the share on its own line where the lane is too narrow. Nothing but the budget's label and the column heads sits above the columns' top. `sankey.spec.ts` checks that no two labels or heads overlap, and that no label rises above the top, in any country, year and spending view.
-  - Below 900 px the Sankey becomes nested lists.
+  - Below 600 px (owner, 2026-12-18) the Sankey becomes nested lists; tablets get the chart, its labels about 7-9 px.
 - **Comparisons:**
   - The ranking compares one year across countries in that year's euros.
   - The line over the years uses today's euros (`prices`, see Currency) for € units; PPS and % of GDP are not adjusted.

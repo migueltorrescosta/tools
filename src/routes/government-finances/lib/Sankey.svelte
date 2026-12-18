@@ -1,7 +1,7 @@
 <!--
 	The layered flows: revenue items → bases → types → the pooled budget → functions →
 	sub-functions, a tree with no crossing ribbons. Taxes are not earmarked, so nothing ties a tax to a
-	function; the budget pools them. Layout in #lib/government-finances/sankey.ts. Below 900px
+	function; the budget pools them. Layout in #lib/government-finances/sankey.ts. Below 600px
 	it becomes nested lists. Nodes with a category are buttons that pick it for the charts below.
 -->
 <script lang="ts">
@@ -291,7 +291,7 @@
 		display: none;
 	}
 
-	@media (max-width: 900px) {
+	@media (max-width: 600px) {
 		svg {
 			display: none;
 		}
