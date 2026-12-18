@@ -9,15 +9,24 @@ async function load(page: Page) {
 	await expect(page.locator('.container[data-hydrated]')).toBeVisible();
 }
 
-/** Restrict Italian to essere/indicativo presente so the blank card's answer is known. */
-async function seedSingleCardSet(page: Page) {
+/** Restrict a language to one verb and tense (Italian essere/indicativo presente by
+ * default) so the blank card's answer is known. */
+async function seedSingleCardSet(
+	page: Page,
+	language = 'italian',
+	verb = 'essere',
+	tense = 'indicativo presente'
+) {
 	await page.goto('/verb-conjugator');
 	await load(page);
-	await page.evaluate(() => {
-		localStorage.clear();
-		localStorage.setItem('italian-verbs-selected', JSON.stringify(['essere']));
-		localStorage.setItem('italian-verbs-tenses', JSON.stringify(['indicativo presente']));
-	});
+	await page.evaluate(
+		([language, verb, tense]) => {
+			localStorage.clear();
+			localStorage.setItem(`${language}-verbs-selected`, JSON.stringify([verb]));
+			localStorage.setItem(`${language}-verbs-tenses`, JSON.stringify([tense]));
+		},
+		[language, verb, tense]
+	);
 	await page.reload();
 	await load(page);
 }
@@ -219,15 +228,7 @@ test('Verb conjugator - each ⓘ opens its help in the practised language', asyn
 });
 
 test('Verb conjugator - Greek card takes a Greek answer, tonos included', async ({ page }) => {
-	await page.goto('/verb-conjugator');
-	await load(page);
-	await page.evaluate(() => {
-		localStorage.clear();
-		localStorage.setItem('greek-verbs-selected', JSON.stringify(['γράφω']));
-		localStorage.setItem('greek-verbs-tenses', JSON.stringify(['στιγμιαίος μέλλοντας']));
-	});
-	await page.reload();
-	await load(page);
+	await seedSingleCardSet(page, 'greek', 'γράφω', 'στιγμιαίος μέλλοντας');
 	await page.getByRole('radio', { name: 'Ελληνικά' }).check();
 	await expect(page.locator('.vc-grid')).toHaveAttribute('lang', 'el');
 	await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(
@@ -249,51 +250,42 @@ test('Verb conjugator - Greek card takes a Greek answer, tonos included', async 
 	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'correct');
 });
 
-test('Verb conjugator - phones show the languages as flags on one row', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
-	await seedSingleCardSet(page);
-	const names = ['Italiano', 'Español', 'Português', 'Ελληνικά', 'Deutsch'];
-	const tops: number[] = [];
-	for (const name of names) {
-		const radio = page.getByRole('radio', { name });
-		await expect(radio).toHaveCount(1);
-		tops.push((await radio.locator('..').boundingBox())!.y);
+test('Verb conjugator - the five languages fit one row as flags, on phone and desktop', async ({
+	page
+}) => {
+	for (const width of [390, 700, 1280]) {
+		await page.setViewportSize({ width, height: 844 });
+		await seedSingleCardSet(page);
+		const names = ['Italiano', 'Español', 'Português', 'Ελληνικά', 'Deutsch'];
+		const tops: number[] = [];
+		for (const name of names) {
+			const radio = page.getByRole('radio', { name });
+			await expect(radio).toHaveCount(1);
+			tops.push((await radio.locator('..').boundingBox())!.y);
+		}
+		expect(new Set(tops).size, `one row at ${width}px`).toBe(1);
 	}
-	expect(new Set(tops).size).toBe(1);
 });
 
 test('Verb conjugator - German card takes a German answer, umlaut included', async ({ page }) => {
-	await page.goto('/verb-conjugator');
-	await load(page);
-	await page.evaluate(() => {
-		localStorage.clear();
-		localStorage.setItem('german-verbs-selected', JSON.stringify(['fahren']));
-		localStorage.setItem('german-verbs-tenses', JSON.stringify(['Präsens']));
-	});
-	await page.reload();
-	await load(page);
+	await seedSingleCardSet(page, 'german', 'fahren', 'Konjunktiv II');
 	await page.getByRole('radio', { name: 'Deutsch' }).check();
 	await expect(page.locator('.vc-grid')).toHaveAttribute('lang', 'de');
-	await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('fahren · Präsens');
+	await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(
+		'fahren · Konjunktiv II'
+	);
 
 	const persons = ['ich', 'du', 'er', 'wir', 'ihr', 'Sie'];
-	const forms = ['fahre', 'fährst', 'fährt', 'fahren', 'fahrt', 'fahren'];
-	// Only du and er have an umlaut to drop; answer the others correctly first
-	let i = await blankIndex(page);
-	while (![1, 2].includes(i)) {
-		await answerBox(page).fill(`${persons[i]} ${forms[i]}`);
-		await answerBox(page).press('Enter');
-		i = await blankIndex(page);
-	}
-	const before = await historyRows(page).count();
-	await answerBox(page).fill(`${persons[i]} ${forms[i].replace('ä', 'a')}`);
+	const forms = ['führe', 'führest', 'führe', 'führen', 'führet', 'führen'];
+	const i = await blankIndex(page);
+	// Without the umlaut the form is wrong
+	await answerBox(page).fill(`${persons[i]} ${forms[i].replace('ü', 'u')}`);
 	await answerBox(page).press('Enter');
-	await expect(historyRows(page)).toHaveCount(before + 1);
 	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'wrong');
 
 	const j = await blankIndex(page);
 	await answerBox(page).fill(`${persons[j]} ${forms[j]}`);
 	await answerBox(page).press('Enter');
-	await expect(historyRows(page)).toHaveCount(before + 2);
+	await expect(historyRows(page)).toHaveCount(2);
 	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'correct');
 });

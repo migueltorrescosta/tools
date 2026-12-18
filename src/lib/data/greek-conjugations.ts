@@ -1,5 +1,15 @@
 import type { LanguageModule, ConjugationMap } from './language-registry';
 import { extractAfterPerson } from '../verbs';
+import {
+	type Forms,
+	append,
+	eachVariant,
+	imperative,
+	buildCellMap,
+	EN_PRONOUN,
+	EN_BE_PRESENT,
+	EN_BE_PAST
+} from './conjugation-cells';
 
 // ─── Greek Data (Standard Modern Greek, monotonic) ────────────────────────────
 //
@@ -34,9 +44,6 @@ const ALL_TENSES = [
 ] as const;
 
 type Tense = (typeof ALL_TENSES)[number];
-
-/** Six cells, one per person in ALL_PERSONS order. */
-type Forms = readonly [string, string, string, string, string, string];
 
 interface EnVerbInfo {
 	base: string;
@@ -544,11 +551,6 @@ const ALL_VERBS = Object.keys(VERBS) as Verb[];
 
 // ─── Cells ────────────────────────────────────────────────────────────────────
 
-/** Apply `f` to every variant of every cell. */
-function eachVariant(forms: Forms, f: (variant: string) => string): Forms {
-	return forms.map((cell) => cell.split('|').map(f).join('|')) as unknown as Forms;
-}
-
 /** Put a particle before every variant of a cell: θα + γράφω|γράφουνε. */
 function withParticle(particle: string, forms: Forms | null): Forms | null {
 	return forms && eachVariant(forms, (v) => `${particle} ${v}`);
@@ -556,12 +558,7 @@ function withParticle(particle: string, forms: Forms | null): Forms | null {
 
 /** Perfect tenses: every variant of the auxiliary + the απαρέμφατο (έχω γράψει). */
 function perfect(aux: Forms, inf: string | null): Forms | null {
-	return inf ? eachVariant(aux, (v) => `${v} ${inf}`) : null;
-}
-
-/** Imperatives exist only for εσύ and εσείς. */
-function imperative(forms: readonly [string, string] | null): Forms | null {
-	return forms ? ['', forms[0], '', '', forms[1], ''] : null;
+	return inf ? append(aux, inf) : null;
 }
 
 function cellsFor(verb: Verb, tense: Tense): Forms | null {
@@ -598,10 +595,6 @@ function cellsFor(verb: Verb, tense: Tense): Forms | null {
 }
 
 // ─── English hints ────────────────────────────────────────────────────────────
-
-const EN_PRONOUN = ['I', 'you', 'he/she/it', 'we', 'you all', 'they'] as const;
-const EN_BE_PRESENT = ['am', 'are', 'is', 'are', 'are', 'are'] as const;
-const EN_BE_PAST = ['was', 'were', 'was', 'were', 'were', 'were'] as const;
 
 function enTranslate(verb: Verb, tense: Tense, p: number): string {
 	const info: EnVerbInfo = VERBS[verb].en;
@@ -649,28 +642,13 @@ function enTranslate(verb: Verb, tense: Tense, p: number): string {
 
 // ─── Build conjugation map ───────────────────────────────────────────────────
 
-export function buildConjugationMap(): ConjugationMap {
-	const map: ConjugationMap = new Map();
-	for (const verb of ALL_VERBS) {
-		for (const tense of ALL_TENSES) {
-			const cells = cellsFor(verb, tense);
-			ALL_PERSONS.forEach((person, p) => {
-				const [conjugation, ...alternatives] = (cells?.[p] ?? '').split('|');
-				map.set(`${verb}:${tense}:${person}`, {
-					verb,
-					tense,
-					person,
-					conjugation,
-					...(alternatives.length > 0 && { alternatives }),
-					translation: enTranslate(verb, tense, p)
-				});
-			});
-		}
-	}
-	return map;
-}
-
-export const conjugationMap: ConjugationMap = buildConjugationMap();
+export const conjugationMap: ConjugationMap = buildCellMap(
+	ALL_VERBS,
+	ALL_TENSES,
+	ALL_PERSONS,
+	cellsFor,
+	enTranslate
+);
 
 // ─── Default selections ──────────────────────────────────────────────────────
 

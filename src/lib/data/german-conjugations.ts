@@ -1,5 +1,14 @@
 import type { LanguageModule, ConjugationMap } from './language-registry';
 import { extractAfterPerson } from '../verbs';
+import {
+	type Forms,
+	append,
+	imperative,
+	buildCellMap,
+	EN_PRONOUN,
+	EN_BE_PRESENT,
+	EN_BE_PAST
+} from './conjugation-cells';
 
 // ─── German Data (Standard German) ───────────────────────────────────────────
 //
@@ -25,9 +34,6 @@ const ALL_TENSES = [
 
 type Tense = (typeof ALL_TENSES)[number];
 
-/** Six cells, one per person in ALL_PERSONS order. */
-type Forms = readonly [string, string, string, string, string, string];
-
 type Aux = 'haben' | 'sein';
 
 interface EnVerbInfo {
@@ -50,8 +56,8 @@ interface VerbSpec {
 	k2: Forms;
 	/** Past participle, particle included (aufgestanden). */
 	pp: string;
-	/** Perfect auxiliary; the second, if any, is accepted too. */
-	aux: Aux | readonly [Aux, Aux];
+	/** Perfect auxiliary; a second one, if listed, is accepted too. */
+	aux: readonly Aux[];
 	/** Imperative [du, ihr]; null for verbs that have none in use (modals, wissen). */
 	imp: readonly [string, string] | null;
 	en: EnVerbInfo;
@@ -76,30 +82,21 @@ function e(form: string): Forms {
 	return [form, form + 'st', form, form + 'n', form + 't', form + 'n'];
 }
 
-/** Strong past: ging → ging, gingst, ging, gingen, gingt, gingen. */
-function strongPast(stem: string): Forms {
-	if (/[dt]$/.test(stem)) {
-		return [stem, `${stem}est|${stem}st`, stem, stem + 'en', stem + 'et', stem + 'en'];
-	}
-	if (/(s|ß)$/.test(stem)) {
-		return [stem, `${stem}est|${stem}t`, stem, stem + 'en', stem + 't', stem + 'en'];
-	}
-	return [stem, stem + 'st', stem, stem + 'en', stem + 't', stem + 'en'];
+/** Strong past: ging → ging, gingst, ging, gingen, gingt, gingen (fandest, lasest). */
+function strongPast(s: string): Forms {
+	const [du, ihr] = /[dt]$/.test(s)
+		? [`${s}est|${s}st`, s + 'et']
+		: /(s|ß)$/.test(s)
+			? [`${s}est|${s}t`, s + 't']
+			: [s + 'st', s + 't'];
+	return [s, du, s, s + 'en', ihr, s + 'en'];
 }
 
 /** Strong Konjunktiv II: ginge → ginge, gingest|gingst, … ginget|gingt, gingen. */
 function strongK2(form: string): Forms {
-	const cells = e(form);
-	const short = form.slice(0, -1);
-	if (/(s|ß|d|t)$/.test(short)) return cells;
-	return [
-		cells[0],
-		`${cells[1]}|${short}st`,
-		cells[2],
-		cells[3],
-		`${cells[4]}|${short}t`,
-		cells[5]
-	];
+	const s = form.slice(0, -1);
+	if (/(s|ß|d|t)$/.test(s)) return e(form);
+	return [form, `${form}st|${s}st`, form, form + 'n', `${form}t|${s}t`, form + 'n'];
 }
 
 /** Join two cell lists alternative by alternative: "stünde|stände" + "stündest|ständest". */
@@ -123,7 +120,7 @@ const VERBS = {
 		past: SEIN_PAST,
 		k2: six('wäre, wärst|wärest, wäre, wären, wärt|wäret, wären'),
 		pp: 'gewesen',
-		aux: 'sein',
+		aux: ['sein'],
 		imp: ['sei', 'seid'],
 		en: { base: 'be', third: 'is', past: 'was', pp: 'been' }
 	},
@@ -133,7 +130,7 @@ const VERBS = {
 		past: HABEN_PAST,
 		k2: e('hätte'),
 		pp: 'gehabt',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['hab|habe', 'habt'],
 		en: { base: 'have', third: 'has', past: 'had', pp: 'had' }
 	},
@@ -143,7 +140,7 @@ const VERBS = {
 		past: e('wurde'),
 		k2: WUERDE,
 		pp: 'geworden',
-		aux: 'sein',
+		aux: ['sein'],
 		imp: ['werde|werd', 'werdet'],
 		en: { base: 'become', third: 'becomes', past: 'became', pp: 'become' }
 	},
@@ -153,7 +150,7 @@ const VERBS = {
 		past: e('konnte'),
 		k2: e('könnte'),
 		pp: 'gekonnt',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: null,
 		en: { base: 'can', third: 'can', past: 'could', pp: 'could', beAdj: 'able to' }
 	},
@@ -163,7 +160,7 @@ const VERBS = {
 		past: e('musste'),
 		k2: e('müsste'),
 		pp: 'gemusst',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: null,
 		en: { base: 'have to', third: 'has to', past: 'had to', pp: 'had to' }
 	},
@@ -173,7 +170,7 @@ const VERBS = {
 		past: e('wollte'),
 		k2: e('wollte'),
 		pp: 'gewollt',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: null,
 		en: { base: 'want', third: 'wants', past: 'wanted', pp: 'wanted' }
 	},
@@ -183,7 +180,7 @@ const VERBS = {
 		past: e('durfte'),
 		k2: e('dürfte'),
 		pp: 'gedurft',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: null,
 		en: { base: 'may', third: 'may', past: 'might', pp: 'might', beAdj: 'allowed to' }
 	},
@@ -193,7 +190,7 @@ const VERBS = {
 		past: e('mochte'),
 		k2: e('möchte'),
 		pp: 'gemocht',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: null,
 		en: { base: 'like', third: 'likes', past: 'liked', pp: 'liked' }
 	},
@@ -203,7 +200,7 @@ const VERBS = {
 		past: e('wusste'),
 		k2: e('wüsste'),
 		pp: 'gewusst',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: null,
 		en: { base: 'know', third: 'knows', past: 'knew', pp: 'known' }
 	},
@@ -213,7 +210,7 @@ const VERBS = {
 		past: e('machte'),
 		k2: e('machte'),
 		pp: 'gemacht',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['mach|mache', 'macht'],
 		en: { base: 'make', third: 'makes', past: 'made', pp: 'made' }
 	},
@@ -223,7 +220,7 @@ const VERBS = {
 		past: e('sagte'),
 		k2: e('sagte'),
 		pp: 'gesagt',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['sag|sage', 'sagt'],
 		en: { base: 'say', third: 'says', past: 'said', pp: 'said' }
 	},
@@ -233,7 +230,7 @@ const VERBS = {
 		past: e('arbeitete'),
 		k2: e('arbeitete'),
 		pp: 'gearbeitet',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['arbeite', 'arbeitet'],
 		en: { base: 'work', third: 'works', past: 'worked', pp: 'worked' }
 	},
@@ -243,7 +240,7 @@ const VERBS = {
 		past: e('studierte'),
 		k2: e('studierte'),
 		pp: 'studiert',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['studier|studiere', 'studiert'],
 		en: { base: 'study', third: 'studies', past: 'studied', pp: 'studied' }
 	},
@@ -253,7 +250,7 @@ const VERBS = {
 		past: strongPast('ging'),
 		k2: strongK2('ginge'),
 		pp: 'gegangen',
-		aux: 'sein',
+		aux: ['sein'],
 		imp: ['geh|gehe', 'geht'],
 		en: { base: 'go', third: 'goes', past: 'went', pp: 'gone' }
 	},
@@ -263,7 +260,7 @@ const VERBS = {
 		past: strongPast('kam'),
 		k2: strongK2('käme'),
 		pp: 'gekommen',
-		aux: 'sein',
+		aux: ['sein'],
 		imp: ['komm|komme', 'kommt'],
 		en: { base: 'come', third: 'comes', past: 'came', pp: 'come' }
 	},
@@ -273,7 +270,7 @@ const VERBS = {
 		past: strongPast('sah'),
 		k2: strongK2('sähe'),
 		pp: 'gesehen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['sieh|siehe', 'seht'],
 		en: { base: 'see', third: 'sees', past: 'saw', pp: 'seen' }
 	},
@@ -283,7 +280,7 @@ const VERBS = {
 		past: strongPast('gab'),
 		k2: strongK2('gäbe'),
 		pp: 'gegeben',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['gib', 'gebt'],
 		en: { base: 'give', third: 'gives', past: 'gave', pp: 'given' }
 	},
@@ -293,7 +290,7 @@ const VERBS = {
 		past: strongPast('nahm'),
 		k2: strongK2('nähme'),
 		pp: 'genommen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['nimm', 'nehmt'],
 		en: { base: 'take', third: 'takes', past: 'took', pp: 'taken' }
 	},
@@ -303,7 +300,7 @@ const VERBS = {
 		past: strongPast('aß'),
 		k2: strongK2('äße'),
 		pp: 'gegessen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['iss', 'esst'],
 		en: { base: 'eat', third: 'eats', past: 'ate', pp: 'eaten' }
 	},
@@ -313,7 +310,7 @@ const VERBS = {
 		past: strongPast('sprach'),
 		k2: strongK2('spräche'),
 		pp: 'gesprochen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['sprich', 'sprecht'],
 		en: { base: 'speak', third: 'speaks', past: 'spoke', pp: 'spoken' }
 	},
@@ -323,7 +320,7 @@ const VERBS = {
 		past: strongPast('las'),
 		k2: strongK2('läse'),
 		pp: 'gelesen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['lies', 'lest'],
 		en: { base: 'read', third: 'reads', past: 'read', pp: 'read' }
 	},
@@ -344,7 +341,7 @@ const VERBS = {
 		past: strongPast('schlief'),
 		k2: strongK2('schliefe'),
 		pp: 'geschlafen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['schlaf|schlafe', 'schlaft'],
 		en: { base: 'sleep', third: 'sleeps', past: 'slept', pp: 'slept' }
 	},
@@ -354,7 +351,7 @@ const VERBS = {
 		past: strongPast('fand'),
 		k2: strongK2('fände'),
 		pp: 'gefunden',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['finde|find', 'findet'],
 		en: { base: 'find', third: 'finds', past: 'found', pp: 'found' }
 	},
@@ -364,7 +361,7 @@ const VERBS = {
 		past: strongPast('blieb'),
 		k2: strongK2('bliebe'),
 		pp: 'geblieben',
-		aux: 'sein',
+		aux: ['sein'],
 		imp: ['bleib|bleibe', 'bleibt'],
 		en: { base: 'stay', third: 'stays', past: 'stayed', pp: 'stayed' }
 	},
@@ -374,7 +371,7 @@ const VERBS = {
 		past: e('dachte'),
 		k2: e('dächte'),
 		pp: 'gedacht',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['denk|denke', 'denkt'],
 		en: { base: 'think', third: 'thinks', past: 'thought', pp: 'thought' }
 	},
@@ -384,7 +381,7 @@ const VERBS = {
 		past: e('brachte'),
 		k2: e('brächte'),
 		pp: 'gebracht',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['bring|bringe', 'bringt'],
 		en: { base: 'bring', third: 'brings', past: 'brought', pp: 'brought' }
 	},
@@ -394,7 +391,7 @@ const VERBS = {
 		past: strongPast('verstand'),
 		k2: either(e('verstünde'), e('verstände')),
 		pp: 'verstanden',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['versteh|verstehe', 'versteht'],
 		en: { base: 'understand', third: 'understands', past: 'understood', pp: 'understood' }
 	},
@@ -405,7 +402,7 @@ const VERBS = {
 		past: strongPast('stand'),
 		k2: either(e('stünde'), e('stände')),
 		pp: 'aufgestanden',
-		aux: 'sein',
+		aux: ['sein'],
 		imp: ['steh|stehe', 'steht'],
 		en: { base: 'get up', third: 'gets up', past: 'got up', pp: 'got up' }
 	},
@@ -416,7 +413,7 @@ const VERBS = {
 		past: strongPast('rief'),
 		k2: strongK2('riefe'),
 		pp: 'angerufen',
-		aux: 'haben',
+		aux: ['haben'],
 		imp: ['ruf|rufe', 'ruft'],
 		en: { base: 'call', third: 'calls', past: 'called', pp: 'called' }
 	}
@@ -428,43 +425,20 @@ const ALL_VERBS = Object.keys(VERBS) as Verb[];
 
 // ─── Tense builders ───────────────────────────────────────────────────────────
 
-/** Every alternative of a cell. */
-const alts = (cell: string) => cell.split('|');
+const AUX = {
+	haben: { pres: HABEN_PRES, past: HABEN_PAST },
+	sein: { pres: SEIN_PRES, past: SEIN_PAST }
+} as const;
 
-/** Put the separable particle after each alternative: "stehe|steh" → "stehe auf|steh auf". */
-function withParticle(cells: Forms, particle: string | undefined): Forms {
-	if (!particle) return cells;
-	return cells.map((cell) =>
-		cell === ''
-			? ''
-			: alts(cell)
-					.map((f) => `${f} ${particle}`)
-					.join('|')
-	) as unknown as Forms;
+/** Each variant of the auxiliary (canonical first) followed by `rest`: "bin|habe gefahren". */
+function compound(aux: VerbSpec['aux'], tense: 'pres' | 'past', rest: string): Forms {
+	return append(aux.map((a) => AUX[a][tense]).reduce(either), rest);
 }
 
-/** Each alternative of `left` followed by each of `right`. */
-function compose(left: string, right: string): string {
-	return alts(left)
-		.flatMap((l) => alts(right).map((r) => `${l} ${r}`))
-		.join('|');
+/** Put the separable particle after each variant: "stehe|steh" → "stehe auf|steh auf". */
+function separable(cells: Forms | null, particle: string | undefined): Forms | null {
+	return cells && particle ? append(cells, particle) : cells;
 }
-
-/** Auxiliary cells for a verb: canonical aux first, then the accepted one. */
-function auxCells(aux: VerbSpec['aux'], tense: 'pres' | 'past'): Forms {
-	const table = (a: Aux) =>
-		a === 'haben'
-			? tense === 'pres'
-				? HABEN_PRES
-				: HABEN_PAST
-			: tense === 'pres'
-				? SEIN_PRES
-				: SEIN_PAST;
-	return typeof aux === 'string' ? table(aux) : either(table(aux[0]), table(aux[1]));
-}
-
-const auxInfinitive = (aux: VerbSpec['aux']) =>
-	typeof aux === 'string' ? aux : `${aux[0]}|${aux[1]}`;
 
 function infinitive(v: VerbSpec): string {
 	return (v.particle ?? '') + v.inf;
@@ -478,56 +452,42 @@ function konjunktivI(v: VerbSpec): Forms {
 
 function cellsFor(verb: Verb, tense: Tense): Forms | null {
 	const v: VerbSpec = VERBS[verb];
-	const each = (left: Forms, right: string) =>
-		left.map((cell) => compose(cell, right)) as unknown as Forms;
 	switch (tense) {
 		case 'Präsens':
-			return withParticle(v.pres, v.particle);
+			return separable(v.pres, v.particle);
 		case 'Präteritum':
-			return withParticle(v.past, v.particle);
+			return separable(v.past, v.particle);
 		case 'Perfekt':
-			return each(auxCells(v.aux, 'pres'), v.pp);
+			return compound(v.aux, 'pres', v.pp);
 		case 'Plusquamperfekt':
-			return each(auxCells(v.aux, 'past'), v.pp);
+			return compound(v.aux, 'past', v.pp);
 		case 'Futur I':
-			return each(WERDEN_PRES, infinitive(v));
+			return append(WERDEN_PRES, infinitive(v));
 		case 'Futur II':
-			return each(WERDEN_PRES, compose(v.pp, auxInfinitive(v.aux)));
+			return v.aux.map((a) => append(WERDEN_PRES, `${v.pp} ${a}`)).reduce(either);
 		case 'Konjunktiv I':
-			return withParticle(konjunktivI(v), v.particle);
+			return separable(konjunktivI(v), v.particle);
 		case 'Konjunktiv II':
-			return withParticle(v.k2, v.particle);
+			return separable(v.k2, v.particle);
 		case 'Konjunktiv II (würde)':
-			return each(WUERDE, infinitive(v));
-		case 'Imperativ': {
-			if (!v.imp) return null;
-			// The imperative asks only du and ihr
-			return withParticle(['', v.imp[0], '', '', v.imp[1], ''], v.particle);
-		}
+			return append(WUERDE, infinitive(v));
+		case 'Imperativ':
+			return separable(imperative(v.imp), v.particle);
 	}
 }
 
 // ─── English hints ────────────────────────────────────────────────────────────
 
-const EN_PRONOUN = ['I', 'you', 'he/she/it', 'we', 'you all', 'they'] as const;
-const EN_BE_PRESENT = ['am', 'are', 'is', 'are', 'are', 'are'] as const;
-const EN_BE_PAST = ['was', 'were', 'was', 'were', 'were', 'were'] as const;
-
 function enTranslate(verb: Verb, tense: Tense, p: number): string {
 	const info: EnVerbInfo = VERBS[verb].en;
 	const pro = EN_PRONOUN[p];
-	const isBe = verb === 'sein';
 	const beAdj = info.beAdj;
 	const base = beAdj ? `be ${beAdj}` : info.base;
 	const pp = beAdj ? `been ${beAdj}` : info.pp;
-	const present = isBe
-		? EN_BE_PRESENT[p]
-		: beAdj
-			? `${EN_BE_PRESENT[p]} ${beAdj}`
-			: p === 2
-				? info.third
-				: info.base;
-	const past = isBe ? EN_BE_PAST[p] : beAdj ? `${EN_BE_PAST[p]} ${beAdj}` : info.past;
+	// "to be" itself, or a modal hinted through it ("am allowed to")
+	const be = verb === 'sein' ? '' : beAdj && ` ${beAdj}`;
+	const present = be !== undefined ? EN_BE_PRESENT[p] + be : p === 2 ? info.third : info.base;
+	const past = be !== undefined ? EN_BE_PAST[p] + be : info.past;
 	switch (tense) {
 		case 'Präsens':
 			return `${pro} ${present}`;
@@ -555,28 +515,13 @@ function enTranslate(verb: Verb, tense: Tense, p: number): string {
 
 // ─── Build conjugation map ───────────────────────────────────────────────────
 
-export function buildConjugationMap(): ConjugationMap {
-	const map: ConjugationMap = new Map();
-	for (const verb of ALL_VERBS) {
-		for (const tense of ALL_TENSES) {
-			const cells = cellsFor(verb, tense);
-			ALL_PERSONS.forEach((person, p) => {
-				const [conjugation, ...alternatives] = (cells?.[p] ?? '').split('|');
-				map.set(`${verb}:${tense}:${person}`, {
-					verb,
-					tense,
-					person,
-					conjugation,
-					...(alternatives.length > 0 && { alternatives }),
-					translation: enTranslate(verb, tense, p)
-				});
-			});
-		}
-	}
-	return map;
-}
-
-export const conjugationMap: ConjugationMap = buildConjugationMap();
+export const conjugationMap: ConjugationMap = buildCellMap(
+	ALL_VERBS,
+	ALL_TENSES,
+	ALL_PERSONS,
+	cellsFor,
+	enTranslate
+);
 
 // ─── Default selections ──────────────────────────────────────────────────────
 

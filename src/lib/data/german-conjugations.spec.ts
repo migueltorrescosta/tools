@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { germanModule, buildConjugationMap } from './german-conjugations';
+import { germanModule } from './german-conjugations';
 import { buildPool, validateAnswer } from '#lib/verbs.js';
 
 const map = germanModule.conjugationMap;
@@ -11,7 +11,7 @@ const accepts = (answer: string, verb: string, tense: string, p: number) =>
 
 describe('German conjugation map', () => {
 	it('creates 1800 entries (30 × 10 × 6)', () => {
-		expect(buildConjugationMap().size).toBe(1800);
+		expect(map.size).toBe(1800);
 		expect(germanModule.VERB_LIST).toHaveLength(30);
 		expect(germanModule.TENSE_LIST).toHaveLength(10);
 	});
