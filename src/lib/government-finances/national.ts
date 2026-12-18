@@ -82,7 +82,7 @@ export function etabFunction(label: string): string {
 // ---- xlsx (a zip of XML) --------------------------------------------------------------------
 
 /** The files in a zip archive, by name (stored or deflated entries; enough for an .xlsx). */
-export function unzip(buf: Buffer): Map<string, Buffer> {
+function unzip(buf: Buffer): Map<string, Buffer> {
 	// End of central directory: the last "PK\5\6".
 	let eocd = buf.length - 22;
 	while (eocd >= 0 && buf.readUInt32LE(eocd) !== 0x06054b50) eocd--;
@@ -127,7 +127,7 @@ export const columnIndex = (ref: string) =>
 	[...(ref.match(/^[A-Z]+/)?.[0] ?? '')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 
 /** A worksheet's cells as rows (1-based row number -> column index -> text or number). */
-export function parseSheet(xml: string, shared: string[]): Map<number, (string | number)[]> {
+function parseSheet(xml: string, shared: string[]): Map<number, (string | number)[]> {
 	const rows = new Map<number, (string | number)[]>();
 	for (const c of xml.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
 		const attrs = Object.fromEntries(

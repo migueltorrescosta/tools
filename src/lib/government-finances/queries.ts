@@ -249,7 +249,7 @@ export function countryQueries(c: CountryInfo): Record<string, string> {
 // ---- National sources -------------------------------------------------------------------------
 
 /** A PxWeb query body: each variable's values ('*' for all), answered as JSON-stat. */
-export function pxQuery(selection: Record<string, string[] | '*'>): string {
+function pxQuery(selection: Record<string, string[] | '*'>): string {
 	return JSON.stringify({
 		query: Object.entries(selection).map(([code, values]) => ({
 			code,

@@ -1518,7 +1518,7 @@ const MD_SIZE = [
 	'statbank:NIV030100_2006-2018'
 ];
 /** Rules where Eurostat has no household count (owner, 2026-12-18); the rest use EU_HOUSEHOLDS. */
-export const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
+const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
 	UK: { counts: [{ source: 'ons:families_households' }] },
 	GE: {
 		counts: [{ source: 'geostat:census2014_households' }],
@@ -1584,7 +1584,7 @@ export const HOUSEHOLD_RULES: Record<string, HouseholdRule> = {
 			'of the census and register counts, interpolated between them and held at the nearest one outside them'
 	}
 };
-export const householdRule = (country: string) => HOUSEHOLD_RULES[country] ?? EU_HOUSEHOLDS;
+const householdRule = (country: string) => HOUSEHOLD_RULES[country] ?? EU_HOUSEHOLDS;
 
 /** "b" where a series moves by more than `limit` from one year to the next. */
 const jumps = (a: V, years: number[], limit: number): Record<string, string> => {
