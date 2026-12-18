@@ -282,7 +282,8 @@ interface Break {
 	country: string;
 	year: number;
 	keys: string[];
-	note: string;
+	/** The note, or a function giving it from the country's source file. */
+	note: string | ((r: Reader) => string);
 }
 const BY_CLASSIFICATION =
 	'In 2014-2015 spending moves between general public services and housing (classification).';
@@ -303,7 +304,17 @@ export const BREAKS: Break[] = [
 		country: 'GE',
 		year: 2014,
 		keys: ['households'],
-		note: 'Households before 2014 are estimated from the population before the 2014 census, which counted about 17 % more people than the census found, so they are not comparable with 2014 onwards.'
+		note: (r) => {
+			// Eurostat's population on 1 January 2014 (before the census) and 2015 (after it).
+			const pop = r.get('eurostat:demo_pjan', 'POP', 'PERSON');
+			const at = (y: number) => pop[r.years.indexOf(y)] ?? null;
+			const [before, after] = [at(2014), at(2015)];
+			const gap =
+				before !== null && after !== null
+					? `about ${Math.round((before / after - 1) * 100)} % above`
+					: 'above';
+			return `Households before 2014 are estimated from the population estimate before the 2014 census, which is ${gap} the population the census found, so they are not comparable with 2014 onwards.`;
+		}
 	},
 	{
 		country: 'MD',
@@ -1824,7 +1835,7 @@ export function buildCountry(file: SourceFile, firstYear: number, lastYear: numb
 	const notes = [
 		...file.notes,
 		...(COUNTRY_NOTES[info.id] ?? []),
-		...new Set(breaks.map((b) => b.note)),
+		...new Set(breaks.map((b) => (typeof b.note === 'string' ? b.note : b.note(r)))),
 		...money.notes
 	];
 	const overrides = OVERRIDES.filter((x) => x.country === info.id);

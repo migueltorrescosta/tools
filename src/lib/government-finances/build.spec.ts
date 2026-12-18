@@ -292,7 +292,8 @@ describe('build rules', () => {
 		);
 		// Survey size 4 in 2014 against the census's 3, so 2015 is 3000 ÷ 3 (its survey size) × 4 ÷ 3.
 		expect(country.denominators.households).toEqual([900, 1333]);
-		expect(country.denominators.householdsEstimated).toEqual([2015]);
+		expect(country.denominators.householdsEstimated).toEqual([2015]);		// The break note gives the pre-census population's gap from the data: 4000 ÷ 3000.
+		expect(country.notes.join(' ')).toContain('which is about 33 % above the population');
 	});
 
 	it('counts a missing D91REC as zero in Eurostat transfers', () => {
