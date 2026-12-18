@@ -237,7 +237,7 @@ export function countryQueries(c: CountryInfo): Record<string, string> {
 	if (c.plan === 'oecd')
 		for (const s of ['oecd:table12_rev', 'oecd:table11', 'oecd:table12_exp', 'oecd:table12_bal'])
 			out[s] = oecdQueryUrl(s, c.iso3);
-	if (c.plan === 'weo-rs') out['oecd:rs_global'] = oecdQueryUrl('oecd:rs_global', c.iso3);
+	if (c.plan === 'etab') out['oecd:rs_global'] = oecdQueryUrl('oecd:rs_global', c.iso3);
 	if (c.plan === 'imf') {
 		out['imf:gfs_soo'] = imfGfsUrl('GFS_SOO', c.iso3, SOO_ITEMS);
 		out['imf:gfs_cofog'] = imfGfsUrl('GFS_COFOG', c.iso3, COFOG_ITEMS);
@@ -245,6 +245,93 @@ export function countryQueries(c: CountryInfo): Record<string, string> {
 	if (usesWeo(c)) out['imf:weo'] = weoUrl(c.iso3, WEO_ITEMS);
 	return out;
 }
+
+// ---- National sources -------------------------------------------------------------------------
+
+/** A PxWeb query body: each variable's values ('*' for all), answered as JSON-stat. */
+export function pxQuery(selection: Record<string, string[] | '*'>): string {
+	return JSON.stringify({
+		query: Object.entries(selection).map(([code, values]) => ({
+			code,
+			selection: values === '*' ? { filter: 'all', values: ['*'] } : { filter: 'item', values }
+		})),
+		response: { format: 'json-stat' }
+	});
+}
+
+/**
+ * A query to a national statistics office, for one country: a GET of `url`, or a POST of `body`
+ * (PxWeb). The ONS page is fetched for its single .xlsx link, which is then downloaded.
+ */
+export interface NationalQuery {
+	country: string;
+	url: string;
+	body?: string;
+}
+const GEOSTAT = 'https://pc-axis.geostat.ge/PxWeb/api/v1/en/Database';
+const STATBANK_MD =
+	'https://statbank.statistica.md/PxWeb/api/v1/en/30 Statistica sociala/04 NIV/NIV030';
+const ETAB = 'https://etab.llv.li/PXWEb/api/v1/de/eTab';
+const px = (country: string, url: string, selection: Record<string, string[] | '*'>) => ({
+	country,
+	url: encodeURI(url),
+	body: pxQuery(selection)
+});
+/** MD average household size, whole country: one table per series (docs: Households). */
+const mdSize = (table: string) => px('MD', `${STATBANK_MD}/${table}`, { Medii: ['0'] });
+export const NATIONAL_QUERIES: Record<string, NationalQuery> = {
+	'ons:families_households': {
+		country: 'UK',
+		url: 'https://www.ons.gov.uk/peoplepopulationandcommunity/birthsdeathsandmarriages/families/datasets/familiesandhouseholdsfamiliesandhouseholds'
+	},
+	// Integrated Household Survey: average monthly income per household and per person (total
+	// income, whole country); their ratio is the average household size.
+	'geostat:income': px(
+		'GE',
+		`${GEOSTAT}/Social Statistics/Living Conditions, Subsistence Minimum/income.px`,
+		{ Target: ['1', '2'], Source: ['0'], Year: '*', Area: ['2'] }
+	),
+	'geostat:census2014_households': px(
+		'GE',
+		`${GEOSTAT}/Population Census 2014/Households/54_Distribution of private  households by size.px`,
+		// Persons living in private households, and the number of private households.
+		{ Regions: ['0'], 'Urban/Rural': ['0'], 'households by size': ['0', '1'] }
+	),
+	'statbank:NIV030100': mdSize('NIV030100.px'),
+	'statbank:NIV030100_2019-2024': mdSize(
+		'Serii intrerupte/NIV030_2019-2024/NIV030100_2019-2024.px'
+	),
+	'statbank:NIV030100rcl': mdSize('Serii intrerupte/04 NIV_2014-2018/NIV030100rcl.px'),
+	'statbank:NIV030100_2006-2018': mdSize('Serii intrerupte/04 NIV_2006-2018/NIV030100.px'),
+	'etab:251.001d': px('LI', `${ETAB}/Bevölkerung/Haushalte, Familien/251.001d.px`, {
+		Stichtag: '*',
+		Haushaltstyp: ['0'],
+		Haushaltsgrösse: ['0'],
+		Gemeinde: ['0']
+	}),
+	'etab:411.222': px(
+		'LI',
+		`${ETAB}/Soziales/Vermögens- und Einkommensverteilung/Vermögen/411.222.px`,
+		{ Jahr: '*', Haushaltsgrösse: ['0'], Vermögen: ['0'], Vermögensklasse: ['0'] }
+	),
+	// Finanzstatistik, general government (S.13 Staat), every year since 2011.
+	'etab:501.021': px('LI', `${ETAB}/Staat und Politik/Öffentliche Finanzen/501.021.px`, {
+		Jahr: '*',
+		Art: '*',
+		Teilsektor: ['0'],
+		'Institutionelle Einheit': ['0']
+	}),
+	'etab:501.031': px('LI', `${ETAB}/Staat und Politik/Öffentliche Finanzen/501.031.px`, {
+		Jahr: '*',
+		Funktion: '*',
+		Teilsektor: ['0']
+	}),
+	'etab:501.032': px('LI', `${ETAB}/Staat und Politik/Öffentliche Finanzen/501.032.px`, {
+		Jahr: '*',
+		Funktion: '*',
+		Art: '*'
+	})
+};
 
 /**
  * A source's `api` template filled in for a country: `{geo}` is the country's code at that
@@ -300,6 +387,53 @@ const imf = (agency: string, dataset: string, title: string, api: string): Sourc
 	api,
 	licence: IMF_LICENCE,
 	credit: `Source: International Monetary Fund, ${title.startsWith('World') ? title : `Government Finance Statistics (${dataset})`}, https://data.imf.org/en/datasets/${agency}:${dataset}`
+});
+
+const national = (
+	key: string,
+	info: Omit<SourceInfo, 'api' | 'body' | 'country' | 'credit'> & { credit?: string }
+): SourceInfo => {
+	const q = NATIONAL_QUERIES[key];
+	return {
+		...info,
+		api: q.url,
+		...(q.body ? { body: q.body } : {}),
+		country: q.country,
+		credit: info.credit ?? `Source: ${info.publisher}, ${info.title}, ${info.page}`
+	};
+};
+const OGL = 'Open Government Licence v3.0';
+const ETAB_PAGE = 'https://etab.llv.li';
+const ETAB_LICENCE = 'Amt für Statistik Liechtenstein: free reuse with the source named';
+const etab = (key: string, dataset: string, title: string) =>
+	national(key, {
+		publisher: 'Amt für Statistik Liechtenstein',
+		dataset,
+		title,
+		page: ETAB_PAGE,
+		licence: ETAB_LICENCE,
+		credit: `Source: Amt für Statistik Liechtenstein, ${dataset.startsWith('501') ? 'Finanzstatistik' : title} (eTab ${dataset}), ${ETAB_PAGE}`
+	});
+const NBS_MD = 'National Bureau of Statistics of the Republic of Moldova';
+const NBS_LICENCE = 'NBS Moldova: free reuse with the source named';
+const mdSource = (key: string, dataset: string, years: string) =>
+	national(key, {
+		publisher: NBS_MD,
+		dataset,
+		title: `Average size of households by area, ${years} (Household Budget Survey)`,
+		page: 'https://statbank.statistica.md',
+		licence: NBS_LICENCE
+	});
+const GEOSTAT_LICENCE = 'Geostat: free reuse with the source named';
+
+/**
+ * Values typed in from national publications (manual.json): `api` is the main document; each
+ * series in manual.json names every document it was read from.
+ */
+const manual = (country: string, info: Omit<SourceInfo, 'country' | 'credit'>): SourceInfo => ({
+	...info,
+	country,
+	credit: `Source: ${info.publisher}, ${info.title}, ${info.api}`
 });
 
 export const SOURCES: Record<string, SourceInfo> = {
@@ -367,5 +501,97 @@ export const SOURCES: Record<string, SourceInfo> = {
 		'Government Finance Statistics, Expenditure by Function of Government',
 		imfGfsUrl('GFS_COFOG', '{geo}', COFOG_ITEMS)
 	),
-	'imf:weo': imf('IMF.RES', 'WEO', 'World Economic Outlook database', weoUrl('{geo}', WEO_ITEMS))
+	'imf:weo': imf('IMF.RES', 'WEO', 'World Economic Outlook database', weoUrl('{geo}', WEO_ITEMS)),
+	'ons:families_households': national('ons:families_households', {
+		publisher: 'Office for National Statistics',
+		dataset: 'familiesandhouseholds',
+		title: 'Families and households in the UK (households by size, table 5)',
+		page: NATIONAL_QUERIES['ons:families_households'].url,
+		licence: OGL,
+		credit:
+			'Source: Office for National Statistics, Families and households in the UK, licensed under the Open Government Licence v3.0'
+	}),
+	'geostat:income': national('geostat:income', {
+		publisher: 'National Statistics Office of Georgia (Geostat)',
+		dataset: 'income.px',
+		title: 'Average monthly incomes per household and per person (Integrated Household Survey)',
+		page: 'https://pc-axis.geostat.ge',
+		licence: GEOSTAT_LICENCE
+	}),
+	'geostat:census2014_households': national('geostat:census2014_households', {
+		publisher: 'National Statistics Office of Georgia (Geostat)',
+		dataset: '54_Distribution of private households by size.px',
+		title: 'Private households, 2014 General Population Census',
+		page: 'https://pc-axis.geostat.ge',
+		licence: GEOSTAT_LICENCE
+	}),
+	'statbank:NIV030100': mdSource('statbank:NIV030100', 'NIV030100', 'current year'),
+	'statbank:NIV030100_2019-2024': mdSource(
+		'statbank:NIV030100_2019-2024',
+		'NIV030100_2019-2024',
+		'2019-2024'
+	),
+	'statbank:NIV030100rcl': mdSource(
+		'statbank:NIV030100rcl',
+		'NIV030100rcl',
+		'2014-2018, usual residents'
+	),
+	'statbank:NIV030100_2006-2018': mdSource(
+		'statbank:NIV030100_2006-2018',
+		'NIV030100 (2006-2018)',
+		'2006-2018, resident population'
+	),
+	'etab:251.001d': etab('etab:251.001d', '251.001d', 'Private households (census)'),
+	'etab:411.222': etab(
+		'etab:411.222',
+		'411.222',
+		'Private households (statistics of household finances, register)'
+	),
+	'etab:501.021': etab(
+		'etab:501.021',
+		'501.021',
+		'General government revenue and spending by type (Finanzstatistik)'
+	),
+	'etab:501.031': etab(
+		'etab:501.031',
+		'501.031',
+		'General government spending by function (Finanzstatistik)'
+	),
+	'etab:501.032': etab(
+		'etab:501.032',
+		'501.032',
+		'General government spending by function and type (Finanzstatistik)'
+	),
+	'manual:ukrstat': manual('UA', {
+		publisher: 'State Statistics Service of Ukraine',
+		dataset: 'Household living conditions survey',
+		title: 'Number and average size of households (sample survey of household living conditions)',
+		page: 'https://ukrstat.gov.ua',
+		api: 'https://kr.ukrstat.gov.ua/include/mvc/view/public/plangraf/pkp23/osdhdo2.pdf',
+		licence: 'State Statistics Service of Ukraine: free reuse with the source named'
+	}),
+	'manual:undesa_household_size': manual('BY', {
+		publisher: 'United Nations, Department of Economic and Social Affairs, Population Division',
+		dataset: 'Database on Household Size and Composition',
+		title: 'Average household size (Database on Household Size and Composition)',
+		page: 'https://www.un.org/development/desa/pd/data/household-size-and-composition',
+		api: 'https://statbase.ru/data/blr-average-household-size/',
+		licence: 'United Nations: free reuse with the source named'
+	}),
+	'manual:ad_llars': manual('AD', {
+		publisher: "Departament d'Estadística d'Andorra",
+		dataset: 'A013',
+		title: 'Estadística de llars (households, from the population estimate)',
+		page: 'https://www.estadistica.ad',
+		api: 'https://www.altaveu.com/uploads/s1/23/40/80/4/estadi-stica-de-llars-any-2025.pdf',
+		licence: "Departament d'Estadística: free reuse with the source named"
+	}),
+	'manual:sm_supplemento': manual('SM', {
+		publisher: 'Ufficio Informatica, Tecnologia, Dati e Statistica, San Marino',
+		dataset: 'Supplemento al Bollettino di Statistica',
+		title: 'Households in the population register (Supplemento al Bollettino di Statistica)',
+		page: 'https://www.statistica.sm',
+		api: 'https://www.statistica.sm/pub2/StatisticaSM/dam/jcr:8c8d58b8-903e-4fcd-a59b-22314f7f1621/Supplemento_2025.pdf',
+		licence: 'Ufficio di Statistica San Marino: free reuse with the source named'
+	})
 };

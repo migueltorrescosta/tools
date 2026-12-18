@@ -31,6 +31,7 @@ import {
 	START,
 	WEO_DENOMINATORS,
 	WEO_TOTALS,
+	NATIONAL_QUERIES,
 	countryQueries,
 	eurostatUrl,
 	needsRate,
@@ -44,6 +45,17 @@ import {
 	yearRanges
 } from '../../src/lib/government-finances/build.ts';
 import { parseCsv } from '../../src/lib/symbolic-regression/csv.ts';
+import {
+	etabFunction,
+	etabItem,
+	onsHouseholds,
+	onsXlsxLink,
+	parseJsonStat,
+	readXlsxSheet,
+	yearOf,
+	type ManualSeries,
+	type PxRow
+} from '../../src/lib/government-finances/national.ts';
 
 const OUT = 'src/routes/government-finances/data/sources';
 
@@ -64,8 +76,17 @@ interface Response_ {
 	body: string;
 }
 
-async function get(url: string): Promise<Response_> {
-	const key = createHash('sha1').update(url).digest('hex');
+/**
+ * A GET of `url`, or a POST of `opts.body` (PxWeb, JSON); `opts.binary` keeps the body as base64
+ * (the ONS workbook).
+ */
+async function get(
+	url: string,
+	opts: { body?: string; binary?: boolean } = {}
+): Promise<Response_> {
+	const key = createHash('sha1')
+		.update(opts.body === undefined ? url : `${url}\n${opts.body}`)
+		.digest('hex');
 	const file = cacheDir ? join(cacheDir, `${key}.json`) : null;
 	if (file && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Response_;
 	let delay = 5000;
@@ -74,8 +95,15 @@ async function get(url: string): Promise<Response_> {
 		if (wait > 0) await sleep(wait);
 		lastRequest = Date.now();
 		try {
-			const res = await fetch(url, { signal: AbortSignal.timeout(180_000) });
-			const body = await res.text();
+			const res = await fetch(url, {
+				signal: AbortSignal.timeout(180_000),
+				...(opts.body === undefined
+					? {}
+					: { method: 'POST', body: opts.body, headers: { 'content-type': 'application/json' } })
+			});
+			const body = opts.binary
+				? Buffer.from(await res.arrayBuffer()).toString('base64')
+				: await res.text();
 			// 4xx (except 429) means "no such data" at these APIs: cache it as an empty answer.
 			if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429)) {
 				const out = { status: res.status, body: res.ok ? body : body.slice(0, 500) };
@@ -298,6 +326,131 @@ async function oecd(source: string, url: string) {
 	return toSeries(rows, source, 'MIO_NAC', (r) => codeOf(r.dims) as string);
 }
 
+// ---- National sources -------------------------------------------------------------------------
+
+/** Cells of a national PxWeb table (NATIONAL_QUERIES), or none when the query fails. */
+async function pxweb(key: string): Promise<PxRow[]> {
+	const q = NATIONAL_QUERIES[key];
+	const res = await get(q.url, { body: q.body });
+	if (res.status !== 200) {
+		failures.push(`${q.country}: ${key} answered HTTP ${res.status}`);
+		return [];
+	}
+	return parseJsonStat(res.body);
+}
+
+/** One series from PxWeb cells, by year (the `time` dimension's label). */
+function pxSeries(
+	rows: PxRow[],
+	source: string,
+	code: string,
+	unit: string,
+	time: string,
+	scale = 1
+): SourceSeries[] {
+	const values: Record<string, number> = {};
+	for (const r of rows) values[yearOf(r.labels[time])] = roundSignificant(r.value * scale, 10);
+	return Object.keys(values).length ? [{ source, code, unit, values }] : [];
+}
+
+/** First year of the ONS series used: the owner's choice, 2005-2025 (docs: Households). */
+const ONS_FROM = 2005;
+
+/** Household counts and sizes from national statistics offices (docs: Households). */
+async function nationalHouseholds(c: CountryInfo): Promise<SourceSeries[]> {
+	if (c.id === 'UK') {
+		const key = 'ons:families_households';
+		const page = await get(NATIONAL_QUERIES[key].url);
+		if (page.status !== 200) {
+			failures.push(`UK: ONS dataset page answered HTTP ${page.status}`);
+			return [];
+		}
+		const xlsx = await get(onsXlsxLink(page.body), { binary: true });
+		if (xlsx.status !== 200) {
+			failures.push(`UK: ONS workbook answered HTTP ${xlsx.status}`);
+			return [];
+		}
+		const all = onsHouseholds(readXlsxSheet(Buffer.from(xlsx.body, 'base64'), '5'));
+		const values = Object.fromEntries(Object.entries(all).filter(([y]) => Number(y) >= ONS_FROM));
+		return [{ source: key, code: 'HH', unit: 'THS_HH', values }];
+	}
+	if (c.id === 'GE') {
+		const income = await pxweb('geostat:income');
+		const target = (t: string) => income.filter((r) => r.labels.Target === t);
+		const census = await pxweb('geostat:census2014_households');
+		return [
+			...pxSeries(target('Per Household'), 'geostat:income', 'INC_PER_HH', 'NAC', 'Year'),
+			...pxSeries(target('Per Capita'), 'geostat:income', 'INC_PER_PERSON', 'NAC', 'Year'),
+			// The 2014 census (5 November 2014): private households, and the persons living in them.
+			...census.map((r) => {
+				const persons = /persons/i.test(r.labels['households by size']);
+				return {
+					source: 'geostat:census2014_households',
+					code: persons ? 'PERSONS' : 'HH',
+					unit: persons ? 'PERSON' : 'THS_HH',
+					values: { '2014': roundSignificant(persons ? r.value : r.value / 1000, 10) }
+				};
+			})
+		];
+	}
+	if (c.id === 'MD') {
+		const out: SourceSeries[] = [];
+		for (const key of Object.keys(NATIONAL_QUERIES).filter((k) => k.startsWith('statbank:')))
+			out.push(...pxSeries(await pxweb(key), key, 'HH_SIZE', 'PERSON', 'Ani'));
+		return out;
+	}
+	if (c.id === 'LI')
+		return [
+			...pxSeries(await pxweb('etab:251.001d'), 'etab:251.001d', 'HH', 'THS_HH', 'Stichtag', 1e-3),
+			...pxSeries(await pxweb('etab:411.222'), 'etab:411.222', 'HH', 'THS_HH', 'Jahr', 1e-3)
+		];
+	return [];
+}
+
+/**
+ * Liechtenstein's Finanzstatistik (ESA 2010, million CHF, not consolidated): revenue and spending
+ * by type (501.021, kept under the item's label, e.g. "Steuern"), spending by COFOG function
+ * (501.031, GF01 ... and TOTAL) and by function and type (501.032, GF01.Vorleistungen).
+ */
+async function liFinance(): Promise<SourceSeries[]> {
+	const series = (key: string, rows: PxRow[], codeOf: (r: PxRow) => string) => {
+		const by = new Map<string, SourceSeries>();
+		for (const r of rows) {
+			const code = codeOf(r);
+			let s = by.get(code);
+			if (!s) by.set(code, (s = { source: key, code, unit: 'MIO_NAC', values: {} }));
+			const y = yearOf(r.labels.Jahr);
+			if (y in s.values) throw new Error(`${key}: two values for ${code} ${y}`);
+			s.values[y] = roundSignificant(r.value, 10);
+		}
+		return [...by.values()];
+	};
+	const out = [
+		...series('etab:501.021', await pxweb('etab:501.021'), (r) => etabItem(r.labels.Art)),
+		...series('etab:501.031', await pxweb('etab:501.031'), (r) => etabFunction(r.labels.Funktion)),
+		...series(
+			'etab:501.032',
+			await pxweb('etab:501.032'),
+			(r) => `${etabFunction(r.labels.Funktion)}.${etabItem(r.labels.Art)}`
+		)
+	];
+	if (!out.some((s) => s.source === 'etab:501.021'))
+		failures.push('LI: Finanzstatistik 501.021 returned no data');
+	return out;
+}
+
+/** Series typed in from national publications (data/sources/manual.json), by country. */
+const MANUAL = (
+	JSON.parse(readFileSync(join(OUT, 'manual.json'), 'utf8')) as { series: ManualSeries[] }
+).series;
+const manualSeries = (c: CountryInfo): SourceSeries[] =>
+	MANUAL.filter((m) => m.country === c.id).map(({ source, code, unit, values }) => ({
+		source,
+		code,
+		unit,
+		values
+	}));
+
 // ---- Per-country queries ------------------------------------------------------------------
 
 interface Shared {
@@ -403,7 +556,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 
 	// One WEO request per country outside Eurostat GFS: totals for the WEO plans, denominators
 	// for all of them.
-	const totals = c.plan === 'weo' || c.plan === 'weo-rs';
+	const totals = c.plan === 'weo';
 	const denominators = usesWeo(c);
 	const w = denominators ? await weo(q['imf:weo']) : null;
 	const weoSeries = (codes: string[]) => (w?.series ?? []).filter((s) => codes.includes(s.code));
@@ -414,9 +567,11 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 			`Revenue, spending and balance are totals from the IMF World Economic Outlook (years to ${w?.lastYear ?? '?'}; later years are IMF estimates or projections and are left out).`
 		);
 	}
-	if (c.plan === 'weo-rs') {
-		series.push(...(await oecd('oecd:rs_global', q['oecd:rs_global'])));
-		notes.push('Taxes by type come from OECD Global Revenue Statistics.');
+	if (c.plan === 'etab') {
+		series.push(...(await liFinance()), ...(await oecd('oecd:rs_global', q['oecd:rs_global'])));
+		notes.push(
+			'Revenue, spending, the balance and spending by function come from the Finanzstatistik of the Amt für Statistik Liechtenstein (ESA 2010 general government, from 2011); income tax on people, corporate tax and VAT from OECD Global Revenue Statistics.'
+		);
 	}
 
 	if (c.plan === 'none') {
@@ -426,6 +581,7 @@ async function fetchCountry(c: CountryInfo, shared: Shared): Promise<SourceFile>
 	} else {
 		series.push(...eurostatDenominators(c, shared));
 		if (denominators) series.push(...exchangeRates(c, shared), ...weoSeries(WEO_DENOMINATORS));
+		series.push(...(await nationalHouseholds(c)), ...manualSeries(c));
 	}
 
 	return {
