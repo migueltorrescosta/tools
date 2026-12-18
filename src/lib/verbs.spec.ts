@@ -676,12 +676,12 @@ function isGreekBlank(verb: string, tense: string, personIndex: number) {
 	return false;
 }
 
-/** German imperatives ask only du (1) and ihr (4); modals and wissen have none. */
+/** German imperatives ask du (1), ihr (4) and Sie (5); modals and wissen have none. */
 const GERMAN_NO_IMPERATIVE = ['können', 'müssen', 'wollen', 'dürfen', 'mögen', 'wissen'];
 
 function isGermanBlank(verb: string, tense: string, personIndex: number) {
 	if (tense !== 'Imperativ') return false;
-	return ![1, 4].includes(personIndex) || GERMAN_NO_IMPERATIVE.includes(verb);
+	return ![1, 4, 5].includes(personIndex) || GERMAN_NO_IMPERATIVE.includes(verb);
 }
 
 describe.each(LANGUAGE_REGISTRY.map((m) => [m.id, m] as const))(

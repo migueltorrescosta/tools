@@ -40,6 +40,7 @@ const checks: [string, string, number, string][] = [
 	['sein', 'Konjunktiv I', 3, 'seien'],
 	['sein', 'Konjunktiv II', 1, 'wärst'],
 	['sein', 'Imperativ', 4, 'seid'],
+	['sein', 'Imperativ', 5, 'seien'],
 	['haben', 'Präsens', 1, 'hast'],
 	['haben', 'Plusquamperfekt', 3, 'hatten gehabt'],
 	['haben', 'Konjunktiv II', 2, 'hätte'],
@@ -113,6 +114,7 @@ const checks: [string, string, number, string][] = [
 	['aufstehen', 'Futur I', 0, 'werde aufstehen'],
 	['aufstehen', 'Konjunktiv II', 0, 'stünde auf'],
 	['aufstehen', 'Imperativ', 1, 'steh auf'],
+	['aufstehen', 'Imperativ', 5, 'stehen auf'],
 	['anrufen', 'Präsens', 1, 'rufst an'],
 	['anrufen', 'Perfekt', 2, 'hat angerufen'],
 	['anrufen', 'Konjunktiv II (würde)', 0, 'würde anrufen'],
@@ -137,7 +139,8 @@ describe('German alternatives', () => {
 		['ich werde gefahren haben', 'fahren', 'Futur II', 0],
 		['du aßt', 'essen', 'Präteritum', 1],
 		['Sie wären', 'sein', 'Konjunktiv II', 5],
-		['es ist', 'sein', 'Präsens', 2]
+		['es ist', 'sein', 'Präsens', 2],
+		['Sie gehen', 'gehen', 'Imperativ', 5]
 	] as const)('accepts "%s"', (answer, verb, tense, p) => {
 		expect(accepts(answer, verb, tense, p)).toBe(true);
 	});
@@ -155,9 +158,13 @@ describe('German alternatives', () => {
 });
 
 describe('German imperative', () => {
-	it('asks only du and ihr, and nothing for modals or wissen', () => {
+	it('asks du, ihr and Sie, and nothing for modals or wissen', () => {
 		const pool = buildPool(['machen', 'können', 'wissen'], ['Imperativ'], {}, germanModule);
-		expect(pool.map((c) => `${c.verb}:${c.personIndex}`)).toEqual(['machen:1', 'machen:4']);
+		expect(pool.map((c) => `${c.verb}:${c.personIndex}`)).toEqual([
+			'machen:1',
+			'machen:4',
+			'machen:5'
+		]);
 	});
 });
 
@@ -170,7 +177,8 @@ describe('German English hints', () => {
 		['gehen', 'Futur II', 3, 'we will have gone'],
 		['gehen', 'Konjunktiv II (würde)', 0, 'I would go'],
 		['sagen', 'Konjunktiv I', 2, '(reported) he/she/it says'],
-		['aufstehen', 'Imperativ', 1, 'get up!']
+		['aufstehen', 'Imperativ', 1, 'get up!'],
+		['gehen', 'Imperativ', 5, '(formal) go!']
 	] as const)('%s · %s · person %i reads "%s"', (verb, tense, p, expected) => {
 		expect(entry(verb, tense, p)?.translation).toBe(expected);
 	});

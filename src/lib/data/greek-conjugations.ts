@@ -4,7 +4,6 @@ import {
 	type Forms,
 	append,
 	eachVariant,
-	imperative,
 	buildCellMap,
 	EN_PRONOUN,
 	EN_BE_PRESENT,
@@ -550,6 +549,11 @@ type Verb = keyof typeof VERBS;
 const ALL_VERBS = Object.keys(VERBS) as Verb[];
 
 // ─── Cells ────────────────────────────────────────────────────────────────────
+
+/** Imperatives exist only for εσύ and εσείς. */
+function imperative(forms: readonly [string, string] | null): Forms | null {
+	return forms ? ['', forms[0], '', '', forms[1], ''] : null;
+}
 
 /** Put a particle before every variant of a cell: θα + γράφω|γράφουνε. */
 function withParticle(particle: string, forms: Forms | null): Forms | null {

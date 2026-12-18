@@ -3,7 +3,6 @@ import { extractAfterPerson } from '../verbs';
 import {
 	type Forms,
 	append,
-	imperative,
 	buildCellMap,
 	EN_PRONOUN,
 	EN_BE_PRESENT,
@@ -58,7 +57,8 @@ interface VerbSpec {
 	pp: string;
 	/** Perfect auxiliary; a second one, if listed, is accepted too. */
 	aux: readonly Aux[];
-	/** Imperative [du, ihr]; null for verbs that have none in use (modals, wissen). */
+	/** Imperative [du, ihr]; null for verbs that have none in use (modals, wissen). The
+	 * Sie form is the infinitive (seien for sein), typed pronoun first: "Sie gehen". */
 	imp: readonly [string, string] | null;
 	en: EnVerbInfo;
 }
@@ -472,7 +472,11 @@ function cellsFor(verb: Verb, tense: Tense): Forms | null {
 		case 'Konjunktiv II (würde)':
 			return append(WUERDE, infinitive(v));
 		case 'Imperativ':
-			return separable(imperative(v.imp), v.particle);
+			if (!v.imp) return null;
+			return separable(
+				['', v.imp[0], '', '', v.imp[1], v.inf === 'sein' ? 'seien' : v.inf],
+				v.particle
+			);
 	}
 }
 
@@ -509,6 +513,7 @@ function enTranslate(verb: Verb, tense: Tense, p: number): string {
 		case 'Imperativ':
 			if (p === 1) return `${base}!`;
 			if (p === 4) return `(you all) ${base}!`;
+			if (p === 5) return `(formal) ${base}!`;
 			return `(${pro}) —`;
 	}
 }

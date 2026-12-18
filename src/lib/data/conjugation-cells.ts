@@ -19,11 +19,6 @@ export function append(forms: Forms, rest: string): Forms {
 	return eachVariant(forms, (v) => `${v} ${rest}`);
 }
 
-/** Imperatives asked only of the 2nd persons (εσύ/εσείς, du/ihr). */
-export function imperative(forms: readonly [string, string] | null): Forms | null {
-	return forms ? ['', forms[0], '', '', forms[1], ''] : null;
-}
-
 export const EN_PRONOUN = ['I', 'you', 'he/she/it', 'we', 'you all', 'they'] as const;
 export const EN_BE_PRESENT = ['am', 'are', 'is', 'are', 'are', 'are'] as const;
 export const EN_BE_PAST = ['was', 'were', 'was', 'were', 'were', 'were'] as const;
