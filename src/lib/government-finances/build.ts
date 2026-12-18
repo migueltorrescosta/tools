@@ -1858,12 +1858,39 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 	const m = country.money;
 	const issue = (check: Check, i: number, text: string) =>
 		out.push({ country: country.id, check, year: firstYear + i, detail: text });
+	/**
+	 * Parts against their total, year by year. `orphans`: a part in a year without its total is an
+	 * issue too. `perPart`: the tolerance grows by 0.05 million per published part. `skip`: years
+	 * not to check.
+	 */
+	const tree = (
+		check: Check,
+		label: string,
+		parent: V | undefined,
+		parts: V[],
+		{
+			orphans = true,
+			perPart = true,
+			skip
+		}: { orphans?: boolean; perPart?: boolean; skip?: (total: number, i: number) => boolean } = {}
+	) =>
+		parts[0]?.forEach((_, i) => {
+			const vals = parts.map((p) => p[i]);
+			if (vals.every((v) => v === null)) return;
+			const total = parent?.[i] ?? null;
+			if (total === null) {
+				if (orphans) issue(check, i, `${label}: parts without a total`);
+				return;
+			}
+			if (skip?.(total, i)) return;
+			const sum = vals.reduce<number>((a, v) => a + (v ?? 0), 0);
+			const n = perPart ? vals.filter((v) => v !== null).length + 1 : 1;
+			if (!close(sum, total, Math.abs(total), n))
+				issue(check, i, `${label}: parts ${sum.toFixed(1)} vs ${total}`);
+		});
+	const summed = { orphans: false, perPart: false };
+	tree('revenueGroups', 'groups', m.revenue, Object.values(m.revenueGroups), summed);
 	m.revenue?.forEach((rev, i) => {
-		const groups = Object.values(m.revenueGroups).map((g) => g[i]);
-		if (rev !== null && groups.some((g) => g !== null)) {
-			const sum = groups.reduce<number>((a, g) => a + (g ?? 0), 0);
-			if (!close(sum, rev)) issue('revenueGroups', i, `groups ${sum.toFixed(1)} vs revenue ${rev}`);
-		}
 		const sp = m.spending?.[i] ?? null;
 		const bal = m.balance?.[i] ?? null;
 		if (rev !== null && sp !== null && bal !== null && !close(rev - sp, bal, Math.abs(rev)))
@@ -1871,48 +1898,26 @@ export function sumIssues(country: Country, detail: Detail, firstYear: number): 
 	});
 	// Functions against their source's own COFOG total, else total spending.
 	const fnSeries = Object.values(m.functions);
-	fnSeries[0]?.forEach((_, i) => {
-		const fns = fnSeries.map((f) => f[i]);
-		const total = detail.total?.[i] ?? m.spending?.[i] ?? null;
-		if (total !== null && fns.some((f) => f !== null)) {
-			const sum = fns.reduce<number>((a, f) => a + (f ?? 0), 0);
-			if (!close(sum, total))
-				issue('functions', i, `functions ${sum.toFixed(1)} vs COFOG total ${total}`);
-		}
-	});
+	const cofogTotal = fnSeries[0]?.map((_, i) => detail.total?.[i] ?? m.spending?.[i] ?? null);
+	tree('functions', 'functions', cofogTotal, fnSeries, summed);
 	for (const f of FUNCTIONS) {
-		const subs = Object.entries(detail.functions).filter(([k]) => k.startsWith(f.id));
-		m.functions[f.id]?.forEach((total, i) => {
-			const vals = subs.map(([, v]) => v[i]);
-			if (total === null || vals.every((v) => v === null)) return;
-			if (
+		const subs = Object.entries(detail.functions)
+			.filter(([k]) => k.startsWith(f.id))
+			.map(([, v]) => v);
+		tree('subfunctions', `${f.id}: sub-functions`, m.functions[f.id], subs, {
+			orphans: false,
+			// IMF COFOG publishes only some groups in some years.
+			skip: (total, i) =>
 				country.method === 'GFSM2014' &&
 				partialL2(
 					total,
 					groupsOf(f.id).map((k) => detail.functions[k]?.[i] ?? null)
 				)
-			)
-				return;
-			const sum = vals.reduce<number>((a, v) => a + (v ?? 0), 0);
-			const parts = vals.filter((v) => v !== null).length + 1;
-			if (!close(sum, total, Math.abs(total), parts))
-				issue('subfunctions', i, `${f.id}: sub-functions ${sum.toFixed(1)} vs ${total}`);
 		});
 	}
 	// Tree checks on the detail file: bases = total revenue, each base's items = the base, each
 	// function's economic types = the function (the total's = the COFOG total). A part in a year
 	// without its parent is an issue too.
-	const tree = (check: Check, label: string, parent: Series | undefined, parts: Series[]) =>
-		parts[0]?.forEach((_, i) => {
-			const vals = parts.map((p) => p[i]);
-			if (vals.every((v) => v === null)) return;
-			const total = parent?.[i] ?? null;
-			const sum = vals.reduce<number>((a, v) => a + (v ?? 0), 0);
-			const n = vals.filter((v) => v !== null).length + 1;
-			if (total === null) issue(check, i, `${label}: parts ${sum.toFixed(1)} without a total`);
-			else if (!close(sum, total, Math.abs(total), n))
-				issue(check, i, `${label}: parts ${sum.toFixed(1)} vs ${total}`);
-		});
 	const rev = detail.revenue ?? {};
 	const present = <T>(xs: (T | undefined)[]) => xs.filter((x): x is T => x !== undefined);
 	tree('revenueBases', 'bases', m.revenue, present(REVENUE_BASES.map((b) => rev[b.id])));
