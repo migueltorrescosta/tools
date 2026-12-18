@@ -95,14 +95,16 @@ import { italianModule } from './italian-conjugations';
 import { spanishModule } from './spanish-conjugations';
 import { portugueseModule } from './portuguese-conjugations';
 import { greekModule } from './greek-conjugations';
+import { germanModule } from './german-conjugations';
 
-export { italianModule, spanishModule, portugueseModule, greekModule };
+export { italianModule, spanishModule, portugueseModule, greekModule, germanModule };
 
 export const LANGUAGE_REGISTRY: LanguageModule[] = [
 	italianModule,
 	spanishModule,
 	portugueseModule,
-	greekModule
+	greekModule,
+	germanModule
 ];
 
 export function getLanguage(id: string): LanguageModule | undefined {

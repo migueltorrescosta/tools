@@ -26,7 +26,7 @@ const stats = (page: Page) => page.getByTestId('stats');
 const historyRows = (page: Page) => page.getByTestId('history').getByRole('row');
 const settings = (page: Page) => page.getByTestId('practice-settings').locator('summary');
 const answerBox = (page: Page) =>
-	page.getByRole('textbox', { name: /^(Risposta|Respuesta|Resposta|Απάντηση): .+$/ });
+	page.getByRole('textbox', { name: /^(Risposta|Respuesta|Resposta|Απάντηση|Antwort): .+$/ });
 
 async function blankIndex(page: Page) {
 	const rows = page.getByTestId('card-row');
@@ -252,7 +252,7 @@ test('Verb conjugator - Greek card takes a Greek answer, tonos included', async 
 test('Verb conjugator - phones show the languages as flags on one row', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await seedSingleCardSet(page);
-	const names = ['Italiano', 'Español', 'Português', 'Ελληνικά'];
+	const names = ['Italiano', 'Español', 'Português', 'Ελληνικά', 'Deutsch'];
 	const tops: number[] = [];
 	for (const name of names) {
 		const radio = page.getByRole('radio', { name });
@@ -260,4 +260,40 @@ test('Verb conjugator - phones show the languages as flags on one row', async ({
 		tops.push((await radio.locator('..').boundingBox())!.y);
 	}
 	expect(new Set(tops).size).toBe(1);
+});
+
+test('Verb conjugator - German card takes a German answer, umlaut included', async ({ page }) => {
+	await page.goto('/verb-conjugator');
+	await load(page);
+	await page.evaluate(() => {
+		localStorage.clear();
+		localStorage.setItem('german-verbs-selected', JSON.stringify(['fahren']));
+		localStorage.setItem('german-verbs-tenses', JSON.stringify(['Präsens']));
+	});
+	await page.reload();
+	await load(page);
+	await page.getByRole('radio', { name: 'Deutsch' }).check();
+	await expect(page.locator('.vc-grid')).toHaveAttribute('lang', 'de');
+	await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('fahren · Präsens');
+
+	const persons = ['ich', 'du', 'er', 'wir', 'ihr', 'Sie'];
+	const forms = ['fahre', 'fährst', 'fährt', 'fahren', 'fahrt', 'fahren'];
+	// Only du and er have an umlaut to drop; answer the others correctly first
+	let i = await blankIndex(page);
+	while (![1, 2].includes(i)) {
+		await answerBox(page).fill(`${persons[i]} ${forms[i]}`);
+		await answerBox(page).press('Enter');
+		i = await blankIndex(page);
+	}
+	const before = await historyRows(page).count();
+	await answerBox(page).fill(`${persons[i]} ${forms[i].replace('ä', 'a')}`);
+	await answerBox(page).press('Enter');
+	await expect(historyRows(page)).toHaveCount(before + 1);
+	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'wrong');
+
+	const j = await blankIndex(page);
+	await answerBox(page).fill(`${persons[j]} ${forms[j]}`);
+	await answerBox(page).press('Enter');
+	await expect(historyRows(page)).toHaveCount(before + 2);
+	await expect(historyRows(page).first()).toHaveAttribute('data-state', 'correct');
 });
