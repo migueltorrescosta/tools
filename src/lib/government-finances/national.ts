@@ -22,13 +22,16 @@ export function jsonStatCells(d: JsonStatCube, labels = false) {
 	const names = d.id.map((dim) => {
 		const cat = (
 			d.dimension[dim] as {
-				category: { index: Record<string, number>; label?: Record<string, string> };
+				category: { index?: Record<string, number> | string[]; label?: Record<string, string> };
 			}
 		).category;
-		const out: string[] = [];
-		for (const [code, i] of Object.entries(cat.index))
-			out[i] = labels ? (cat.label?.[code] ?? code) : code;
-		return out;
+		// The index is an object (code -> position) or an array of codes in order; a dimension with
+		// one category may leave it out (its code is then the label's only key).
+		const index = cat.index ?? Object.keys(cat.label ?? {});
+		const codes: string[] = [];
+		if (Array.isArray(index)) codes.push(...index);
+		else for (const [code, i] of Object.entries(index)) codes[i] = code;
+		return codes.map((code) => (labels ? (cat.label?.[code] ?? code) : code));
 	});
 	const cells: { k: string; dims: Record<string, string>; value: number }[] = [];
 	for (const [k, value] of Object.entries(d.value)) {

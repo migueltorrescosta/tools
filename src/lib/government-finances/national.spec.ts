@@ -71,6 +71,23 @@ describe('PxWeb JSON-stat', () => {
 			{ dims: { Jahr: '2023', Art: 'Einnahmen', Teilsektor: 'S.13 Staat' }, value: 2106.6 }
 		]);
 	});
+	it('reads a category index given as an array of codes, or left out for one category', () => {
+		const cube = {
+			dataset: {
+				dimension: {
+					Jahr: { category: { index: ['2023', '2011'], label: { '2011': '2011', '2023': '2023' } } },
+					Art: { category: { label: { '0': 'Einnahmen' } } },
+					id: ['Jahr', 'Art'],
+					size: [2, 1]
+				},
+				value: [2106.6, 1723.9]
+			}
+		};
+		expect(parseJsonStat(JSON.stringify(cube))).toEqual([
+			{ dims: { Jahr: '2023', Art: 'Einnahmen' }, value: 2106.6 },
+			{ dims: { Jahr: '2011', Art: 'Einnahmen' }, value: 1723.9 }
+		]);
+	});
 	it('reads eTab item and function labels and reference dates', () => {
 		expect(etabItem(' ... Direkte Steuern')).toBe('Direkte Steuern');
 		expect(etabItem(' -  Arbeitnehmerentgelt')).toBe('Arbeitnehmerentgelt');
