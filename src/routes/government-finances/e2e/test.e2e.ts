@@ -49,7 +49,7 @@ test('Government finances - a Sankey node picks the category below', async ({ pa
 	await open(page, '?c=PT&y=2024&u=person');
 	const node = page
 		.getByTestId('sankey')
-		.getByRole('button', { name: /^Health:/ })
+		.getByRole('button', { name: /^Health €/ })
 		.first();
 	// Click its label: the node's box also spans the gap down to its bar.
 	await node.locator('text').click();

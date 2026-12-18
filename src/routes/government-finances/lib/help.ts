@@ -7,9 +7,9 @@ export const HELP = {
 		text: [
 			'Revenue on the left pools into one budget, then pays for spending on the right.',
 			'Taxes are not earmarked, so no tax is tied to one purpose.',
-			'Tap a category to compare it below.'
+			'Tap a category to compare it below; tap a function to see its parts.'
 		],
-		points: ['Hatched: borrowing in a deficit, or a surplus'],
+		points: ['Hatched: borrowing, a surplus, or interest on debt'],
 		more: true
 	},
 	unit: {

@@ -20,6 +20,7 @@
 	import TrendChart from './lib/TrendChart.svelte';
 	import SourceLine from './lib/SourceLine.svelte';
 	import type { Detail, SourceInfo, Summary } from '#lib/government-finances/schema.js';
+	import { buildModel } from '#lib/government-finances/sankey.js';
 	import {
 		FLOW_BLOCKS,
 		UNITS,
@@ -31,7 +32,6 @@
 		euAverage,
 		euOverTime,
 		flagWords,
-		flows as flowsOf,
 		formatMillions,
 		formatTick,
 		formatValue,
@@ -41,7 +41,6 @@
 		isMoney,
 		overTime,
 		per100,
-		pickable,
 		ranking,
 		rowsOf,
 		unitFor,
@@ -112,7 +111,6 @@
 	/** Million EUR in the shown unit; plain euros when no unit applies. */
 	const money = (m: number) => (shown ? fmt(inUnit(country, m, shown, i)!) : formatMillions(m));
 
-	const flows = $derived(flowsOf(summary, country, i));
 	const revenue = $derived(at(country.money.revenue, i));
 	const spending = $derived(at(country.money.spending, i));
 
@@ -122,15 +120,20 @@
 			: `${money(spending)} spent${shown ? ` ${unitInfo.long}` : ''}`
 	);
 	const sentence = $derived.by(() => {
-		if (revenue === null || !flows) return '';
-		const b = flows.balance;
+		if (revenue === null || !model) return '';
+		const b = model.balance;
 		const per = shown === 'gdp' ? ' of GDP' : shown ? ` ${unitInfo.long}` : '';
 		const bal = b < 0 ? `, so it borrowed ${money(-b)}` : b > 0 ? `, a surplus of ${money(b)}` : '';
-		const use = flows.uses.find(pickable);
-		const source = flows.sources.find(pickable);
+		// The largest function, and the largest revenue base (or group, before the detail loads).
+		const largest = (col: number) =>
+			model.nodes
+				.filter((n) => n.col === col && !n.rest && n.kind !== 'gap')
+				.sort((a, b) => b.value - a.value)[0];
+		const use = largest(5);
+		const source = largest(2);
 		const most =
 			use && source
-				? ` ${use.label} took €${Math.round(per100(use.value, spending ?? flows.total))} of every €100 spent; ${lower(source.label)} brought in the most.`
+				? ` ${use.label} took €${Math.round(per100(use.value, model.spending))} of every €100 spent; ${lower(source.label)} brought in the most.`
 				: '';
 		const chosen = UNITS.find((u) => u.value === v.unit)!.long;
 		const instead =
@@ -192,14 +195,16 @@
 	);
 	const uniq = (xs: string[]) => [...new Set(xs)];
 
-	// Sub-functions load with the country's detail file when a spending function is picked.
+	// The country's detail file (the Sankey's outer layers and sub-functions) loads with it; until
+	// then the Sankey draws the summary's layers.
 	const detailFiles = import.meta.glob<Detail>('./data/detail/*.json', { import: 'default' });
 	let detail = $state<Detail | null>(null);
 	// Set when the detail file fails to load (offline, or a redeploy replaced it).
 	let detailLost = $state(false);
+	const loaded = $derived(detail && detail.id === v.country ? detail : null);
+	const model = $derived(buildModel(summary, country, i, loaded, v.spending));
 	$effect(() => {
 		const id = v.country;
-		if (v.spending === 'total') return;
 		detailLost = false;
 		detailFiles[`./data/detail/${id}.json`]?.().then(
 			(d) => {
@@ -209,19 +214,20 @@
 		);
 	});
 	const subRows = $derived.by(() => {
-		if (v.spending === 'total' || !detail || detail.id !== v.country) return [];
+		const d = loaded;
+		if (v.spending === 'total' || !d) return [];
 		return summary.subFunctions
 			.filter((f) => f.id.startsWith(v.spending))
-			.map((f) => ({ ...f, money: at(detail!.functions[f.id], i) }))
+			.map((f) => ({ ...f, money: at(d.functions[f.id], i) }))
 			.filter((f): f is typeof f & { money: number } => f.money !== null && f.money > 0)
 			.sort((a, b) => b.money - a.money);
 	});
 	const subMax = $derived(Math.max(1, ...subRows.map((r) => r.money)));
 	// The sub-functions' own flags (provisional, breaks) for the year.
 	const subFlags = $derived(
-		detail && detail.id === v.country
+		loaded
 			? flagWords(
-					{ flags: detail.flags },
+					{ flags: loaded.flags },
 					v.year,
 					subRows.map((r) => `functions.${r.id}`)
 				)
@@ -288,9 +294,9 @@
 
 			<Answer {headline} data-testid="answer">{sentence}</Answer>
 
-			{#if flows}
+			{#if model}
 				<Sankey
-					{flows}
+					{model}
 					format={money}
 					selected={{ revenue: v.revenue, spending: v.spending }}
 					onselect={pick}
@@ -299,6 +305,7 @@
 			<SourceLine
 				{country}
 				blocks={[...FLOW_BLOCKS, ...(shown ? UNIT_BLOCKS[shown] : [])]}
+				extra={loaded?.sources ?? []}
 				{sources}
 				{retrieved}
 				flags={uniq([...flagWords(country, v.year, FLOW_BLOCKS), ...unitFlags])}

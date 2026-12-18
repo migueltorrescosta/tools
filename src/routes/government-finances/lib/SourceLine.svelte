@@ -9,6 +9,7 @@
 	let {
 		country,
 		blocks,
+		extra = [],
 		sources,
 		retrieved,
 		flags = []
@@ -16,6 +17,8 @@
 		country: Country;
 		/** Keys of `country.sources` the chart draws on (revenue, functions, households…). */
 		blocks: string[];
+		/** Source keys beyond the blocks', e.g. the detail file's (revenue layers, types). */
+		extra?: string[];
 		sources: Record<string, SourceInfo>;
 		retrieved: string;
 		/** Plain words for the year's flags, e.g. "provisional". */
@@ -23,7 +26,9 @@
 	} = $props();
 
 	const info = $derived(COUNTRIES.find((c) => c.id === country.id));
-	const keys = $derived([...new Set(blocks.flatMap((b) => country.sources[b] ?? []))]);
+	const keys = $derived([
+		...new Set([...blocks.flatMap((b) => country.sources[b] ?? []), ...extra])
+	]);
 </script>
 
 <p class="gf-source" data-testid="source">

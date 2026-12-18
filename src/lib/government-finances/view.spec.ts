@@ -8,7 +8,6 @@ import {
 	euAverage,
 	euOverTime,
 	flagWords,
-	flows,
 	formatMillions,
 	formatTick,
 	formatValue,
@@ -16,8 +15,6 @@ import {
 	inUnit,
 	overTime,
 	ranking,
-	ribbon,
-	stack,
 	unitFor,
 	yearIndex,
 	type ViewState
@@ -91,81 +88,6 @@ describe('units', () => {
 		const i = yearIndex(summary, 2024);
 		expect(inUnit(g, 1000, 'household', i)).toBeNull();
 		expect(inUnit(g, 1000, 'person', i)).not.toBeNull();
-	});
-});
-
-describe('flows', () => {
-	it('balances a deficit with a borrowing node', () => {
-		const f = flows(toySummary, toy(), 0)!;
-		expect(f.sources.map((n) => n.id)).toEqual(['incomeTax', 'vat', 'borrowing']);
-		expect(f.uses.map((n) => n.id)).toEqual(['GF07', 'GF09']);
-		expect(f.total).toBe(120);
-	});
-	it('adds a surplus and an Other node for parts that fall short', () => {
-		const f = flows(
-			toySummary,
-			toy({ spending: [90], balance: [10], functions: { GF07: [70] } }),
-			0
-		)!;
-		expect(f.uses.map((n) => [n.id, n.value])).toEqual([
-			['GF07', 70],
-			['rest', 20],
-			['surplus', 10]
-		]);
-	});
-	it('draws a negative part on the other side instead of dropping it', () => {
-		const f = flows(toySummary, toy({ functions: { GF07: [130], GF09: [-10] } }), 0)!;
-		expect(f.sources.map((n) => [n.label, n.value])).toContainEqual([
-			'Education (net receipts)',
-			10
-		]);
-		expect(f.uses.map((n) => n.id)).toEqual(['GF07']);
-		const sum = (ns: { value: number }[]) => ns.reduce((n, x) => n + x.value, 0);
-		expect(sum(f.sources)).toBe(sum(f.uses));
-	});
-	it('shows one rest node when a side has no breakdown', () => {
-		const f = flows(toySummary, toy({ functions: {} }), 0)!;
-		expect(f.uses[0]).toMatchObject({ id: 'rest', label: 'Spending (no breakdown)', value: 120 });
-	});
-	it('meets in the middle for every country-year in the data', () => {
-		for (const c of summary.countries) {
-			for (let i = 0; i <= summary.lastYear - summary.firstYear; i++) {
-				const f = flows(summary, c, i);
-				if (!f) continue;
-				const sum = (ns: { value: number }[]) => ns.reduce((n, x) => n + x.value, 0);
-				// The sides meet within 0.5 %, plus however far the published parts overshoot their
-				// own total (UA 2001-10: functions above total spending), which no node can absorb.
-				const over = (parts: Partial<Record<string, (number | null)[]>>, total: number | null) =>
-					Math.max(0, Object.values(parts).reduce((n, p) => n + (p?.[i] ?? 0), 0) - (total ?? 0));
-				const slack =
-					over(c.money.revenueGroups, c.money.revenue?.[i] ?? null) +
-					over(c.money.functions, c.money.spending?.[i] ?? null);
-				const off = Math.abs(sum(f.sources) - sum(f.uses));
-				expect(off, `${c.id} ${summary.firstYear + i}`).toBeLessThanOrEqual(
-					slack + f.total * 0.005
-				);
-			}
-		}
-	});
-});
-
-describe('layout', () => {
-	it('stacks nodes in the height and keeps labels apart', () => {
-		const nodes = [
-			{ id: 'a', label: 'A', value: 98 },
-			{ id: 'b', label: 'B', value: 1 },
-			{ id: 'c', label: 'C', value: 1 }
-		];
-		const p = stack(nodes, 100, 200, 4, 14);
-		expect(p.at(-1)!.y + p.at(-1)!.h).toBeCloseTo(200, 5);
-		for (let k = 1; k < p.length; k++)
-			expect(p[k].labelY - p[k - 1].labelY).toBeGreaterThanOrEqual(14);
-		expect(p.at(-1)!.labelY).toBeLessThanOrEqual(200 - 7);
-	});
-	it('draws a closed ribbon', () => {
-		expect(ribbon(0, 0, 10, 100, 50, 10)).toBe(
-			'M0,0 C50,0 50,50 100,50 L100,60 C50,60 50,10 0,10 Z'
-		);
 	});
 });
 
