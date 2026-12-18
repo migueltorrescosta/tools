@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { greekModule, buildConjugationMap } from './greek-conjugations';
+import { greekModule } from './greek-conjugations';
 import { buildPool, validateAnswer } from '#lib/verbs.js';
 
 const map = greekModule.conjugationMap;
@@ -9,7 +9,7 @@ const P = greekModule.PERSON_LABELS;
 
 describe('Greek conjugation map', () => {
 	it('creates 2340 entries (30 × 13 × 6)', () => {
-		expect(buildConjugationMap().size).toBe(2340);
+		expect(map.size).toBe(2340);
 		expect(greekModule.VERB_LIST).toHaveLength(30);
 		expect(greekModule.TENSE_LIST).toHaveLength(13);
 	});

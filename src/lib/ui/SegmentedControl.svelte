@@ -30,7 +30,7 @@
 		}[];
 		value: T;
 		hideLegend?: boolean;
-		/** On phones show only each option's icon; the label stays as the radio's accessible name. */
+		/** When the control is narrower than 36rem show only each option's icon; the label stays as the radio's accessible name. */
 		iconsOnlyNarrow?: boolean;
 		/** An ⓘ after the legend (outside it, so the group's name stays the legend). */
 		info?: InfoTopic;
@@ -117,7 +117,15 @@
 		label {
 			padding: 0 var(--sp-2);
 		}
+	}
 
+	/* Icons only when the control itself is narrow (a phone, or a narrow column on a
+	   desktop): 36rem fits the verb conjugator's five language names on one row. */
+	.icons-narrow {
+		container-type: inline-size;
+	}
+
+	@container (max-width: 36rem) {
 		/* Visually hidden, still read out: the label names the radio */
 		.icons-narrow .ui-seg-text {
 			position: absolute;
