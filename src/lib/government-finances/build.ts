@@ -1277,7 +1277,8 @@ function weoMoney(r: Reader): Money {
  * corporate tax (1200) and VAT (5111) from OECD Global Revenue Statistics, other taxes the rest of
  * the national taxes; social contributions Sozialbeiträge; sales Verkäufe + Sonstige laufende
  * Einnahmen (property income and the internal transfers received, which the unconsolidated total
- * counts there); grants Vermögenstransfereinnahmen. Revenue layers: taxes on income = Direkte
+ * counts there; where one is missing, revenue less the other groups, else the published part,
+ * with a note); grants Vermögenstransfereinnahmen. Revenue layers: taxes on income = Direkte
  * Steuern, on goods and services = Indirekte Steuern, property and other taxes = Kapitalsteuern.
  * Types from 501.032: transfers = Sonstige laufende Ausgaben + Vermögenstransferausgaben.
  */
@@ -1296,8 +1297,24 @@ function etabMoney(r: Reader): Money {
 	groups.vat = at(r.eur(RS, '5111'));
 	groups.otherTaxes = rest(taxes, groups.incomeTax, groups.corporateTax, groups.vat);
 	groups.socialContributions = x('Sozialbeiträge');
-	groups.sales = plus(x('Verkäufe'), x('Sonstige laufende Einnahmen'));
 	groups.transfers = x('Vermögenstransfereinnahmen');
+	// Sales: both parts; where one is missing, what revenue leaves after the other groups (so the
+	// groups still add up), or else the published part alone.
+	const salesParts = [x('Verkäufe'), x('Sonstige laufende Einnahmen')];
+	const salesPartial = r.years.map(
+		(_, i) => revenue[i] !== null && salesParts.some((p) => p[i] === null)
+	);
+	const salesLeft = minus(revenue, plus(taxes, groups.socialContributions, groups.transfers));
+	groups.sales = orElse(
+		plus(...salesParts),
+		orElse(salesLeft, sumSome(...salesParts)).map((v, i) => (salesPartial[i] ? v : null))
+	);
+	const salesNote = (pick: boolean[], how: string) =>
+		pick.some(Boolean)
+			? [
+					`In ${yearText(r.years, pick)}, Verkäufe or Sonstige laufende Einnahmen is not published: Sales, fees and property income is ${how} there.`
+				]
+			: [];
 	const functions: Record<string, V> = {};
 	for (const f of FUNCTIONS) functions[f.id] = r.eur(FN, f.id);
 	const types = typesFrom(fnPrefixes('TOTAL'), (f) => {
@@ -1351,11 +1368,21 @@ function etabMoney(r: Reader): Money {
 			functions: [FN, FT, ...rate]
 		},
 		flags: {},
-		notes: internalText
-			? [
-					`Transfers between the Land, the municipalities and social insurance, counted in both revenue and spending here (million CHF): ${internalText}.`
-				]
-			: []
+		notes: [
+			...(internalText
+				? [
+						`Transfers between the Land, the municipalities and social insurance, counted in both revenue and spending here (million CHF): ${internalText}.`
+					]
+				: []),
+			...salesNote(
+				salesPartial.map((p, i) => p && salesLeft[i] !== null),
+				'revenue less the other groups'
+			),
+			...salesNote(
+				salesPartial.map((p, i) => p && salesLeft[i] === null),
+				'the published part alone'
+			)
+		]
 	};
 }
 

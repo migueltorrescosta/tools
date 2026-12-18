@@ -75,7 +75,9 @@ describe('PxWeb JSON-stat', () => {
 		const cube = {
 			dataset: {
 				dimension: {
-					Jahr: { category: { index: ['2023', '2011'], label: { '2011': '2011', '2023': '2023' } } },
+					Jahr: {
+						category: { index: ['2023', '2011'], label: { '2011': '2011', '2023': '2023' } }
+					},
 					Art: { category: { label: { '0': 'Einnahmen' } } },
 					id: ['Jahr', 'Art'],
 					size: [2, 1]

@@ -226,6 +226,44 @@ describe('build rules', () => {
 		expect(country.notes.join(' ')).toContain('(million CHF): 2011 12.');
 	});
 
+	it('keeps LI sales when one of its parts is missing, so the groups still add up', () => {
+		const li = (code: string, values: Record<string, number>) =>
+			imf(code, values, undefined, 'etab:501.021');
+		const { country } = buildCountry(
+			{
+				...file('LI', 'EUR', [
+					li('Einnahmen', { 2011: 100, 2012: 100, 2013: 100 }),
+					li('Steuern', { 2011: 60, 2012: 60, 2013: 60 }),
+					li('Sozialbeiträge', { 2011: 20, 2012: 20, 2013: 20 }),
+					li('Verkäufe', { 2011: 5 }),
+					li('Sonstige laufende Einnahmen', { 2011: 14, 2012: 13, 2013: 13 }),
+					li('Vermögenstransfereinnahmen', { 2011: 1, 2012: 1 }),
+					li('Ausgaben', { 2011: 90, 2012: 90, 2013: 90 })
+				]),
+				method: 'ESA2010'
+			},
+			2011,
+			2013
+		);
+		const g = country.money.revenueGroups;
+		// 2012: what revenue leaves, 100 - 60 - 20 - 1, so the groups add up; 2013 (no transfers
+		// either): the published part alone.
+		expect(g.sales).toEqual([19, 19, 13]);
+		const sum = (i: number) =>
+			(['otherTaxes', 'socialContributions', 'sales', 'transfers'] as const).reduce(
+				(a, k) => a + (g[k][i] ?? 0),
+				0
+			);
+		expect(sum(1)).toBe(100);
+		const notes = country.notes.join(' ');
+		expect(notes).toContain(
+			'In 2012, Verkäufe or Sonstige laufende Einnahmen is not published: Sales, fees and property income is revenue less the other groups there.'
+		);
+		expect(notes).toContain(
+			'In 2013, Verkäufe or Sonstige laufende Einnahmen is not published: Sales, fees and property income is the published part alone there.'
+		);
+	});
+
 	it('takes national household counts and estimates from count-based sizes (LI)', () => {
 		const { country } = buildCountry(
 			{
@@ -299,23 +337,35 @@ describe('build rules', () => {
 		);
 		// Survey size 4 in 2014 against the census's 3, so 2015 is 3000 ÷ 3 (its survey size) × 4 ÷ 3.
 		expect(country.denominators.households).toEqual([900, 1333]);
-		expect(country.denominators.householdsEstimated).toEqual([2015]);		// The break note gives the pre-census population's gap from the data: 4000 ÷ 3000.
+		expect(country.denominators.householdsEstimated).toEqual([2015]); // The break note gives the pre-census population's gap from the data: 4000 ÷ 3000.
 		expect(country.notes.join(' ')).toContain('which is about 33 % above the population');
 	});
 
 	it('refuses to leave GE estimates unscaled when the census household size is missing', () => {
 		const ge = file('GE', 'EUR', [
 			imf('G2M', { 2014: 1, 2015: 1 }),
-			{ source: 'eurostat:demo_pjan', code: 'POP', unit: 'PERSON', values: { 2014: 4000, 2015: 3000 } },
+			{
+				source: 'eurostat:demo_pjan',
+				code: 'POP',
+				unit: 'PERSON',
+				values: { 2014: 4000, 2015: 3000 }
+			},
 			{ ...imf('INC_PER_HH', { 2014: 400, 2015: 300 }, undefined, 'geostat:income'), unit: 'NAC' },
-			{ ...imf('INC_PER_PERSON', { 2014: 100, 2015: 100 }, undefined, 'geostat:income'), unit: 'NAC' },
+			{
+				...imf('INC_PER_PERSON', { 2014: 100, 2015: 100 }, undefined, 'geostat:income'),
+				unit: 'NAC'
+			},
 			{ source: 'geostat:census2014_households', code: 'HH', unit: 'THS_HH', values: { 2014: 0.9 } }
 		]);
 		expect(() => buildCountry(ge, 2014, 2015)).toThrow(/countSize/);
 	});
 
 	it('takes the MD 2006-2018 size series, and its flags, only before 2014', () => {
-		const size = (source: string, values: Record<string, number>, flags?: Record<string, string>) => ({
+		const size = (
+			source: string,
+			values: Record<string, number>,
+			flags?: Record<string, string>
+		) => ({
 			source,
 			code: 'HH_SIZE',
 			unit: 'PERSON',
@@ -331,7 +381,11 @@ describe('build rules', () => {
 					unit: 'PERSON',
 					values: { 2012: 3000, 2013: 3000, 2014: 3000, 2015: 3000 }
 				},
-				size('statbank:NIV030100_2006-2018', { 2012: 3, 2013: 3, 2014: 2, 2015: 2 }, { 2013: 'e', 2014: 'p' }),
+				size(
+					'statbank:NIV030100_2006-2018',
+					{ 2012: 3, 2013: 3, 2014: 2, 2015: 2 },
+					{ 2013: 'e', 2014: 'p' }
+				),
 				size('statbank:NIV030100', { 2014: 3, 2015: 3 })
 			]),
 			2012,
