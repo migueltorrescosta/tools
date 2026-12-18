@@ -66,3 +66,9 @@ The totals match the IMF source exactly, and the national figures differ only by
 3. Corporate tax shows 0 for 2006–2019 where IMF does not split income tax: treat G1112 = 0 alongside a positive G1111 as "not split" (null), keep the money in income tax with a note, or merge both into a combined line.
 4. COFOG only for 2002–2004 and 2019–2024; GF0107 alone for 2005–2013. Correct the coverage line in the report and make the page handle a sub-function with no L1.
 5. Households missing (UN 403); UPECEDS publishes household counts.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+- Counts typed into `manual.json` from the Supplemento al Bollettino di Statistica (2018 and 2025 editions): households in the population register 2010 13,761, 2018 14,321, 2021 14,582, 2025 15,150. Flagged `d` (register).
+- Other years: WEO population ÷ the size of the counted years (population ÷ count), interpolated between them and held at 2010's before it.
+- 2004-2024: 21 years, 3 counted, 18 estimated (2024: 15,010, 2.28 persons per household).

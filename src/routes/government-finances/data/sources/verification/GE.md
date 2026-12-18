@@ -68,3 +68,11 @@ Revenue, spending and balance match the Ministry of Finance's GFSM 2014 general 
 3. **Medium, gap:** 2025 has revenue, spending and functions but no GDP, population or CPI, because WEO values after 2024 are dropped for every WEO-denominator country. Fix: for countries whose money series comes from GFS actuals, allow the WEO estimate for the latest fiscal year (flagged as an estimate), or fall back to Eurostat/Geostat for that year.
 4. **Low, gap:** no households, and the page note says none are published. Geostat publishes them (censuses 2014 and 2024, Integrated Household Survey). Fix: reword the note to "not available in the sources used" or add Geostat as a households source.
 5. **Low, other:** the pipeline report gives GE L2 as 1995–2025; most sub-functions start in 2005 (only debt interest, economic affairs and environment sub-functions exist before). The sum-check exception covers it; only the report wording is off.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+- Size: Geostat PxWeb `income.px` (Integrated Household Survey), average monthly income per household ÷ per person, total income, whole country, 2006-2025 (2006: 336.03 ÷ 90.17 = 3.73; 2025: 2025.8 ÷ 630.7 = 3.21).
+- Count: 2014 census, `54_Distribution of private  households by size.px`: 1,109,130 private households and 3,702,130 persons in them (census size 3.34).
+- Households = population ÷ survey size × (survey size 2014 ÷ census size), counted in 2014. Decided on rec: the owner's "scale to the 2014 census count" is applied through the census's own size, not count ÷ estimate in 2014, because Eurostat's population is on the pre-census basis until 1 January 2014 (4.49 million, against 3.73 million from 2015): scaling with it put every later year 17 % low (921,500 in 2015 against 1,109,130 counted in 2014).
+- 2006-2012 and 2014-2025: 19 years, 1 counted (2014), 18 estimated; 2013 has no Eurostat population, so no households. 2025: 1.234 million (population ÷ households 3.00).
+- Break flagged and noted in 2014: households before 2014 rest on the pre-census population and are about 17 % high against 2014 onwards (2012: 1.35 million).

@@ -51,3 +51,8 @@ Converted to EUR in the summary: 2024 revenue is EUR 31,131 m (109,609.4 / 3.520
 ## Verdict
 
 The totals and balance agree with WEO and Belstat GDP and with consolidated-budget balances for 2023 and 2024 to within about 0.1 pp of GDP. The currency conversion is correct across both redenominations. Issues are limited to the L2 classification in the source (social protection, health), the misleading transfers label, the missing households and a duplicate source key.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+- Size: UN DESA Database on Household Size and Composition, 2.67 (2005), 2.46 (2012), 2.34 (2019), read on statbase.ru and typed into `manual.json`; linear between them, flat outside.
+- Households = WEO population ÷ size, unscaled, all estimated. 2003-2024: 22 years, all estimated (2024: 3.90 million). No break flags (size moves under 1.5 % a year).

@@ -91,3 +91,11 @@ Line-by-line matches, consolidated budget against GFS (million UAH):
 4. (low) Defence leaves out military aid received in kind. Grants from 2022 (about 30 % of revenue) appear under "EU funds and other transfers", but much of the money came from the US.
 5. (low) The 2001–2003 balance (GFS shows surpluses in 2002–03) differs from WEO by up to 2–3 pp of GDP. Early GFS data are a different compilation.
 6. (low) Households are missing (known: UN file not fetched). Ukrstat publishes an average household size of about 2.5–2.6.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+- Counts, typed into `manual.json` from the State Statistics Service (household living conditions survey; `zb_sdhdu2019.pdf`, `osdhdo2.pdf`): 2018 14,934.9, 2019 14,881.7, 2020 14,784.3, 2021 14,678.1, 2022 14,549.2 thousand.
+- Sizes (same survey; `har2010_e.htm`, `Har2006_e.htm` and the PDFs): 1999 2.77, 2001 2.73, 2003 2.62, 2006-2009 2.60, 2010-2011 2.59, 2012-2014 2.58, 2015 2.59, 2016-2021 2.58, 2022 2.57; 2002, 2004 and 2005 interpolated.
+- 2001-2017: Eurostat population ÷ size, scaled to the 2018 count (×1.10), estimated. Nothing from 2023 (no count, and the population ends on 1 January 2022 anyway).
+- 2001-2022: 22 years, 5 counted, 17 estimated. Break flagged and noted in 2014 (Crimea, Sevastopol, occupied Donbas): households drop from 16.01 million (2014) to 15.07 million (2015) with the population.
+- Per household is unavailable in 2023-2024, including the page's default year 2023 (falls back to % of GDP), by the owner's choice of no figures after 2022.

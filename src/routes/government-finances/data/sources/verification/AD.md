@@ -97,3 +97,9 @@ Personal income tax is volatile: 59.3 (2021), 40.3 (2022), 96.5 (2023), 120.3 (2
 3. **Volatile income-tax split (low, source-error).** Personal income tax 59 → 40 → 96 million in 2021–2023 while the Article IV income total is smooth. This is as published in IMF GFS. Fix: none in the data; optionally add a note.
 4. **Population is end-of-year (low, other).** WEO LP for AD is end-of-year (31 December), while other countries use Eurostat's 1 January. Fix: optionally shift WEO LP by one year for AD (use LP[t−1] as 1 January t) or note it.
 5. **Coverage starts in 2018 (low, gap).** WEO general government totals exist for earlier years but are on the unconsolidated Article IV basis. Splicing them would create a break of about 6 points of GDP. Fix: do not extend with WEO; keep 2018–2024.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+- Counts typed into `manual.json` from the Departament d'Estadística, A013 Estadística de llars 2025 (table 1.1, households on 31 December, from the population estimate built on the parish registers): 2021 36,349, 2022 37,605, 2023 37,878, 2024 39,271, 2025 40,664. The 2025 release gives 89,058 residents and 2.19 persons per household, which matches.
+- Register-based, so the counted years are flagged `d`. 2018-2020: WEO population ÷ the 2021 size (population ÷ count), estimated.
+- 2018-2024: 7 years, 4 counted, 3 estimated (2024: 39,270).

@@ -61,3 +61,9 @@ Totals are correct: they match the Ministry of Finance national public budget ex
 3. (low, gap) GDP and price index null for 2025 although Eurostat GDP 2025 exists; fall back per year to Eurostat GDP.
 4. (low, gap) 2002 has revenue and functions but no spending or balance; use TOTOUT 2002 (7,257.4) as spending or drop 2002.
 5. (low, gap) No households; NBS HBS / census household size could fill it.
+
+## National households (2026-12-18, bead w-zduz.3)
+
+- Size: NBS statbank PxWeb, average size of households, whole country (Household Budget Survey): `NIV030100.px` (2025: 2.3), `Serii intrerupte/NIV030_2019-2024/NIV030100_2019-2024.px` (2.4 … 2.2), `Serii intrerupte/04 NIV_2014-2018/NIV030100rcl.px` (usual residents, 2.5 … 2.3) and `Serii intrerupte/04 NIV_2006-2018/NIV030100.px` (resident population) for 2006-2013 (2.8 … 2.4). The current table holds only 2025 now, so the 2019-2024 table (discontinued in 2026) is chained in as well.
+- Households = WEO population ÷ size (3-year mean, not across 2014), unscaled (no count), all estimated. Break flagged and noted in 2014 (resident to usual-resident basis).
+- 2006-2024: 19 years, all estimated (2024: 1.085 million, 2.23 persons per household). 2025 has no households: the WEO population ends in 2024, so per household falls back to % of GDP in 2025, the page's default year.

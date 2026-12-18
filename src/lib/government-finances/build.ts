@@ -45,7 +45,7 @@
 // - Spending: ESA TE / OECD Table 12 OTE; GFSM G2M (expense + net investment in non-financial
 //   assets), else G2 + G31_A, else G2 or COFOG TOTOUT alone (flagged d). Balance: ESA B9 (the
 //   EDP notification B9 where gov_10a_main has none, and then revenue = TE + B9); GFSM GNLB; UK
-//   Table 12 B9; WEO GGXCNL.
+//   Table 12 B9; WEO GGXCNL. LI: the national Finanzstatistik, unconsolidated (etabMoney).
 // - COFOG: level 1 GF01..GF10 and level 2 GF0101..GF1009. IMF codes are mapped: GF071 and GF0140
 //   style (two-digit function, one-digit group, optional trailing 0) become GF0701 and GF0104;
 //   GF0712, the IMF's code for 07.1, becomes GF0701; other level 3 codes only fill a missing
@@ -69,7 +69,8 @@
 //   country: Eurostat, unless the IMF WEO covers more of the years with money data, or
 //   DENOMINATOR_SOURCE says otherwise. Households are EU-LFS counts; where there is none,
 //   population / EU-SILC average household size (a centred 3-year mean of the rounded size),
-//   spliced to the nearest counted year and flagged as estimated. Denominators are kept only in
+//   spliced to the nearest counted year and flagged as estimated. Countries without EU-LFS
+//   counts use national counts and sizes the same way (HOUSEHOLD_RULES). Denominators are kept only in
 //   the years between the first and last year with money data.
 // - Breaks: population and households get a "b" flag where the population or the average
 //   household size moves more than 5 % in a year; BREAKS adds known breaks, each with its note.
@@ -557,7 +558,7 @@ export const COUNTRY_NOTES: Record<string, string[]> = {
 	],
 	ME: ['Figures for 2002-2005, before independence, may not be comparable with 2006 onwards.'],
 	LI: [
-		'Figures are not consolidated: transfers between the Land, the municipalities and social insurance count in both revenue and spending, so both are larger than on the consolidated definition the other countries use (by 10-20 %), and the transfers received are in Sales, fees and property income. The balance is not affected.',
+		'Figures are not consolidated: transfers between the Land, the municipalities and social insurance count in both revenue and spending, so both are larger than on the consolidated definition the other countries use (by 10-22 %), and the current transfers received are in Sales, fees and property income. The balance is not affected.',
 		'2012: spending includes the recapitalisation of the state staff pension fund; 2020 corporate tax includes a one-time tax effect.'
 	]
 };
