@@ -252,7 +252,7 @@ describe('build rules', () => {
 		expect(g.sales).toEqual([19, 19, 13]);
 		const sum = (i: number) =>
 			(['otherTaxes', 'socialContributions', 'sales', 'transfers'] as const).reduce(
-				(a, k) => a + (g[k][i] ?? 0),
+				(a, k) => a + (g[k]?.[i] ?? 0),
 				0
 			);
 		expect(sum(1)).toBe(100);
