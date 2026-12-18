@@ -319,8 +319,24 @@ export const W = 1120;
 const X: Record<number, number> = { 1: 172, 2: 336, 3: 462, 4: 560, 5: 808, 6: 950 };
 const NODE = 16;
 const POOL = 22;
-/** Room at the top for the column heads and the budget's label. */
-const TOP = 66;
+/** Right edge of each column's nodes (the pool is wider, centred on its column). */
+const RIGHT = (c: number) => (c === 4 ? X[4] + (POOL + NODE) / 2 : X[c] + NODE);
+/** Space between a label and its node. */
+const OFFSET = 6;
+/**
+ * Width a label may take: beside its node, the free space up to the next column (the chart's
+ * edge outside), less the offset at both ends; above it, a fixed 200.
+ */
+const LANE: Record<number, number> = {
+	1: X[1] - 2 * OFFSET,
+	2: X[2] - RIGHT(1) - 2 * OFFSET,
+	3: 200,
+	4: 200,
+	5: X[5] - RIGHT(4) - 2 * OFFSET,
+	6: W - RIGHT(6) - 2 * OFFSET
+};
+/** The column heads' row (11 px caps on a 12 px baseline) and the space under it. */
+const HEAD_ROW = 18;
 const GAP = 8;
 const GROUP_GAP = 12;
 /** Height of the pool, in px: every chart is scaled so the budget fills it. */
@@ -421,16 +437,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 		const place: Place =
 			n.col === 6 ? 'right' : n.kind === 'pool' ? 'top' : n.col === 3 ? 'above' : 'left';
 		const { name: nameSize, value: valueSize } = FONT[tier];
-		const lane =
-			n.col === 1
-				? X[1] - 10
-				: n.col === 6
-					? W - X[6] - NODE - 8
-					: n.col === 2
-						? X[2] - X[1] - NODE - 14
-						: n.col === 5
-							? X[5] - X[4] - POOL - 24
-							: 200;
+		const lane = LANE[n.col];
 		const name = n.kind === 'pool' ? ['Budget'] : wrap(n.label, nameSize, lane);
 		const value = format(n.value);
 		// "€2,204 · 21% of revenue" on one line where it fits the lane, else on two.
@@ -464,6 +471,8 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 	});
 
 	const byId = new Map(placed.map((p) => [p.id, p]));
+	// The columns start a head row below the budget's label, which tops the chart beside the heads.
+	const top = byId.get('pool')!.text.height + HEAD_ROW;
 	const box = (p: Placed, y: number): [number, number] => {
 		if (p.text.place === 'above') return [y - p.text.height - 4, y + p.h];
 		if (p.text.place === 'top') return [y, y + p.h];
@@ -503,7 +512,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 	const hMax = Math.max(
 		...[...columns].map(([c]) => (extents.has(c) ? extents.get(c)![1] - extents.get(c)![0] : 0))
 	);
-	const mid = TOP + hMax / 2;
+	const mid = top + hMax / 2;
 	for (const [c, [lo, hi]] of extents) {
 		const off = mid - (lo + hi) / 2;
 		columns.get(c)!.forEach((p, idx) => (p.y = packed.get(c)![idx] + off));
@@ -519,7 +528,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 		});
 		let ys = pack(c1, want);
 		const [, hi] = extent(c1, ys);
-		const floor = TOP + hMax;
+		const floor = top + hMax;
 		if (hi > floor)
 			ys = pack(
 				c1,
@@ -536,7 +545,7 @@ export function layout(m: Model, format: (millions: number) => string): Layout {
 			// The budget's label has the chart's top row to itself, above every column.
 			t.y = t.place === 'top' ? 0 : p.y - t.height - 4;
 		} else {
-			t.x = t.place === 'left' ? p.x - 6 : p.x + p.w + 6;
+			t.x = t.place === 'left' ? p.x - OFFSET : p.x + p.w + OFFSET;
 			t.y = p.y + p.h / 2 - t.height / 2;
 		}
 	}
