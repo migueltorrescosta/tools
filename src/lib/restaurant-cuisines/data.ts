@@ -1,0 +1,196 @@
+import { cuisineLabel, homeCuisines, splitCuisines, UNNAMED } from './vocabulary.js';
+import type { Row } from '#lib/qlever.js';
+
+/** How many places, and how many of those belong to a chain. */
+export type Count = [all: number, chains: number];
+
+export interface Country {
+	/** Restaurants and fast-food places, tagged with a cuisine or not. */
+	places: Count;
+	tagged: Count;
+	/** Places serving the country's own cuisine, each counted once. */
+	home: Count;
+	cuisines: Record<string, Count>;
+}
+/** By ISO alpha-2 code. */
+export type Dataset = Record<string, Country>;
+
+/** all: every branch of a chain counts; independent: chains left out. */
+export type Scope = 'all' | 'independent';
+const pick = ([all, chains]: Count, scope: Scope) => (scope === 'all' ? all : all - chains);
+
+/** Tagged places a country needs before its shares are shown. */
+export const MIN_TAGGED = 300;
+/** Places a cuisine needs in a country before it can count as distinctive there. */
+const MIN_PLACES = 10;
+/** Places a cuisine needs worldwide to be offered in the map's list. */
+const MIN_WORLD = 100;
+
+const zero = (): Count => [0, 0];
+const add = (to: Count, n: number, chains: number) => {
+	to[0] += n;
+	to[1] += chains;
+};
+
+/** Fold the answer's rows (country, raw cuisine or null, places, chain places) into counts. */
+export function foldRows(rows: Row[]): Dataset {
+	const data: Dataset = {};
+	const world: Record<string, number> = {};
+	for (const [cc, raw, n, chains] of rows) {
+		const [all, branded] = [Number(n), Number(chains)];
+		if (
+			!cc ||
+			n === null ||
+			chains === null ||
+			!Number.isInteger(all) ||
+			!Number.isInteger(branded)
+		)
+			throw new Error('Unexpected row');
+		const country = (data[cc] ??= {
+			places: zero(),
+			tagged: zero(),
+			home: zero(),
+			cuisines: Object.create(null)
+		});
+		add(country.places, all, branded);
+		const ids = raw === null ? [] : splitCuisines(raw);
+		if (!ids.length) continue;
+		add(country.tagged, all, branded);
+		for (const id of ids) {
+			add((country.cuisines[id] ??= zero()), all, branded);
+			world[id] = (world[id] ?? 0) + all;
+		}
+		const home = homeCuisines(cc);
+		if (ids.some((id) => home.includes(id))) add(country.home, all, branded);
+	}
+	// Thousands of one-off values would fill the browser's storage and never show.
+	const keep = new Set(Object.keys(world).filter((id) => world[id] >= MIN_WORLD));
+	for (const { cuisines } of Object.values(data))
+		for (const id in cuisines) if (cuisines[id][0] >= MIN_PLACES) keep.add(id);
+	for (const { cuisines } of Object.values(data))
+		for (const id in cuisines) if (!keep.has(id)) delete cuisines[id];
+	return data;
+}
+
+/** Countries with enough tagged places, by code. */
+export const shownCountries = (data: Dataset, scope: Scope): string[] =>
+	Object.keys(data).filter((cc) => pick(data[cc].tagged, scope) >= MIN_TAGGED);
+
+const shareOf = (country: Country, id: string, scope: Scope) =>
+	pick(country.cuisines[id] ?? [0, 0], scope) / pick(country.tagged, scope);
+
+/** Each cuisine's average share over the shown countries, every country weighing the same. */
+export function averageShares(data: Dataset, scope: Scope): Map<string, number> {
+	const shown = shownCountries(data, scope);
+	const sum = new Map<string, number>();
+	for (const cc of shown)
+		for (const id in data[cc].cuisines)
+			sum.set(id, (sum.get(id) ?? 0) + shareOf(data[cc], id, scope) / shown.length);
+	return sum;
+}
+
+export interface CuisineRow {
+	id: string;
+	label: string;
+	places: number;
+	/** Of the country's tagged places in the scope. */
+	share: number;
+	/** The average share over the shown countries. */
+	average: number;
+}
+
+export interface Profile {
+	places: number;
+	tagged: number;
+	/** The country's own cuisine; null where we know no name for it. */
+	home: { label: string; places: number; share: number } | null;
+	/** The commonest other cuisines, commonest first. */
+	common: CuisineRow[];
+	/** The other cuisines furthest above their average, furthest first. */
+	distinctive: CuisineRow[];
+}
+
+/** What a country's places serve, or null when too few of them are tagged. */
+export function profileOf(
+	data: Dataset,
+	averages: ReadonlyMap<string, number>,
+	cc: string,
+	scope: Scope,
+	size = 8
+): Profile | null {
+	const country = data[cc];
+	const tagged = country ? pick(country.tagged, scope) : 0;
+	if (tagged < MIN_TAGGED) return null;
+	const own = homeCuisines(cc);
+	const rows = Object.keys(country.cuisines)
+		.filter((id) => !own.includes(id))
+		.map((id) => ({
+			id,
+			label: cuisineLabel(id),
+			places: pick(country.cuisines[id], scope),
+			share: shareOf(country, id, scope),
+			average: averages.get(id) ?? 0
+		}))
+		.filter((r) => r.places > 0)
+		.sort((a, b) => b.places - a.places || (a.id < b.id ? -1 : 1));
+	// The share over the average, both pulled towards the average: as if 20 more places followed
+	// it, and the average were 0.2 points higher. Otherwise a handful of rare places would win.
+	const score = (r: CuisineRow) =>
+		(r.places + 20 * r.average) / (tagged + 20) / (r.average + 0.002);
+	const homePlaces = pick(country.home, scope);
+	return {
+		places: pick(country.places, scope),
+		tagged,
+		home: own.length
+			? {
+					label: own.map(cuisineLabel).join(' or '),
+					places: homePlaces,
+					share: homePlaces / tagged
+				}
+			: null,
+		common: rows.slice(0, size),
+		distinctive: rows
+			.filter((r) => !UNNAMED.has(r.id) && r.places >= Math.max(MIN_PLACES, 0.005 * tagged))
+			.filter((r) => score(r) > 1)
+			.sort((a, b) => score(b) - score(a))
+			.slice(0, size)
+	};
+}
+
+/** Each shown country's share of places serving a cuisine, largest first. */
+export function sharesByCountry(
+	data: Dataset,
+	id: string,
+	scope: Scope
+): { cc: string; places: number; share: number }[] {
+	return shownCountries(data, scope)
+		.map((cc) => ({
+			cc,
+			places: pick(data[cc].cuisines[id] ?? [0, 0], scope),
+			share: shareOf(data[cc], id, scope)
+		}))
+		.sort((a, b) => b.share - a.share || (a.cc < b.cc ? -1 : 1));
+}
+
+/** The cuisines the map offers, by label. */
+export function cuisineOptions(data: Dataset): { value: string; label: string }[] {
+	const world = new Map<string, number>();
+	for (const { cuisines } of Object.values(data))
+		for (const id in cuisines) world.set(id, (world.get(id) ?? 0) + cuisines[id][0]);
+	return [...world]
+		.filter(([, n]) => n >= MIN_WORLD)
+		.map(([value]) => ({ value, label: cuisineLabel(value) }))
+		.sort((a, b) => a.label.localeCompare(b.label, 'en'));
+}
+
+/** The map's shades: a share falls in the last step it reaches. */
+export const SHARE_STEPS = [0, 0.005, 0.01, 0.03, 0.1, 0.3] as const;
+export const stepOf = (share: number): number =>
+	SHARE_STEPS.reduce<number>((step, from, i) => (share >= from ? i : step), 0);
+
+export function formatShare(share: number): string {
+	const p = share * 100;
+	if (p === 0) return '0%';
+	if (p < 0.1) return '<0.1%';
+	return `${p.toFixed(p < 10 ? 1 : 0)}%`;
+}

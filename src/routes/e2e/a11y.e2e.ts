@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { routes } from '../../lib/routes';
 import { pageIndex } from './search';
+import { answerFromRecording } from '../restaurant-cuisines/e2e/recorded';
 
 // Every route, scanned in both themes. Add new tools here.
 const ROUTES = [
@@ -30,12 +31,17 @@ const ROUTES = [
 	'/volt',
 	'/company-trends',
 	'/government-finances',
+	'/restaurant-cuisines',
 	'/liars-game',
 	'/test-results',
 	'/bandit',
 	'/phase-planes',
 	'/model-comparison'
 ];
+
+// Restaurant Cuisines asks a public server; the tests answer for it.
+test.beforeEach(({ page }) => answerFromRecording(page));
+
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 for (const colorScheme of ['light', 'dark'] as const) {

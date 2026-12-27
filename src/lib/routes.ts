@@ -209,6 +209,15 @@ export const routes: ToolRoute[] = [
 		related: ['/institutions', '/company-trends']
 	},
 	{
+		path: '/restaurant-cuisines',
+		name: 'What Restaurants Serve',
+		emoji: '🍽️',
+		description: 'The cuisines restaurants serve in each country.',
+		group: 'World data',
+		keywords: ['food', 'openstreetmap', 'osm', 'fast food', 'dishes', 'eating out', 'world map'],
+		related: ['/timelines', '/government-finances']
+	},
+	{
 		path: '/symbolic-regression',
 		name: 'Symbolic Regression',
 		emoji: '🧮',
