@@ -9,7 +9,7 @@ const ENDPOINT = 'https://qlever.dev/api/osm-planet';
 const BUDGET_WINDOW_S = 60;
 
 /**
- * outage: no answer, or a server error; busy: 429, retry after `retryAfter` seconds;
+ * outage: no answer, or a server error; busy: query time spent, retry after `retryAfter` seconds;
  * timeout: here or on the server; bad-answer: anything else that is not a complete result.
  */
 export type QleverFailure = 'outage' | 'busy' | 'timeout' | 'bad-answer';
@@ -37,8 +37,13 @@ function plain(term: unknown): string | null {
 	return term.startsWith('<') && term.endsWith('>') ? term.slice(1, -1) : term;
 }
 
-/** Seconds to wait after a 429: its Retry-After (seconds or a date), else the whole window. */
-function retryDelay(response: Response): number {
+/**
+ * Seconds to wait after a 429: as its text says ("Please retry in 30s"), else its Retry-After
+ * (which the server does not let other sites read), else the whole window.
+ */
+function retryDelay(response: Response, said: string): number {
+	const named = /retry in (\d+(?:\.\d+)?) ?s/i.exec(said);
+	if (named) return Math.max(1, Math.ceil(Number(named[1])));
 	const header = response.headers.get('Retry-After')?.trim();
 	if (!header) return BUDGET_WINDOW_S;
 	const seconds = /^\d+$/.test(header) ? Number(header) : (Date.parse(header) - Date.now()) / 1000;
@@ -71,9 +76,6 @@ export async function queryQlever(
 		if (isTimeout(e)) throw new QleverError('timeout', `No answer within ${timeoutMs / 1000} s`);
 		throw new QleverError('outage', String(e));
 	}
-	if (response.status === 429)
-		throw new QleverError('busy', 'Query time spent', retryDelay(response));
-
 	let answer: { status?: string; exception?: string; res?: unknown; resultsize?: number } | null;
 	try {
 		answer = JSON.parse(text);
@@ -81,9 +83,12 @@ export async function queryQlever(
 		answer = null;
 	}
 	const said = answer?.exception ?? `HTTP ${response.status}`;
-	// QLever reports its own timeout as a failed query, under more than one status.
+	// Before the 429: QLever answers its own timeout with that status too.
 	if (response.status === 504 || /timed? ?out/i.test(answer?.exception ?? ''))
 		throw new QleverError('timeout', said);
+	// Its text names the visitor's IP address, so it goes no further.
+	if (response.status === 429)
+		throw new QleverError('busy', 'Query time spent', retryDelay(response, said));
 	if (response.status >= 500) throw new QleverError('outage', said);
 	if (!response.ok || answer?.status !== 'OK' || !Array.isArray(answer.res))
 		throw new QleverError('bad-answer', said);

@@ -26,6 +26,10 @@ const MIN_PLACES = 10;
 /** Places a cuisine needs worldwide to be offered in the map's list. */
 const MIN_WORLD = 100;
 
+/** A cuisine's count; the id can come from the page's link, so it may name anything. */
+const countOf = ({ cuisines }: Country, id: string): Count =>
+	Object.hasOwn(cuisines, id) ? cuisines[id] : [0, 0];
+
 const zero = (): Count => [0, 0];
 const add = (to: Count, n: number, chains: number) => {
 	to[0] += n;
@@ -35,7 +39,7 @@ const add = (to: Count, n: number, chains: number) => {
 /** Fold the answer's rows (country, raw cuisine or null, places, chain places) into counts. */
 export function foldRows(rows: Row[]): Dataset {
 	const data: Dataset = {};
-	const world: Record<string, number> = {};
+	const world = new Map<string, number>();
 	for (const [cc, raw, n, chains] of rows) {
 		const [all, branded] = [Number(n), Number(chains)];
 		if (
@@ -58,13 +62,13 @@ export function foldRows(rows: Row[]): Dataset {
 		add(country.tagged, all, branded);
 		for (const id of ids) {
 			add((country.cuisines[id] ??= zero()), all, branded);
-			world[id] = (world[id] ?? 0) + all;
+			world.set(id, (world.get(id) ?? 0) + all);
 		}
 		const home = homeCuisines(cc);
 		if (ids.some((id) => home.includes(id))) add(country.home, all, branded);
 	}
 	// Thousands of one-off values would fill the browser's storage and never show.
-	const keep = new Set(Object.keys(world).filter((id) => world[id] >= MIN_WORLD));
+	const keep = new Set([...world].filter(([, n]) => n >= MIN_WORLD).map(([id]) => id));
 	for (const { cuisines } of Object.values(data))
 		for (const id in cuisines) if (cuisines[id][0] >= MIN_PLACES) keep.add(id);
 	for (const { cuisines } of Object.values(data))
@@ -77,7 +81,7 @@ export const shownCountries = (data: Dataset, scope: Scope): string[] =>
 	Object.keys(data).filter((cc) => pick(data[cc].tagged, scope) >= MIN_TAGGED);
 
 const shareOf = (country: Country, id: string, scope: Scope) =>
-	pick(country.cuisines[id] ?? [0, 0], scope) / pick(country.tagged, scope);
+	pick(countOf(country, id), scope) / pick(country.tagged, scope);
 
 /** Each cuisine's average share over the shown countries, every country weighing the same. */
 export function averageShares(data: Dataset, scope: Scope): Map<string, number> {
@@ -166,7 +170,7 @@ export function sharesByCountry(
 	return shownCountries(data, scope)
 		.map((cc) => ({
 			cc,
-			places: pick(data[cc].cuisines[id] ?? [0, 0], scope),
+			places: pick(countOf(data[cc], id), scope),
 			share: shareOf(data[cc], id, scope)
 		}))
 		.sort((a, b) => b.share - a.share || (a.cc < b.cc ? -1 : 1));

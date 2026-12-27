@@ -7,9 +7,9 @@
 One query (`src/lib/restaurant-cuisines/query.ts`) returns places and branded places per country and raw `cuisine` value; its rows without a cuisine give the untagged places. On 2026-12-27 it took 7 to 8 s of the server's 30 s per minute, for 104,000 rows and 1.1 MB compressed.
 
 - **No `HAVING`.** Values such as `pizza;kebab;salad` are split in the browser. Dropping rows under 5 places before the split lost 9% of all tagged places, and on average half of a cuisine's count in a country.
-- **China and India** have no country outline in QLever, so their provinces and states (`ISO3166-2`) stand in. Tibet, Gujarat and Arunachal Pradesh have no outline either and are missing. Hong Kong and Macau are asked for by name.
-- **Territories** (Puerto Rico, Réunion, Aruba, Åland and others) lie inside their country's outline and count there. Places in Crimea lie in both the Russian and the Ukrainian outline and count in both.
-- **429:** the page waits for `Retry-After`. The server does not expose that header to other sites, so in practice it waits 60 s, the length of the budget's window. It asks again twice by itself.
+- **China, India and Palestine** have no country outline in QLever, so their provinces, states and governorates (`ISO3166-2`) stand in. Tibet, Gujarat and Arunachal Pradesh have no outline either and are missing. Hong Kong, Macau and Western Sahara are not mapped as countries and are asked for by name. On 2026-12-27 Palestine had 268 tagged places of 1,177 and Western Sahara 34 of 81, so both are grey.
+- **Territories** (Puerto Rico, Réunion, Aruba, Åland and others) lie inside their country's outline and count there. Places in Crimea lie in both the Russian and the Ukrainian outline and count in both; those in Western Sahara also count in Morocco.
+- **429** has two meanings, told apart by the answer's text. `Operation timed out` is the server's own timeout: the page says so and does not ask again. A spent budget says `Please retry in 30s`: the page waits that long (60 s when no time is named) and asks again, twice at most. That text names the visitor's IP address, so the page never shows it.
 
 ## The numbers (`data.ts`)
 

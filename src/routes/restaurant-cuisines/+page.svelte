@@ -94,6 +94,8 @@
 		}, 1000);
 	}
 
+	/** Asking, or about to: the refresh button stays focusable and does nothing. */
+	const busy = $derived(status.kind === 'asking' || status.kind === 'waiting');
 	const FAILED: Record<QleverFailure, string> = {
 		outage: 'The data server does not answer. It may be down, or you may be offline.',
 		busy: 'The data server limits how much one visitor may ask. Wait a minute, then try again.',
@@ -149,9 +151,10 @@
 		if (!a) return `Nothing stands out in ${name}`;
 		return `${b ? `${a} and ${b} stand` : `${a} stands`} out in ${name}`;
 	});
+	/** Tagged places of a country with too few of them; null when the answer has no such country. */
 	const taggedHere = $derived.by(() => {
 		const c = data?.[v.country];
-		return c ? c.tagged[0] - (v.scope === 'all' ? 0 : c.tagged[1]) : 0;
+		return c ? c.tagged[0] - (v.scope === 'all' ? 0 : c.tagged[1]) : null;
 	});
 	const barMax = $derived(
 		Math.max(
@@ -275,6 +278,8 @@
 						{n(profile.tagged)} of {n(profile.places)}
 						{kind} ({formatShare(profile.tagged / profile.places)}) say what they serve. Shares are
 						of those.
+					{:else if taggedHere === null}
+						The data server has no figures for it.
 					{:else}
 						{n(taggedHere)}
 						{kind} there say what they serve. The page needs {MIN_TAGGED}.
@@ -370,10 +375,7 @@
 				a week.
 			</p>
 			{#if saved}
-				<Button
-					disabled={status.kind === 'asking' || status.kind === 'waiting'}
-					onclick={() => ask()}>Refresh now</Button
-				>
+				<Button aria-disabled={busy} onclick={() => busy || ask()}>Refresh now</Button>
 			{/if}
 			<details class="how" id="how" data-testid="how">
 				<summary>How it works</summary>
@@ -391,7 +393,9 @@
 				</p>
 				<p>
 					Overseas territories count with their country. The server lacks the outlines of Tibet,
-					Gujarat and Arunachal Pradesh, so China and India leave them out. The map is made with
+					Gujarat and Arunachal Pradesh, so China and India leave them out. Places in Crimea count
+					for both Russia and Ukraine, and those in Western Sahara for Morocco too. The map is made
+					with
 					<a href="https://www.naturalearthdata.com">Natural Earth</a>. The full method is in the
 					<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/restaurant-cuisines.md"
 						>docs</a

@@ -44,6 +44,27 @@ describe('queryQlever', () => {
 		expect(Math.abs(e!.retryAfter! - seconds)).toBeLessThanOrEqual(1);
 	});
 
+	it('reads the wait from a spent budget’s text, and keeps the visitor’s address out of it', async () => {
+		respond(
+			{
+				exception:
+					'The query was rejected because the queries from 192.0.2.7 have used up their budget of 30s of query time per 60s (31.2s used). Please retry in 23s'
+			},
+			{ status: 429 }
+		);
+		const e = await failure();
+		expect(e).toMatchObject({ kind: 'busy', retryAfter: 23 });
+		expect(String(e)).not.toContain('192.0.2.7');
+	});
+
+	it('knows QLever’s own timeout, which also comes as a 429', async () => {
+		respond(
+			{ exception: 'Operation timed out. Last operation: Join on ?s', resultsize: 0 },
+			{ status: 429 }
+		);
+		expect(await failure()).toMatchObject({ kind: 'timeout' });
+	});
+
 	it.each([
 		['a server error page', '<html>', 502, 'outage'],
 		['a gateway timeout', '<html>', 504, 'timeout'],

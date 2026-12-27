@@ -1,5 +1,5 @@
 import { browserStorage, readJson } from '#lib/persist-gate.js';
-import type { Dataset } from './data.js';
+import type { Count, Country, Dataset } from './data.js';
 
 /** The last answer, folded. Raise the version when `Dataset` or the vocabulary changes. */
 const KEY = 'restaurant-cuisines-v1';
@@ -11,12 +11,24 @@ export interface Saved {
 	data: Dataset;
 }
 
-export function readSaved(): Saved | null {
-	const saved = readJson<Saved>(browserStorage(), KEY);
-	return saved && typeof saved.at === 'number' && saved.data && typeof saved.data === 'object'
-		? saved
-		: null;
+const isRecord = (x: unknown): x is Record<string, unknown> =>
+	typeof x === 'object' && x !== null && !Array.isArray(x);
+const isCount = (x: unknown): x is Count =>
+	Array.isArray(x) && x.length === 2 && x.every(Number.isInteger);
+const isCountry = (x: unknown): x is Country =>
+	isRecord(x) &&
+	[x.places, x.tagged, x.home].every(isCount) &&
+	isRecord(x.cuisines) &&
+	Object.values(x.cuisines).every(isCount);
+
+/** The saved answer, or null when any part of it is not one. */
+export function parseSaved(saved: unknown): Saved | null {
+	if (!isRecord(saved) || typeof saved.at !== 'number' || !isRecord(saved.data)) return null;
+	const countries = Object.values(saved.data);
+	return countries.length && countries.every(isCountry) ? (saved as unknown as Saved) : null;
 }
+
+export const readSaved = (): Saved | null => parseSaved(readJson(browserStorage(), KEY));
 
 export function save(saved: Saved): void {
 	try {

@@ -74,32 +74,34 @@ export function splitCuisines(raw: string): string[] {
 	return [...new Set(values.map((v) => CANONICAL.get(v) ?? v))];
 }
 
-const LABELS: Record<string, string> = {
-	regional: 'Regional (unnamed)',
-	local: 'Local (unnamed)',
-	friture: 'Fries shop (friture)',
-	heuriger: 'Wine tavern (Heuriger)',
-	buschenschank: 'Farm tavern (Buschenschank)',
-	italian_pizza: 'Italian-style pizza',
-	tex_mex: 'Tex-Mex',
-	beef_bowl: 'Beef bowl (gyudon)',
-	chifa: 'Chifa (Peruvian-Chinese)',
-	steak_house: 'Steakhouse',
-	bar_and_grill: 'Bar and grill',
-	new_american: 'New American',
-	latin_american: 'Latin American',
-	middle_eastern: 'Middle Eastern',
-	south_indian: 'South Indian',
-	north_indian: 'North Indian',
-	sri_lankan: 'Sri Lankan',
-	hong_kong: 'Hong Kong',
-	puerto_rican: 'Puerto Rican',
-	costa_rican: 'Costa Rican',
-	south_african: 'South African'
-};
+const LABELS = new Map(
+	Object.entries({
+		regional: 'Regional (unnamed)',
+		local: 'Local (unnamed)',
+		friture: 'Fries shop (friture)',
+		heuriger: 'Wine tavern (Heuriger)',
+		buschenschank: 'Farm tavern (Buschenschank)',
+		italian_pizza: 'Italian-style pizza',
+		tex_mex: 'Tex-Mex',
+		beef_bowl: 'Beef bowl (gyudon)',
+		chifa: 'Chifa (Peruvian-Chinese)',
+		steak_house: 'Steakhouse',
+		bar_and_grill: 'Bar and grill',
+		new_american: 'New American',
+		latin_american: 'Latin American',
+		middle_eastern: 'Middle Eastern',
+		south_indian: 'South Indian',
+		north_indian: 'North Indian',
+		sri_lankan: 'Sri Lankan',
+		hong_kong: 'Hong Kong',
+		puerto_rican: 'Puerto Rican',
+		costa_rican: 'Costa Rican',
+		south_african: 'South African'
+	})
+);
 
 export function cuisineLabel(id: string): string {
-	const text = LABELS[id] ?? id.replace(/_/g, ' ');
+	const text = LABELS.get(id) ?? id.replace(/_/g, ' ');
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

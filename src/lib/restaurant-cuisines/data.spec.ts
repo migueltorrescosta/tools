@@ -85,6 +85,55 @@ describe('shares', () => {
 		expect(p.common.map((r) => r.id)).toEqual(['pizza', 'greek', 'regional']);
 		expect(p.distinctive.map((r) => r.id)).toEqual(['pizza']);
 	});
+	it('finds nothing for a cuisine named like an object property, also in a saved answer', () => {
+		const reread = JSON.parse(JSON.stringify(data)) as typeof data;
+		for (const id of ['constructor', '__proto__', 'toString']) {
+			expect(sharesByCountry(reread, id, 'all').map((r) => [r.places, r.share])).toEqual([
+				[0, 0],
+				[0, 0]
+			]);
+			expect(cuisineLabel(id).toLowerCase()).toContain(id.replace(/_/g, ' ').trim().toLowerCase());
+		}
+	});
+	const distinctive = (rows: Row[]) => {
+		const d = foldRows(rows);
+		return profileOf(d, averageShares(d, 'all'), 'DE', 'all')!.distinctive.map((r) => r.id);
+	};
+	it('pulls small counts towards the average', () => {
+		// Tibetan is twice its average and kebab 1.9 times, but on 10 places against 300.
+		expect(
+			distinctive([
+				row('DE', 'pizza', 690),
+				row('DE', 'kebab', 300),
+				row('DE', 'tibetan', 10),
+				row('GR', 'pizza', 990),
+				row('GR', 'kebab', 10)
+			])
+		).toEqual(['kebab', 'tibetan']);
+		// Just past 0.2 points over the average, which 300 places are too few to show.
+		const close = (scale: number) => [
+			row('DE', 'pizza', 270 * scale),
+			row('DE', 'kebab', 30 * scale),
+			row('GR', 'pizza', 9042),
+			row('GR', 'kebab', 958)
+		];
+		expect(distinctive(close(1))).not.toContain('kebab');
+		expect(distinctive(close(100))).toContain('kebab');
+	});
+	it('needs 10 places and 0.5% of the tagged ones to stand out', () => {
+		const rare = (tagged: number, n: number) =>
+			distinctive([
+				row('DE', 'pizza', tagged - n),
+				row('DE', 'tibetan', n),
+				row('GR', 'pizza', 1000),
+				// Too few places to be shown, enough to keep the value.
+				row('FR', 'tibetan', 200)
+			]);
+		expect(rare(300, 9)).not.toContain('tibetan');
+		expect(rare(300, 10)).toContain('tibetan');
+		expect(rare(10_000, 49)).not.toContain('tibetan');
+		expect(rare(10_000, 50)).toContain('tibetan');
+	});
 	it('does not let a few rare places win', () => {
 		const d = foldRows([
 			row('DE', 'pizza', 5000),

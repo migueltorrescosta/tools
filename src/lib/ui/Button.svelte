@@ -143,7 +143,9 @@
 		font-weight: 600;
 	}
 
-	.ui-btn:disabled {
+	.ui-btn:disabled,
+	/* Stays focusable, for a button that is only off while its own work runs. */
+	.ui-btn[aria-disabled='true'] {
 		opacity: 0.5;
 		cursor: not-allowed;
 	}
