@@ -3,6 +3,7 @@
 	list and the ranking beside it do the same by keyboard and screen reader.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import outlines from '#lib/restaurant-cuisines/outlines.json';
 	import { formatShare, SHARE_STEPS, stepOf } from '#lib/restaurant-cuisines/data.js';
 
@@ -11,7 +12,9 @@
 		chosen,
 		label,
 		onpick,
-		readout
+		readout,
+		words,
+		over
 	}: {
 		/** The shown countries' shares; the rest are grey. */
 		shares: ReadonlyMap<string, number>;
@@ -21,6 +24,10 @@
 		onpick: (cc: string) => void;
 		/** The name and share of the country under the pointer, or of the chosen one. */
 		readout: (cc: string) => [name: string, share: string];
+		/** The headline: in the empty Pacific where there is room, else under the map. */
+		words: Snippet;
+		/** A message over the middle of the map. */
+		over?: Snippet;
 	} = $props();
 
 	let pointed = $state<string | null>(null);
@@ -31,11 +38,20 @@
 	).map(([cc, s]) => ({ cc, ...s }));
 	const chosenShape = $derived(shapes.find((s) => s.cc === chosen));
 
-	// The open Pacific left of Hawaii is cut, which gives a phone a larger map.
-	const LEFT = 190;
-	const RIGHT = 1950;
+	// The map fills whatever box it gets, so its width never depends on the height: longitude and
+	// latitude are stretched apart. Cut off: the open Pacific east of 180°, and what lies north of
+	// 72.5° N and south of 54.5° S.
+	const at = (degrees: number) => degrees * outlines.scale;
+	const view = {
+		x: at(180 - 169),
+		y: at(outlines.north - 72.5),
+		width: at(180 + 169),
+		height: at(72.5 + 54.5)
+	};
 	let width = $state(1000);
-	const px = $derived((RIGHT - LEFT) / width);
+	let height = $state(400);
+	/** A dot's radii for `r` px, round however the map is stretched. */
+	const round = (r: number) => ({ rx: (r * view.width) / width, ry: (r * view.height) / height });
 	const step = (cc: string) => (shares.has(cc) ? `s${stepOf(shares.get(cc)!)}` : 'none');
 	const under = (e: Event) =>
 		(e.target as Element).closest<SVGElement>('[data-cc]')?.dataset.cc ?? null;
@@ -51,11 +67,12 @@
 	}));
 </script>
 
-<div class="wrap">
-	<div class="map" bind:clientWidth={width} data-testid="world-map">
+<div class="wrap" class:pending={!shares.size}>
+	<div class="map" bind:clientWidth={width} bind:clientHeight={height} data-testid="world-map">
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 		<svg
-			viewBox="{LEFT} 0 {RIGHT - LEFT} {outlines.height}"
+			viewBox="{view.x} {view.y} {view.width} {view.height}"
+			preserveAspectRatio="none"
 			role="img"
 			aria-label={label}
 			onclick={(e) => {
@@ -71,10 +88,10 @@
 			<!-- Countries too small to see, once they have a share to show. -->
 			{#each shapes as s (s.cc)}
 				{#if s.dot && shares.has(s.cc)}
-					<circle
+					<ellipse
 						cx={s.dot[0]}
 						cy={s.dot[1]}
-						r={(width < 600 ? 2.5 : 4) * px}
+						{...round(width < 600 ? 2.5 : 4)}
 						class={step(s.cc)}
 						data-cc={s.cc}
 					/>
@@ -83,13 +100,19 @@
 			{#if chosenShape}
 				<path d={chosenShape.d} class="chosen" />
 				{#if chosenShape.dot}
-					<circle cx={chosenShape.dot[0]} cy={chosenShape.dot[1]} r={5 * px} class="chosen" />
+					<ellipse cx={chosenShape.dot[0]} cy={chosenShape.dot[1]} {...round(5)} class="chosen" />
 				{/if}
 			{/if}
 		</svg>
-		<p class="readout" data-testid="readout">
-			<span>{read[0]}</span><span class="sr-only">: </span><strong>{read[1]}</strong>
-		</p>
+		{#if over}<div class="over">{@render over()}</div>{/if}
+	</div>
+	<div class="words">
+		{@render words()}
+		{#if shares.size}
+			<p class="readout" data-testid="readout">
+				<span>{read[0]}</span><span class="sr-only">: </span><strong>{read[1]}</strong>
+			</p>
+		{/if}
 	</div>
 	<ul class="legend" aria-label="Share of tagged places">
 		{#each legend as l (l.i)}
@@ -136,11 +159,21 @@
 		--shade: color-mix(in oklab, var(--text-muted) 38%, var(--surface));
 	}
 
-	.wrap {
-		min-width: 0;
+	/* Before the data arrives: pale land, no judgement on any country. */
+	.pending svg {
+		opacity: 0.5;
 	}
-	.map {
+	.pending .legend {
+		visibility: hidden;
+	}
+	.words {
+		min-height: 6.5rem;
+	}
+	.wrap {
 		position: relative;
+		display: grid;
+		gap: var(--sp-2);
+		min-width: 0;
 	}
 	.readout {
 		display: flex;
@@ -149,54 +182,66 @@
 		font-size: var(--text-sm);
 		font-variant-numeric: tabular-nums;
 	}
+	/* The message shares the map's cell, so a long one makes room instead of being cut. */
+	.map {
+		display: grid;
+		min-width: 0;
+	}
+	.map > :global(*) {
+		grid-area: 1 / 1;
+	}
 	svg {
 		display: block;
 		width: 100%;
-		height: auto;
+		aspect-ratio: 2.1;
+		height: 100%;
 	}
-	/* Beside the country lists the map takes the height they leave, and with room to spare the
-	   readout sits in the empty Pacific. */
+	.over {
+		place-self: center;
+		z-index: 1;
+		max-width: min(100%, 34rem);
+		margin: var(--sp-2);
+		padding: var(--sp-3);
+		border-radius: var(--radius);
+		background: color-mix(in oklab, var(--surface) 90%, transparent);
+	}
+	/* On one screen the map fills its box; the words and the legend sit on the open sea. */
 	@media (min-width: 64rem) {
 		.wrap {
 			flex: 1;
-			display: flex;
-			flex-direction: column;
+			grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+			min-height: 17rem;
 		}
 		.map {
-			flex: 1;
-			min-height: 260px;
+			position: relative;
 		}
-		/* The readout has the line under the map. */
 		svg {
 			position: absolute;
 			inset: 0;
-			height: calc(100% - 1.5rem);
+			aspect-ratio: auto;
 		}
-		.readout {
+		.words,
+		.legend {
 			position: absolute;
-			left: 0;
-			bottom: 0;
-			margin: 0;
-			line-height: 1.3;
+			z-index: 1;
 			pointer-events: none;
 		}
-	}
-	/* Narrower, a readout in the Pacific would run into South America. */
-	@media (min-width: 75rem) {
-		svg {
-			height: 100%;
+		.words :global(button) {
+			pointer-events: auto;
 		}
-		.readout {
-			flex-direction: column;
-			gap: 0;
-			max-width: 9.5rem;
+		.words {
+			left: 0;
+			bottom: 0;
+			width: 23%;
+			min-height: 0;
 		}
-		.readout strong {
-			font-size: var(--text-lg);
+		.legend {
+			left: 36%;
+			bottom: 0;
 		}
 	}
 	path,
-	circle {
+	ellipse {
 		fill: var(--shade);
 		stroke: var(--text-muted);
 		stroke-width: 0.5px;
@@ -214,7 +259,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--sp-1) var(--sp-3);
-		margin: var(--sp-2) 0 0;
+		margin: 0;
 		padding: 0;
 		list-style: none;
 		font-size: var(--text-xs);

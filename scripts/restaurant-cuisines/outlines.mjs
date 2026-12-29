@@ -9,8 +9,8 @@
  * counts use. ISO has no Kosovo, so the second file (Natural Earth's own view, same commit)
  * supplies it, on top of Serbia.
  *
- * Shapes are projected (Equal Earth) and rounded to a grid. Rounding keeps shared borders
- * shared, which simplifying each shape alone would not.
+ * Longitude and latitude are plotted as they are (plate carrée) and rounded to a grid. Rounding
+ * keeps shared borders shared, which simplifying each shape alone would not.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -28,26 +28,10 @@ const PARENT = {
 const NO_CODE = { 'Northern Cyprus': 'CY', Somaliland: 'SO', Kosovo: 'XK' };
 
 const WIDTH = 2000;
-const [A1, A2, A3, A4] = [1.340264, -0.081106, 0.000893, 0.003796];
-const M = Math.sqrt(3) / 2;
-/** Equal Earth (Šavrič, Patterson and Jenny, 2018), unscaled. */
-function project([lon, lat]) {
-	const t = Math.asin(M * Math.sin((lat * Math.PI) / 180));
-	const t2 = t * t;
-	const t6 = t2 ** 3;
-	const x =
-		((lon * Math.PI) / 180) *
-		(Math.cos(t) / (M * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2))));
-	return [x, t * (A1 + A2 * t2 + t6 * (A3 + A4 * t2))];
-}
-const xMax = project([180, 0])[0];
-const scale = WIDTH / (2 * xMax);
-const TOP = project([0, 84])[1];
-const BOTTOM = project([0, -56])[1];
-const grid = (p) => {
-	const [x, y] = project(p);
-	return [Math.round((x + xMax) * scale), Math.round((TOP - y) * scale)];
-};
+const scale = WIDTH / 360;
+/** The northernmost latitude on the grid. */
+const NORTH = 84;
+const grid = ([lon, lat]) => [Math.round((lon + 180) * scale), Math.round((NORTH - lat) * scale)];
 
 const area = (r) =>
 	Math.abs(r.reduce((s, [x, y], i) => {
@@ -108,15 +92,15 @@ for (const [cc, list] of [...rings].sort(([a], [b]) => (a < b ? -1 : 1))) {
 	}
 	shapes[cc] = shape;
 }
-const height = Math.round((TOP - BOTTOM) * scale);
 const out = {
 	source: 'Made with Natural Earth 10m (public domain), naturalearthdata.com',
-	width: WIDTH,
-	height,
+	/** Grid units per degree, from 180° W and `north`. */
+	scale,
+	north: NORTH,
 	shapes
 };
 writeFileSync(
 	new URL('../../src/lib/restaurant-cuisines/outlines.json', import.meta.url),
 	JSON.stringify(out) + '\n'
 );
-console.log(rings.size, 'countries', JSON.stringify(out).length, 'bytes', WIDTH, 'x', height);
+console.log(rings.size, 'countries', JSON.stringify(out).length, 'bytes');

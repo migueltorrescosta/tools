@@ -9,7 +9,8 @@
 		PageHeader,
 		Panel,
 		References,
-		ShareActions
+		ShareActions,
+		Waiting
 	} from '#lib/ui/index.js';
 	import { QleverError, queryQlever, type QleverFailure } from '#lib/qlever.js';
 	import {
@@ -452,8 +453,11 @@
 								<Button size="sm" onclick={() => void findCities()}>Look again</Button>
 							</div>
 						{:else if status.kind === 'asking'}
-							<div class="card">
-								<p role="status">Loading {status.what}{place ? ` · ${place}` : ''}</p>
+							<div class="card wait">
+								<Waiting
+									label="Loading {status.what}{place ? ` · ${place}` : ''}"
+									seconds={status.seconds}
+								/>
 							</div>
 						{:else if status.kind === 'waiting'}
 							<div class="card">
@@ -629,6 +633,11 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--sp-1) var(--sp-2);
+	}
+	/* One width, whatever is loading, so it does not twitch from kind to kind. */
+	.wait {
+		width: min(100%, 20rem);
+		padding-block: var(--sp-2);
 	}
 	.card,
 	.over > :global(.ui-btn) {

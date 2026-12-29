@@ -6,7 +6,7 @@ import type { Kind } from './kinds.js';
 
 export type Status =
 	| { kind: 'idle' }
-	| { kind: 'asking'; what: string }
+	| { kind: 'asking'; what: string; seconds: number }
 	/** The server named a delay: the search goes on by itself when it is over. */
 	| { kind: 'waiting'; seconds: number }
 	| { kind: 'failed'; what: string; why: QleverFailure };
@@ -141,10 +141,19 @@ export class AreaSearch {
 			streets ? { type: 'streets', area, box } : { type: 'places', area, box, tags: kind!.tags }
 		);
 		const mine = (this.current = { id, kind: streets ? undefined : kind!.id });
-		this.status = { kind: 'asking', what };
+		const started = Date.now();
+		const tell = () =>
+			(this.status = {
+				kind: 'asking',
+				what,
+				seconds: Math.round((Date.now() - started) / 1000)
+			});
+		tell();
+		this.clock = setInterval(tell, 1000);
 
 		const r = await reply;
 		if (this.current !== mine) return;
+		clearInterval(this.clock);
 		this.current = null;
 		if (r.ok) {
 			this.waits = 0;

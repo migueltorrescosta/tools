@@ -1,7 +1,6 @@
 <!--
-	One line per row: name, bar, share and, with `average`, the average as a mark on the bar and
-	a number. Each row is a button that picks it. Lists inside a parent grid with the same four
-	columns line up with each other (`subgrid`); on a phone the name sits above its bar.
+	One line per row: name, bar and share. Each row is a button that picks it; on a phone the name
+	sits above its bar. A short window shows the first rows only.
 -->
 <script lang="ts">
 	import { formatShare } from '#lib/restaurant-cuisines/data.js';
@@ -10,80 +9,49 @@
 		rows,
 		chosen,
 		onpick,
-		max,
-		label,
-		columns = 1
+		label
 	}: {
-		rows: readonly { id: string; label: string; share: number; average?: number }[];
+		/** Largest first; the first fills its bar. `note` follows the name, muted. */
+		rows: readonly { id: string; label: string; note?: string; share: number }[];
 		chosen: string;
 		onpick: (id: string) => void;
-		/** The share that fills the bar, so two lists can keep one scale. */
-		max: number;
 		/** Names the list for screen readers. */
 		label: string;
-		/** Spread the rows over this many columns, read one column after the other. */
-		columns?: 1 | 2;
 	} = $props();
 
-	const perColumn = $derived(Math.ceil(rows.length / columns));
-	const parts = $derived(
-		Array.from({ length: columns }, (_, i) =>
-			rows.slice(i * perColumn, (i + 1) * perColumn)
-		).filter((part) => part.length)
-	);
+	const max = $derived(rows[0]?.share || 1);
 </script>
 
-<div class="lists" class:own={columns > 1}>
-	{#each parts as part, i (i)}
-		<ol start={i * perColumn + 1} aria-label={i ? `${label}, continued` : label}>
-			{#each part as r (r.id)}
-				<li>
-					<button type="button" aria-pressed={r.id === chosen} onclick={() => onpick(r.id)}>
-						<span class="name">{r.label}</span>
-						<span class="track">
-							<span class="bar" style="width: {(r.share / max) * 100}%"></span>
-							{#if r.average !== undefined}
-								<span class="mark" style="left: {(r.average / max) * 100}%"></span>
-							{/if}
-						</span>
-						<span class="num">{formatShare(r.share)}</span>
-						{#if r.average !== undefined}
-							<span class="num avg"
-								><span class="sr-only">, average </span>{formatShare(r.average)}</span
-							>
-						{/if}
-					</button>
-				</li>
-			{/each}
-		</ol>
+<ol aria-label={label}>
+	{#each rows as r (r.id)}
+		<li>
+			<button type="button" aria-pressed={r.id === chosen} onclick={() => onpick(r.id)}>
+				<span class="name"
+					>{r.label}{#if r.note}<span class="note">{r.note}</span>{/if}</span
+				>
+				<span class="track"><span class="bar" style="width: {(r.share / max) * 100}%"></span></span>
+				<span class="num">{formatShare(r.share)}</span>
+			</button>
+		</li>
 	{/each}
-</div>
+</ol>
 
 <style>
-	.lists,
-	ol,
+	ol {
+		display: grid;
+		grid-template-columns: fit-content(56%) minmax(40px, 1fr) auto;
+		align-content: start;
+		column-gap: var(--sp-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-sm);
+	}
 	li,
 	button {
 		display: grid;
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;
-	}
-	/* Not in a parent grid: the lists sit beside each other, each with its own columns. */
-	.lists.own {
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-		column-gap: var(--sp-5);
-	}
-	.own ol {
-		grid-column: auto;
-		grid-template-columns: minmax(auto, 9.5rem) minmax(40px, 1fr) minmax(2.6em, auto);
-		column-gap: var(--sp-2);
-	}
-	ol {
-		align-content: start;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		font-size: var(--text-sm);
 	}
 	button {
 		align-items: center;
@@ -111,17 +79,16 @@
 	.name {
 		overflow-wrap: anywhere;
 	}
+	.note {
+		margin-left: 0.5em;
+		font-weight: 400;
+		color: var(--text-muted);
+	}
 	.num {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
 	}
-	.avg {
-		min-width: 2.6em;
-		color: var(--text-muted);
-	}
 	.track {
-		position: relative;
-		display: block;
 		height: 10px;
 	}
 	.bar {
@@ -131,30 +98,25 @@
 		border-radius: 0 3px 3px 0;
 		background: var(--data-1);
 	}
-	.mark {
-		position: absolute;
-		top: -3px;
-		width: 2px;
-		height: 16px;
-		background: var(--text);
-		box-shadow: 0 0 0 1px var(--surface);
-	}
 
+	@media (min-width: 64rem) and (max-height: 62rem) {
+		li:nth-child(n + 9) {
+			display: none;
+		}
+	}
+	@media (min-width: 64rem) and (max-height: 52rem) {
+		li:nth-child(n + 8) {
+			display: none;
+		}
+	}
 	@media (pointer: coarse) {
 		button {
 			min-height: max(var(--row, 40px), 40px);
 		}
 	}
 	@media (max-width: 40rem) {
-		.lists:not(.own) button,
-		.own ol {
-			grid-template-columns: minmax(0, 1fr) auto auto;
-			column-gap: var(--sp-2);
-		}
-		.own button {
-			grid-template-columns: subgrid;
-		}
 		button {
+			grid-template-columns: minmax(0, 1fr) auto;
 			align-content: center;
 			row-gap: 3px;
 			min-height: 40px;
@@ -163,10 +125,6 @@
 			grid-row: 2;
 			grid-column: 1 / -1;
 			height: 6px;
-		}
-		.mark {
-			top: -2px;
-			height: 10px;
 		}
 	}
 </style>

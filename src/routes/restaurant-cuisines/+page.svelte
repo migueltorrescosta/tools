@@ -8,9 +8,11 @@
 		Info,
 		PageHeader,
 		Panel,
+		References,
 		SegmentedControl,
 		Select,
-		ShareActions
+		ShareActions,
+		Waiting
 	} from '#lib/ui/index.js';
 	import outlines from '#lib/restaurant-cuisines/outlines.json';
 	import { QleverError, queryQlever, type QleverFailure } from '#lib/qlever.js';
@@ -33,8 +35,16 @@
 		shownCountries,
 		type Scope
 	} from '#lib/restaurant-cuisines/data.js';
-	import { countryName, cuisineLabel, inSentence } from '#lib/restaurant-cuisines/vocabulary.js';
+	import {
+		countryName,
+		cuisineLabel,
+		inSentence,
+		shortLabel
+	} from '#lib/restaurant-cuisines/vocabulary.js';
+	import { scatterRows } from '#lib/restaurant-cuisines/scatter.js';
 	import { HELP } from './lib/help.js';
+	import { REFERENCES } from './lib/references.js';
+	import CuisineScatter from './lib/CuisineScatter.svelte';
 	import ShareBars from './lib/ShareBars.svelte';
 	import WorldMap from './lib/WorldMap.svelte';
 
@@ -135,8 +145,10 @@
 		country: string;
 		cuisine: string;
 		scope: Scope;
+		/** Show the country's own cuisine in the bars and the plot. */
+		home: boolean;
 	}
-	let start: View = { country: 'DE', cuisine: 'pizza', scope: 'all' };
+	let start: View = { country: 'DE', cuisine: 'pizza', scope: 'all', home: true };
 	let v = $state<View>({ ...start });
 
 	const data = $derived(saved?.data);
@@ -149,7 +161,7 @@
 	const countryOptions = $derived.by(() => {
 		const enough = new Set(shown);
 		return Object.keys(outlines.shapes)
-			.map((cc) => ({ cc, name: countryName(cc), enough: enough.has(cc) }))
+			.map((cc) => ({ cc, name: countryName(cc), enough: !data || enough.has(cc) }))
 			.sort((a, b) => Number(b.enough) - Number(a.enough) || a.name.localeCompare(b.name, 'en'))
 			.map((c) => ({ value: c.cc, label: c.enough ? c.name : `${c.name} (not enough data)` }));
 	});
@@ -170,9 +182,8 @@
 	const kind = $derived(v.scope === 'all' ? 'places' : 'independent places');
 
 	const headline = $derived.by(() => {
-		if (!profile) return `Not enough data for ${name}`;
-		// The gloss in brackets stays in the list below.
-		const [a, b] = profile.distinctive.map((r) => r.label.replace(/ \(.*\)$/, ''));
+		if (!profile) return `What stands out in ${name}`;
+		const [a, b] = profile.distinctive.map((r) => shortLabel(r.id));
 		if (!a) return `Nothing stands out in ${name}`;
 		return `${b ? `${a} and ${b} stand` : `${a} stands`} out in ${name}`;
 	});
@@ -181,12 +192,13 @@
 		const c = data?.[v.country];
 		return c ? c.tagged[0] - (v.scope === 'all' ? 0 : c.tagged[1]) : null;
 	});
-	const barMax = $derived(
-		Math.max(
-			0.01,
-			...[...(profile?.common ?? []), ...(profile?.distinctive ?? [])].map((r) => r.share)
-		)
+	const bars = $derived(
+		(profile?.cuisines ?? [])
+			.filter((r) => v.home || !r.home)
+			.slice(0, 10)
+			.map((r) => ({ id: r.id, label: r.label, share: r.share, note: r.home ? 'home' : undefined }))
 	);
+	const dots = $derived(profile ? scatterRows(profile, { home: v.home, chosen: v.cuisine }) : []);
 
 	const cuisine = $derived(cuisineLabel(v.cuisine));
 	const topCountries = $derived(
@@ -210,7 +222,8 @@
 		url.search = new URLSearchParams({
 			c: v.country,
 			cuisine: v.cuisine,
-			...(v.scope === 'independent' ? { places: v.scope } : {})
+			...(v.scope === 'independent' ? { places: v.scope } : {}),
+			...(v.home ? {} : { home: 'out' })
 		}).toString();
 		shareUrl = url.toString();
 		if (routerReady && url.href !== window.location.href) replaceState(url, {});
@@ -233,7 +246,8 @@
 		v = {
 			country: cc && cc in outlines.shapes ? cc : start.country,
 			cuisine: q.get('cuisine') || start.cuisine,
-			scope: q.get('places') === 'independent' ? 'independent' : 'all'
+			scope: q.get('places') === 'independent' ? 'independent' : 'all',
+			home: q.get('home') !== 'out'
 		};
 		saved = readSaved();
 		if (!saved || !isFresh(saved)) void ask();
@@ -246,8 +260,8 @@
 	});
 </script>
 
-{#snippet progress()}
-	<div class="status" tabindex="-1" bind:this={statusBox} data-testid="status">
+{#snippet message()}
+	<div class="status" class:first={!data} tabindex="-1" bind:this={statusBox} data-testid="status">
 		{#if status.kind === 'waiting'}
 			<Alert tone="warning"
 				>The data server limits how much one visitor may ask. The page asks again when the wait is
@@ -258,54 +272,21 @@
 			<Alert tone="danger">{FAILED[status.why]}</Alert>
 			<Button size="sm" onclick={retry}>Try again</Button>
 		{:else}
-			<p role="status">
-				{data ? 'Refreshing the data.' : 'Counting restaurants in OpenStreetMap.'} This can take half
-				a minute.
-			</p>
-			<progress aria-label="Waiting for the data server"></progress>
-			{#if status.kind === 'asking'}<p class="hint">{status.seconds} s so far</p>{/if}
+			<Waiting
+				label="{data
+					? 'Counting the restaurants again.'
+					: 'Counting restaurants in OpenStreetMap.'} This can take half a minute."
+				seconds={status.kind === 'asking' ? status.seconds : undefined}
+			/>
 		{/if}
 		{#if saved}<p class="hint">Showing the data saved on {day(saved.at)}.</p>{/if}
 	</div>
 {/snippet}
 
-{#snippet foot()}
-	<div class="foot">
-		{#if saved}
-			<p data-testid="source">
-				Data: QLever, University of Freiburg, {day(saved.at)}.
-				<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
-			</p>
-			<Button variant="link" aria-disabled={busy} onclick={refresh}>Refresh</Button>
-		{/if}
-		<details class="how" id="how" data-testid="how">
-			<summary>How it works</summary>
-			<p>
-				Your browser asks <a href="https://qlever.dev">QLever</a>, a server of the University of
-				Freiburg, to count the restaurants and fast-food places in
-				<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, and keeps the answer
-				for a week. Volunteers map the places and tag what they serve. Many places have no such tag,
-				and in some countries most have none, so the shares show what is mapped, not what people
-				eat. A country appears once {MIN_TAGGED} places are tagged. “Regional” and “local” often mean
-				home cooking, but do not say so, and have their own line.
-			</p>
-			<p>
-				What stands out compares a cuisine’s share with its average over the countries shown, each
-				country counting once. Small numbers are pulled towards the average, so a few rare places do
-				not win. Home cuisine, regional and local are left out of it. A place counts as a chain when
-				its brand has a Wikidata entry; small chains can be missing.
-			</p>
-			<p>
-				Overseas territories count with their country. The server lacks the outlines of Tibet,
-				Gujarat and Arunachal Pradesh, so China and India leave them out. Places in Crimea count for
-				both Russia and Ukraine, and those in Western Sahara for Morocco too. The map is made with
-				<a href="https://www.naturalearthdata.com">Natural Earth</a>. The full method is in the
-				<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/restaurant-cuisines.md"
-					>docs</a
-				>.
-			</p>
-		</details>
-	</div>
+<!-- The same page before the data arrives, with its places kept, so nothing jumps. -->
+{#snippet empty()}
+	<p class="sub">&nbsp;</p>
+	<div class="rows" aria-hidden="true"></div>
 {/snippet}
 
 <div class="container page" data-hydrated={hydrated || undefined}>
@@ -320,142 +301,187 @@
 			/>{/snippet}
 	</PageHeader>
 
-	{#if !data}
-		<Panel title="What restaurants serve in each country">
-			{@render progress()}
-			<p class="hint">
-				The question goes to QLever, a server of the University of Freiburg. Your browser keeps the
-				answer for a week.
-			</p>
-			{@render foot()}
-		</Panel>
-	{:else}
-		<div class="boxes" class:busy={status.kind !== 'idle'}>
-			{#if status.kind !== 'idle'}
-				<Panel>{@render progress()}</Panel>
-			{/if}
-
+	<div class="stack">
+		<div class="screen">
 			<Panel>
-				<div class="controls">
+				<div class="settings">
 					<Select label="Country" options={countryOptions} bind:value={v.country} />
-					<SegmentedControl legend="Places" options={SCOPES} bind:value={v.scope} />
-				</div>
-				<div tabindex="-1" bind:this={answerBox}>
-					<Answer {headline} level={2} data-testid="answer">
-						{#if profile}
-							{formatShare(profile.tagged / profile.places)} of
-							{v.scope === 'all' ? 'places' : 'independents'} say what they serve; shares are of those
-							{n(profile.tagged)}.
-						{:else if taggedHere === null}
-							The data server has no figures for it.
-						{:else}
-							{n(taggedHere)}
-							{kind} there say what they serve. The page needs {MIN_TAGGED}.
-						{/if}
-					</Answer>
-				</div>
-
-				{#if profile}
-					{#if profile.home || profile.unnamed.places}
-						<div class="facts">
-							{#if profile.home}
-								<p data-testid="home">
-									Home cuisine: {profile.home.label}
-									<strong>{formatShare(profile.home.share)}</strong>
-								</p>
-							{/if}
-							{#if profile.unnamed.places}
-								<p data-testid="unnamed">
-									Tagged regional or local:
-									<strong>{formatShare(profile.unnamed.share)}</strong>
-								</p>
-							{/if}
-						</div>
-					{/if}
-					<div class="lists">
-						<div class="list" data-testid="common">
-							<div class="head">
-								<h3>Most common{profile.home ? ', besides home cuisine' : ''}</h3>
-								<Info topic={HELP.shares} />
-							</div>
-							<ShareBars
-								rows={profile.common.map(({ id, label, share }) => ({ id, label, share }))}
-								chosen={v.cuisine}
-								onpick={(id) => (v.cuisine = id)}
-								max={barMax}
-								label="Most common cuisines"
-							/>
-						</div>
-						<div class="list" data-testid="distinctive">
-							<div class="head">
-								<h3>Stands out against other countries</h3>
-								<Info topic={HELP.distinctive} />
-								<span class="key" aria-hidden="true"><span class="tick"></span>average</span>
-							</div>
-							<ShareBars
-								rows={profile.distinctive}
-								chosen={v.cuisine}
-								onpick={(id) => (v.cuisine = id)}
-								max={barMax}
-								label="Cuisines that stand out"
-							/>
-						</div>
-					</div>
-				{/if}
-			</Panel>
-
-			<Panel>
-				<div class="cuisine">
+					<SegmentedControl
+						legend="Places"
+						options={SCOPES}
+						bind:value={v.scope}
+						info={HELP.scope}
+					/>
+					<label class="switch">
+						<input type="checkbox" role="switch" bind:checked={v.home} />Show home cuisine
+					</label>
 					<Select label="Cuisine on the map" options={cuisines} bind:value={v.cuisine} />
-					<Answer
-						headline={topCountries.length
-							? `${cuisine}: most common in ${inSentence(topCountries[0].id)}`
-							: `${cuisine}: not found`}
-						level={2}
-						data-testid="map-answer"
-					>
-						{#if topCountries.length}
-							{formatShare(topCountries[0].share)} of tagged {kind} there serve it, {formatShare(
-								averages.get(v.cuisine) ?? 0
-							)} in the average country.
-						{:else}
-							No country with enough data has it.
-						{/if}
-					</Answer>
 				</div>
+
 				<WorldMap
 					shares={shareBy}
 					chosen={v.country}
-					label="World map of the share of tagged {kind} serving {cuisine}. The list below gives the highest shares."
+					label="World map of the share of tagged {kind} serving {cuisine}. The list of the highest shares is below."
 					onpick={(cc) => (v.country = cc)}
 					{readout}
-				/>
-				{#if topCountries.length}
-					<div data-testid="top-countries">
-						<h3>Highest shares of {cuisine}</h3>
-						<ShareBars
-							rows={topCountries}
-							chosen={v.country}
-							onpick={(cc) => (v.country = cc)}
-							max={topCountries[0].share}
-							label="Countries with the highest shares"
-							columns={2}
-						/>
-					</div>
-				{/if}
-				{@render foot()}
+					over={data ? undefined : message}
+				>
+					{#snippet words()}
+						{#if data && status.kind !== 'idle'}
+							{@render message()}
+						{:else if data}
+							<Answer
+								headline={topCountries.length
+									? `${cuisine}: most common in ${inSentence(topCountries[0].id)}`
+									: `${cuisine}: not found`}
+								level={2}
+								data-testid="map-answer"
+							>
+								{#if topCountries.length}
+									{formatShare(topCountries[0].share)} of tagged {kind} there serve it, {formatShare(
+										averages.get(v.cuisine) ?? 0
+									)} in the average country.
+								{:else}
+									No country with enough data has it.
+								{/if}
+							</Answer>
+						{/if}
+					{/snippet}
+				</WorldMap>
+
+				<div class="charts" tabindex="-1" bind:this={answerBox}>
+					{#if data && !profile}
+						<div class="none">
+							<Answer headline="Not enough data for {name}" level={2} data-testid="answer">
+								{#if taggedHere === null}
+									The data server has no figures for it.
+								{:else}
+									{n(taggedHere)}
+									{kind} there say what they serve. The page needs {MIN_TAGGED}.
+								{/if}
+							</Answer>
+						</div>
+					{:else}
+						<section data-testid="common">
+							<div class="titled">
+								<h2>Most common in {name}</h2>
+								<Info topic={HELP.shares} />
+							</div>
+							{#if profile}
+								<p class="sub">
+									{#if profile.home}<span data-testid="home"
+											>Home cuisine: {profile.home.label}
+											{formatShare(profile.home.share)}</span
+										>{/if}
+									{#if profile.unnamed.places}<span data-testid="unnamed"
+											>Tagged regional or local: {formatShare(profile.unnamed.share)}</span
+										>{/if}
+								</p>
+								<ShareBars
+									rows={bars}
+									chosen={v.cuisine}
+									onpick={(id) => (v.cuisine = id)}
+									label="Most common cuisines in {name}"
+								/>
+							{:else}{@render empty()}{/if}
+						</section>
+						<section data-testid="scatter">
+							<div class="titled">
+								<h2 data-testid={profile ? 'answer' : undefined}>{headline}</h2>
+								<Info topic={HELP.distinctive} />
+							</div>
+							{#if profile}
+								<CuisineScatter
+									rows={dots}
+									chosen={v.cuisine}
+									country={name}
+									onpick={(id) => (v.cuisine = id)}
+								/>
+							{:else}{@render empty()}{/if}
+						</section>
+					{/if}
+					<section data-testid="top-countries">
+						<h2>Highest shares of {shortLabel(v.cuisine)}</h2>
+						{#if data}
+							<p class="sub">Average country: {formatShare(averages.get(v.cuisine) ?? 0)}</p>
+							<ShareBars
+								rows={topCountries}
+								chosen={v.country}
+								onpick={(cc) => (v.country = cc)}
+								label="Countries with the highest shares"
+							/>
+						{:else}{@render empty()}{/if}
+					</section>
+				</div>
+
+				<div class="foot">
+					<p data-testid="tagged">
+						{#if profile}
+							{formatShare(profile.tagged / profile.places)} of
+							{v.scope === 'all' ? 'places' : 'independents'} in {name} say what they serve; shares are
+							of those {n(profile.tagged)}.
+						{/if}
+					</p>
+					<p data-testid="source">
+						{#if saved}Data from {day(saved.at)}.{/if}
+						<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+					</p>
+					{#if saved}
+						<Button variant="link" aria-disabled={busy} onclick={refresh}>Refresh</Button>
+					{/if}
+				</div>
 			</Panel>
 		</div>
-	{/if}
+
+		<Panel title="Data and method">
+			<p class="asks">
+				Your browser asks <a href="https://qlever.dev/osm-planet">QLever</a>, a server of the
+				University of Freiburg, and keeps the answer for a week.
+			</p>
+			<details class="how" id="how" data-testid="how">
+				<summary>How it works</summary>
+				<p>
+					Volunteers map restaurants and fast-food places in OpenStreetMap and tag what they serve.
+					Many places have no such tag, and in some countries most have none, so the shares show
+					what is mapped, not what people eat. A country appears once {MIN_TAGGED} places are tagged.
+					“Regional” and “local” often mean home cooking, but do not say so, so no chart ranks them.
+				</p>
+				<p>
+					What stands out compares a cuisine’s share with its average over the countries shown, each
+					country counting once. Small numbers are pulled towards the average, so a few rare places
+					do not win, and home cuisine never does. The plot’s scales are logarithmic: the height
+					above the dashed line is how many times the average a share is. A place counts as a chain
+					when its brand has a Wikidata entry; small chains can be missing.
+				</p>
+				<p>
+					The map is stretched to fill the screen, so countries far from the equator look wide and
+					large: compare colours, not sizes. Overseas territories count with their country. The
+					server lacks the outlines of Tibet, Gujarat and Arunachal Pradesh, so China and India
+					leave them out. Places in Crimea count for both Russia and Ukraine, and those in Western
+					Sahara for Morocco too. The full method is in the
+					<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/restaurant-cuisines.md"
+						>docs</a
+					>.
+				</p>
+			</details>
+			<References references={REFERENCES} />
+		</Panel>
+	</div>
 </div>
 
 <style>
-	h3 {
+	h2 {
 		margin: 0;
-		font-size: var(--text-sm);
+		font-size: var(--text-md);
 		font-weight: 600;
+		line-height: 1.3;
+		overflow-wrap: anywhere;
 	}
-	.page :global(.ui-panel-body) {
+	.page {
+		--row: 36px;
+		--rows: 10;
+	}
+	.screen :global(.ui-panel-body) {
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-3);
@@ -464,114 +490,120 @@
 	.page :global(.ui-answer-headline) {
 		overflow-wrap: anywhere;
 	}
-	.boxes {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--sp-3);
-	}
 
-	.controls {
+	.settings :global(.ui-options) {
+		display: flex;
+		width: fit-content;
+	}
+	.settings {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: end;
-		gap: var(--sp-2) var(--sp-3);
+		gap: var(--sp-2) var(--sp-4);
 	}
-	.controls > :global(:first-child) {
-		flex: 1 1 10rem;
+	.settings > :global(.ui-field) {
+		flex: 1 1 11rem;
 		max-width: 18rem;
 	}
-	.cuisine {
-		display: grid;
-		gap: var(--sp-3);
-	}
-	.cuisine > :global(:first-child) {
-		max-width: 18rem;
-	}
-
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 0 var(--sp-3);
-		padding-block: var(--sp-1);
-		border-block: 1px solid var(--border);
-		font-size: var(--text-sm);
-	}
-	.facts p {
-		margin: 0;
-	}
-
-	/* Both lists share these columns, so their bars start on one line and keep one scale. */
-	.lists {
-		display: grid;
-		grid-template-columns: fit-content(48%) minmax(40px, 1fr) auto auto;
-		gap: var(--sp-3) var(--sp-2);
-	}
-	.list {
-		display: grid;
-		grid-column: 1 / -1;
-		grid-template-columns: subgrid;
-	}
-	.head {
-		grid-column: 1 / -1;
-		display: flex;
-		align-items: center;
-		gap: var(--sp-1);
-		/* The ⓘ's 24px target must not reach into the first row. */
-		min-height: 24px;
-	}
-	.key {
+	.switch {
 		display: inline-flex;
 		align-items: center;
-		gap: 5px;
-		margin-left: auto;
+		gap: var(--sp-2);
+		min-height: var(--control-h);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		cursor: pointer;
+	}
+	.switch input {
+		appearance: none;
+		position: relative;
+		flex: none;
+		width: 34px;
+		height: 20px;
+		margin: 0;
+		border: 1px solid var(--border-strong);
+		border-radius: 10px;
+		background: var(--surface);
+		cursor: pointer;
+	}
+	.switch input::before {
+		content: '';
+		position: absolute;
+		inset: 3px auto auto 3px;
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: var(--border-strong);
+		transition: transform 0.15s;
+	}
+	.switch input:checked {
+		border-color: var(--accent);
+		background: var(--accent);
+	}
+	.switch input:checked::before {
+		background: var(--on-accent);
+		transform: translateX(14px);
+	}
+
+	.charts {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--sp-4);
+	}
+	section {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.sub {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--sp-3);
+		margin: 0;
 		font-size: var(--text-xs);
 		color: var(--text-muted);
 	}
-	.tick {
-		width: 2px;
-		height: 12px;
-		background: var(--text);
+	/* The rows to come. */
+	.rows {
+		flex: 1;
+		min-height: calc(var(--rows) * var(--row));
+		background: repeating-linear-gradient(
+			transparent 0 7px,
+			color-mix(in oklab, var(--text-muted) 9%, transparent) 7px 17px,
+			transparent 17px var(--row)
+		);
 	}
 
+	/* First over the middle of the map; later in the place of the map's headline. */
 	.status {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--sp-1) var(--sp-3);
+		display: grid;
+		justify-items: start;
+		gap: var(--sp-1);
+		font-size: var(--text-sm);
 	}
-	.status p {
+	.status.first {
+		justify-items: center;
+		gap: var(--sp-2);
+		text-align: center;
+	}
+	.status p,
+	.foot p,
+	.asks {
 		margin: 0;
 	}
-	progress {
-		width: min(100%, 12rem);
-		accent-color: var(--accent);
-	}
-
 	.foot {
 		--target: 24px;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0 var(--sp-3);
+		min-height: var(--target);
 		font-size: var(--text-xs);
 		color: var(--text-muted);
-	}
-	.foot > p {
-		margin: 0;
 	}
 	.foot > :global(.ui-btn) {
 		min-height: var(--target);
 		font-size: var(--text-xs);
-	}
-	.foot details {
-		margin: 0;
-	}
-	.foot summary {
-		min-height: var(--target);
-	}
-	.foot details[open] {
-		flex-basis: 100%;
 	}
 	@media (max-width: 40rem), (pointer: coarse) {
 		.foot {
@@ -579,74 +611,86 @@
 		}
 	}
 
-	/* One screen: beside each other from a small laptop up, the boxes fill the window under the top
-	   bar and the map takes the height the rest leaves. A shorter window scrolls. */
+	/* One screen: from a small laptop up, the first box fills the window under the top bar. The map
+	   takes the full width and the height the rest leaves. A shorter window scrolls. */
 	@media (min-width: 64rem) {
 		.page {
 			--row: 24px;
-			--pad: 8px 16px 6px;
-			--gap-in: 8px;
-			flex: none;
+			max-width: none;
+		}
+		.screen {
 			display: flex;
 			flex-direction: column;
-			max-width: 120rem;
-			min-height: min(calc(100dvh - var(--topbar-h)), 66rem);
-			padding-bottom: var(--sp-2);
+			min-height: min(calc(100dvh - var(--topbar-h) - 2 * var(--sp-2)), 90rem);
 		}
-		.page :global(.ui-panel) {
-			display: flex;
-			flex-direction: column;
-		}
-		.page :global(.ui-panel-body) {
+		.screen :global(.ui-panel) {
 			flex: 1;
-			gap: var(--gap-in);
-			padding: var(--pad);
+			display: flex;
+			flex-direction: column;
 		}
-		.page > :global(.ui-panel) {
-			flex: none;
+		.screen :global(.ui-panel-body) {
+			flex: 1;
+			gap: 6px;
+			padding: 8px 16px 6px;
 		}
-		.page :global(.ui-panel-head) {
-			padding: 12px 16px 0;
+		.screen :global(.ui-answer-headline) {
+			font-size: var(--text-lg);
 		}
-		.page :global(.ui-answer-headline) {
-			font-size: 1.125rem;
-		}
-		.page :global(.ui-answer-text) {
-			font-size: var(--text-sm);
+		.screen :global(.ui-answer-text) {
+			font-size: var(--text-xs);
 			line-height: 1.4;
 		}
-		.boxes {
-			flex: 1;
-			grid-template-columns: minmax(500px, 27fr) minmax(0, 60fr);
-			gap: 12px;
-		}
-		/* The message sits over the map, which can spare the height. */
-		.boxes.busy {
-			grid-template-rows: auto 1fr;
-		}
-		.boxes.busy > :global(:nth-child(2)) {
-			grid-column: 1;
-			grid-row: 1 / 3;
-		}
-		.controls {
+		/* Labels beside their controls, for a single low row. */
+		.settings {
 			flex-wrap: nowrap;
+			align-items: center;
 		}
-		.lists {
-			row-gap: var(--gap-in);
+		.settings > :global(.ui-field) {
+			flex-direction: row;
+			align-items: center;
+			gap: var(--sp-2);
+			max-width: 22rem;
 		}
-		.cuisine {
-			grid-template-columns: 15rem minmax(0, 1fr);
-			align-items: end;
+		.settings :global(.ui-field label) {
+			flex: none;
+		}
+		.settings :global(legend) {
+			margin-bottom: 0;
+			line-height: var(--control-h);
+		}
+		.settings :global(.ui-segmented) {
+			display: flex;
+			align-items: center;
+		}
+		.settings :global(.ui-options) {
+			flex-wrap: nowrap;
+			margin-left: var(--sp-2);
+		}
+		.charts {
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 0.95fr);
+			gap: 24px;
+		}
+		.none {
+			grid-column: span 2;
+		}
+		.foot {
+			justify-content: space-between;
 		}
 	}
-	@media (min-width: 64rem) and (min-height: 56rem) {
+	/* As many rows as ShareBars shows. */
+	@media (min-width: 64rem) and (max-height: 62rem) {
 		.page {
-			--row: 30px;
-			--pad: 20px 24px 12px;
-			--gap-in: 16px;
+			--rows: 8;
 		}
-		.page :global(.ui-answer-headline) {
-			font-size: var(--text-xl);
+	}
+	@media (min-width: 64rem) and (max-height: 52rem) {
+		.page {
+			--rows: 7;
+		}
+	}
+	@media (max-width: 40rem) {
+		.page {
+			--row: 40px;
 		}
 	}
 </style>

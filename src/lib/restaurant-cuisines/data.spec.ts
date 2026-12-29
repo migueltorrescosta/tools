@@ -89,13 +89,20 @@ describe('shares', () => {
 	it('takes chains out of the count and of the tagged places', () => {
 		const p = profileOf(data, averageShares(data, 'independent'), 'DE', 'independent')!;
 		expect([p.places, p.tagged]).toEqual([739, 339]);
-		expect(p.common.find((r) => r.id === 'pizza')).toMatchObject({ places: 100, share: 100 / 339 });
+		expect(p.cuisines.find((r) => r.id === 'pizza')).toMatchObject({
+			places: 100,
+			share: 100 / 339
+		});
 	});
-	it('keeps home cuisine, regional and local out of both lists', () => {
+	it('marks home cuisine and never lets it stand out; ranks neither regional nor local', () => {
 		const p = profileOf(data, averageShares(data, 'all'), 'DE', 'all')!;
 		expect(p.home).toMatchObject({ label: 'German', places: 150 });
 		expect(p.unnamed).toEqual({ places: 40, share: 40 / 499 });
-		expect(p.common.map((r) => r.id)).toEqual(['pizza', 'greek']);
+		expect(p.cuisines.map((r) => [r.id, r.home])).toEqual([
+			['pizza', false],
+			['german', true],
+			['greek', false]
+		]);
 		expect(p.distinctive.map((r) => r.id)).toEqual(['pizza']);
 	});
 	it('finds nothing for a cuisine named like an object property, also in a saved answer', () => {

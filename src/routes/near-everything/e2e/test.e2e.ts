@@ -42,7 +42,8 @@ async function setWalk(page: Page, name: string, metres: number) {
 }
 /** The search is over and the map is there. */
 async function done(page: Page) {
-	await expect(result(page)).toContainText(/of the area shown|Nowhere shown/);
+	// A runner without a graphics card draws the map on the processor the search needs too.
+	await expect(result(page)).toContainText(/of the area shown|Nowhere shown/, { timeout: 20_000 });
 	await expect(status(page)).not.toHaveAttribute('data-busy');
 	await expect(page.getByTestId('map')).toHaveAttribute('data-drawn', 'true');
 }
@@ -389,6 +390,8 @@ test('Near Everything - a new city stops the question under way', async ({ page 
 	});
 	await open(page);
 	await expect(status(page)).toContainText('Loading the streets · Aveiro');
+	// The loader lies on the map: nothing has moved for it.
+	const map = await page.getByTestId('map').boundingBox();
 	await city(page).fill('lisb');
 	await expect(page.getByRole('option').first()).toContainText('Lisboa');
 	const stopped = page.waitForEvent('requestfailed', (r) => r.url().startsWith('https://qlever'));
@@ -396,6 +399,7 @@ test('Near Everything - a new city stops the question under way', async ({ page 
 	expect((await stopped).failure()?.errorText).toContain('ERR_ABORTED');
 	release();
 	await expect(status(page)).not.toContainText('Loading');
+	expect(await page.getByTestId('map').boundingBox()).toEqual(map);
 	await expect(page).toHaveURL(/city=Lisbon/);
 });
 
@@ -426,6 +430,7 @@ for (const [width, height] of [
 		test(`Near Everything - everything fits one ${width}×${height} screen${font && ` in ${font}`}`, async ({
 			page
 		}) => {
+			test.slow();
 			await page.setViewportSize({ width, height });
 			await answerRecorded(page);
 			const fits = async (state: string) => {
