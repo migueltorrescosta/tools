@@ -8,7 +8,7 @@
 
 - **Streets** (`streetsQuery`). It names the kinds of way to skip. Naming those to keep, in a `VALUES` list, made the server sort every street of the planet: 7 to 23 s, against 1 to 4 s.
 - **Places** (`placesQuery`). One question per kind, 0.1 to 0.7 s. A `VALUES` list of tags made it 2 to 4 s, so each tag is its own `UNION` branch.
-- **Cities** (`citiesQuery`). Cities and towns whose local or English name starts with the text, accents and hyphens aside, by population. 0.3 to 2 s, sometimes 7 s for the first question in a while. Their state and country are a second question (0.2 to 1 s), so the list shows coordinates until it is in.
+- **Cities** (`citiesQuery`). Cities and towns whose local or English name starts with the text, accents and hyphens aside, by population. 0.3 to 2 s, sometimes 7 s for the first question in a while. Their state and country are a second question (0.2 to 1 s), so until it is in, or when it fails, the country comes from the shapes of What Restaurants Serve (`countries.ts`, 33 KB compressed, loaded with the first letters typed). They are coarse, about 20 km, so near a border or a small country they name none. On 2026-12-29 they named 87% of 15,231 mapped cities, 18 of them wrongly, mostly on small islands; the server's answer replaces theirs. Coordinates show only when nothing names the country.
 - **Typed tags** go into the query, so `readTag` lets through only keys that fit an IRI, and `literal` escapes the value. `key=*` is refused, as it can mean millions of places.
 
 ## The distances (`network.ts`, `distance.ts`)

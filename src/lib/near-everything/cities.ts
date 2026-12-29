@@ -131,23 +131,27 @@ SELECT ?s ?l ?name ?en WHERE {
   FILTER geof:sfContains(?rg, ?at)
 }`;
 
-/** "Maine, United States" for each city id. */
-export function readRegions(rows: readonly Row[]): Map<string, string> {
-	const parts = new Map<string, { country?: string; state?: string }>();
-	for (const [id, level, name, english] of rows) {
-		if (!id) continue;
-		const found = parts.get(id) ?? {};
-		found[level === '2' ? 'country' : 'state'] ??= english || name || undefined;
-		parts.set(id, found);
-	}
-	return new Map(
-		[...parts].map(([id, { country, state }]) => [
-			id,
-			[...new Set([state, country])].filter(Boolean).join(', ')
-		])
-	);
+export interface Region {
+	country?: string;
+	state?: string;
 }
 
-/** Where a city is, until its region is known: "43.99° N, 70.06° W". */
+/** The state and country of each city id, as far as the server knows them. */
+export function readRegions(rows: readonly Row[]): Map<string, Region> {
+	const regions = new Map<string, Region>();
+	for (const [id, level, name, english] of rows) {
+		if (!id) continue;
+		const found = regions.get(id) ?? {};
+		found[level === '2' ? 'country' : 'state'] ??= english || name || undefined;
+		regions.set(id, found);
+	}
+	return regions;
+}
+
+/** "Maine, United States"; empty when neither is known. */
+export const writeRegion = ({ country, state }: Region): string =>
+	[...new Set([state, country])].filter(Boolean).join(', ');
+
+/** Where a city is when nothing names its country: "43.99° N, 70.06° W". */
 export const coordinates = ({ lat, lon }: Pick<City, 'lat' | 'lon'>) =>
 	`${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;

@@ -94,6 +94,39 @@ test('Near Everything - find a city, tell it from its namesakes, and see the sha
 	expect(area(page.url())).toBeLessThan(150);
 });
 
+test('Near Everything - every city has its country, also before and without its region', async ({
+	page
+}) => {
+	let release = () => {};
+	const held = new Promise<void>((free) => (release = free));
+	await page.route(QLEVER, async (route) => {
+		const query = new URLSearchParams(route.request().postData()!).get('query')!;
+		if (questionOf(query) === 'regions') {
+			await held;
+			return route.fulfill({ status: 503, body: '' }).catch(() => {});
+		}
+		return route.fulfill({
+			body: recordedAnswer(query),
+			headers: { 'Access-Control-Allow-Origin': '*' }
+		});
+	});
+	await open(page, '');
+	await city(page).fill('aveiro');
+	const options = page.getByRole('option');
+	const named = async () => {
+		await expect(options.nth(0)).toHaveText(/Aveiro\s*Portugal · 60,058 people/);
+		await expect(options.nth(1)).toHaveText(/Aveiro\s*Brazil · 18,290 people/);
+		await expect(page.getByRole('listbox', { name: 'City or town' })).not.toContainText('°');
+	};
+	await named();
+	const failed = page.waitForResponse((r) => r.status() === 503);
+	release();
+	await failed;
+	await named();
+	await city(page).press('Enter');
+	await expect(city(page)).toHaveValue('Aveiro, Portugal');
+});
+
 test('Near Everything - the kinds box works by keyboard and names its options', async ({
 	page
 }) => {

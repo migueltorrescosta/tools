@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { citiesQuery, coordinates, namePattern, readCities, readRegions } from './cities';
+import {
+	citiesQuery,
+	coordinates,
+	namePattern,
+	readCities,
+	readRegions,
+	writeRegion
+} from './cities';
 
 const osm = (path: string) => `https://www.openstreetmap.org/${path}`;
 const finds = (typed: string, name: string) => new RegExp(namePattern(typed), 'iu').test(name);
@@ -72,7 +79,10 @@ it('joins a region and its country, and drops a region of the same name', () => 
 		['b', '4', 'Singapore', null],
 		['b', '2', 'Singapore', null]
 	]);
-	expect([regions.get('a'), regions.get('b')]).toEqual(['Maine, United States', 'Singapore']);
+	expect(['a', 'b'].map((id) => writeRegion(regions.get(id)!))).toEqual([
+		'Maine, United States',
+		'Singapore'
+	]);
 });
 
 it('writes coordinates with their side', () => {

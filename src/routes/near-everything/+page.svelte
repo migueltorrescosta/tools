@@ -19,8 +19,11 @@
 		readCities,
 		readRegions,
 		regionsQuery,
-		type City
+		writeRegion,
+		type City,
+		type Region
 	} from '#lib/near-everything/cities.js';
+	import { countryAt, type Outlines } from '#lib/near-everything/countries.js';
 	import { cellAt, FAR, MAX_WALK, SPOT_REACH } from '#lib/near-everything/distance.js';
 	import { areaKm2, contains, overlaps, widen, type Box } from '#lib/near-everything/geometry.js';
 	import { kindOf, searchKinds, type Kind } from '#lib/near-everything/kinds.js';
@@ -110,7 +113,18 @@
 	/** What the area is called, for the answer and the link. */
 	let place = $state('');
 	let cities = $state.raw<City[] | null>(null);
-	let regions = $state.raw<ReadonlyMap<string, string>>(new Map());
+	/** From the server, a second question after the list. */
+	let regions = $state.raw<ReadonlyMap<string, Region>>(new Map());
+	/** The country shapes that name a country until then, or when that question fails. */
+	let outlines = $state.raw<Outlines>();
+	let placing = $state(false);
+	const regionOf = (c: City): string => {
+		const known = regions.get(c.id);
+		return writeRegion({
+			...known,
+			country: known?.country ?? (outlines && countryAt(outlines, c))
+		});
+	};
 	let cityFailure = $state<QleverFailure | null>(null);
 	let looking = $state(false);
 	const known = new Map<string, City[]>();
@@ -127,9 +141,15 @@
 		cityFailure = null;
 		looking = false;
 		cities = null;
+		placing = false;
 		if (!enough(cityText.trim())) return;
 		looking = true;
 		pause = setTimeout(() => void findCities(), TYPING_PAUSE);
+		void import('#lib/restaurant-cuisines/outlines.json').then(
+			({ default: { scale, north, shapes } }) =>
+				(outlines ??= { scale: Number(scale), north: Number(north), shapes }),
+			() => {} // The server's answer names the country, or the coordinates stand in.
+		);
 	}
 
 	async function findCities() {
@@ -150,14 +170,16 @@
 			looking = false;
 			const unplaced = found.filter((c) => !regions.has(c.id));
 			if (!unplaced.length) return;
+			placing = true;
 			try {
 				const more = readRegions(
 					await queryQlever(regionsQuery(unplaced), { signal: mine.signal })
 				);
 				regions = new Map([...regions, ...more]);
 			} catch {
-				// The list stands; its cities keep their coordinates instead.
+				// The list stands, with the countries the outlines name.
 			}
+			if (!mine.signal.aborted) placing = false;
 		} catch (e) {
 			if (mine.signal.aborted) return;
 			looking = false;
@@ -170,7 +192,8 @@
 			key: c.id,
 			label: c.local ? `${c.name} · ${c.local}` : c.name,
 			detail: [
-				regions.get(c.id) || coordinates(c),
+				// Coordinates tell nobody Portugal from Brazil: only when all else has failed.
+				regionOf(c) || (placing ? '…' : coordinates(c)),
 				c.population ? `${c.population.toLocaleString('en-GB')} people` : ''
 			]
 				.filter(Boolean)
@@ -188,7 +211,7 @@
 	function goTo(id: string) {
 		const city = cities?.find((c) => c.id === id);
 		if (!city || !map) return;
-		const region = regions.get(id);
+		const region = regionOf(city);
 		place = city.name;
 		cityText = region ? `${city.name}, ${region}` : city.name;
 		clearTimeout(pause);
