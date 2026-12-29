@@ -26,16 +26,16 @@ Compared on 2026-12-29 with the public OSRM foot router, which uses the same map
 
 ## The area limit (`LIMIT` in `view.ts`)
 
-150 km², or 50 km² on a phone or a touch screen, before the 2 km around it, and no side over 30 km: a thin strip is small but can reach round the planet. Measured on 2026-12-29 with the production build at 1280×720, default kinds, from picking the city to the last shade; the range is over two to six runs, as the server's own time varies. Memory is the peak of the page's process, about 280 MB of it the map:
+150 km², or 50 km² on a phone or a touch screen, before the 2 km around it, and no side over 30 km: a thin strip is small but can reach round the planet. Measured on 2026-12-29 with the production build at 1280×720, default kinds, from picking the city to the last shade; the range is over two to six runs, as the server's own time varies and other work shared the machine. Memory is the peak of the page's process, about 280 MB of it the map:
 
 | City          | Area    | Streets, compressed | Time         | Memory |
 | ------------- | ------- | ------------------- | ------------ | ------ |
-| Aveiro        | 30 km²  | 0.4 MB              | 1.3 to 3.4 s | 290 MB |
-| Lisbon        | 143 km² | 3.7 MB              | 5 to 6 s     | 500 MB |
-| London        | 143 km² | 9.0 MB              | 7 to 12 s    | 620 MB |
-| Paris         | 143 km² | 11.4 MB             | 15 to 16 s   | 660 MB |
-| Lisbon, phone | 48 km²  | 2.1 MB              | 5 to 8 s     | 380 MB |
-| London, phone | 48 km²  | 4.9 MB              | 4 to 5 s     | 460 MB |
+| Aveiro        | 30 km²  | 0.4 MB              | 1.3 to 3.4 s | 300 MB |
+| Lisbon        | 143 km² | 3.3 MB              | 3 to 6 s     | 460 MB |
+| London        | 143 km² | 9.3 MB              | 7 to 16 s    | 630 MB |
+| Paris         | 143 km² | 11.3 MB             | 12 to 16 s   | 670 MB |
+| Lisbon, phone | 48 km²  | 2.1 MB              | 4 to 8 s     | 380 MB |
+| London, phone | 48 km²  | 4.9 MB              | 4 to 11 s    | 450 MB |
 
 The phone rows are Chromium's emulation of a Pixel 7 on a laptop. With a quarter of one laptop core, the computing alone took 10 s for London's phone area and 1.4 s for each kind.
 
