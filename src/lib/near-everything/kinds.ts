@@ -11,7 +11,7 @@ export interface Kind {
 
 /** id | name | tags | other words people use. Vocabulary only: the places come from the server. */
 const LIST = `
-supermarket|Supermarket|shop=supermarket|grocery groceries food shop
+supermarket|Supermarket|shop=supermarket|grocery groceries food shop store
 convenience|Convenience store|shop=convenience|corner shop minimarket mini market kiosk bodega
 bakery|Bakery|shop=bakery|bread baker patisserie
 pastry|Pastry shop|shop=pastry shop=confectionery|cakes sweets confectionery patisserie

@@ -20,6 +20,7 @@ describe('searchKinds', () => {
 		expect(first('gas station')).toBe('Petrol station');
 		expect(first('atm')).toBe('Cash machine');
 		expect(first('barber')).toBe('Hairdresser');
+		expect(first('grocery stores')).toBe('Supermarket');
 	});
 	it('forgives typos, accents and case', () => {
 		expect(first('pharmcy')).toBe('Pharmacy');

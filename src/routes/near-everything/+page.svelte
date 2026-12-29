@@ -187,6 +187,13 @@
 		}
 	}
 
+	/** Back to the city box, whose list the answer opens in. */
+	function lookAgain() {
+		void findCities();
+		cityBox?.querySelector('input')?.focus();
+	}
+	let cityBox = $state<HTMLElement>();
+
 	const cityOptions = $derived(
 		(cities ?? []).map((c) => ({
 			key: c.id,
@@ -246,6 +253,7 @@
 		// Somewhere else altogether: the city's name no longer fits.
 		if (area && !overlaps(area, view)) place = cityText = '';
 		startSearch(view, false);
+		void toAnswer();
 	}
 
 	$effect(() => {
@@ -369,6 +377,11 @@
 	/** A picked spot keeps its answer until it is let go; else the one under the pointer. */
 	const reading = $derived(picked || (pointed && read(pointed)));
 
+	function letGo() {
+		spot = null;
+		map?.focus();
+	}
+
 	let readout = $state<HTMLElement>();
 	async function pickSpot(s: Spot | null) {
 		spot = s;
@@ -416,6 +429,9 @@
 	let answerBox = $state<HTMLElement>();
 	async function retry() {
 		search?.retry();
+		await toAnswer();
+	}
+	async function toAnswer() {
 		await tick();
 		answerBox?.focus();
 	}
@@ -445,16 +461,18 @@
 	<div class="screen">
 		<Panel>
 			<div class="settings">
-				<Combobox
-					label="City or town"
-					placeholder="Type a city"
-					options={cityOptions}
-					note={cityNote}
-					count={cityOptions.length === 1 ? '1 city' : `${cityOptions.length} cities`}
-					bind:text={cityText}
-					ontype={typeCity}
-					onpick={goTo}
-				/>
+				<div bind:this={cityBox}>
+					<Combobox
+						label="City or town"
+						placeholder="Type a city"
+						options={cityOptions}
+						note={cityNote}
+						count={cityOptions.length === 1 ? '1 city' : `${cityOptions.length} cities`}
+						bind:text={cityText}
+						ontype={typeCity}
+						onpick={goTo}
+					/>
+				</div>
 				<div bind:this={kindBox}>
 					<Combobox
 						label="Add a kind of place"
@@ -517,7 +535,7 @@
 						{#if cityFailure}
 							<div class="card">
 								<Alert tone="danger">Could not look for cities. {FAILED[cityFailure]}</Alert>
-								<Button size="sm" onclick={() => void findCities()}>Look again</Button>
+								<Button size="sm" onclick={lookAgain}>Look again</Button>
 							</div>
 						{:else if status.kind === 'asking'}
 							<div class="card wait">
@@ -578,9 +596,7 @@
 								{/if}
 							</div>
 							{#if picked}
-								<button type="button" aria-label="Let go of this spot" onclick={() => (spot = null)}
-									>✕</button
-								>
+								<button type="button" aria-label="Let go of this spot" onclick={letGo}>✕</button>
 							{/if}
 						</div>
 					{/if}
@@ -660,7 +676,7 @@
 		gap: var(--sp-2);
 	}
 	/* The second box's list opens towards the middle. */
-	.settings > div :global(.drop) {
+	.settings > div:nth-child(2) :global(.drop) {
 		left: auto;
 		right: 0;
 	}
@@ -891,7 +907,7 @@
 		.settings {
 			grid-template-columns: 10.5rem 10.5rem minmax(0, 1fr);
 		}
-		.settings > div :global(.drop) {
+		.settings > div:nth-child(2) :global(.drop) {
 			left: 0;
 			right: auto;
 		}

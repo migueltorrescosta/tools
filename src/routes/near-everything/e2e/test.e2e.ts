@@ -65,7 +65,16 @@ test('Near Everything - find a city, tell it from its namesakes, and see the sha
 	const asked = await answerRecorded(page);
 	await open(page, '');
 	await expect(result(page)).toContainText('Find where everything is in reach');
-	await city(page).pressSequentially('lisb', { delay: 30 });
+	// A letter every 40 ms, timed in the page: there it comes before the page's own pause ends,
+	// however busy the machine is. Keys sent from here can come too late.
+	await city(page).focus();
+	await city(page).evaluate(async (box: HTMLInputElement) => {
+		for (const text of ['l', 'li', 'lis', 'lisb']) {
+			box.value = text;
+			box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+			await new Promise((next) => setTimeout(next, 40));
+		}
+	});
 	const options = page.getByRole('listbox', { name: 'City or town' }).getByRole('option');
 	await expect(options.first()).toHaveText(/Lisbon · Lisboa\s*Portugal/);
 	// One line each, however narrow the box.
@@ -190,6 +199,25 @@ test('Near Everything - any tag can be typed; a bad one says why', async ({ page
 	await expect(result(page)).toContainText(/Without name=x" } #: [\d.]+ km²/);
 });
 
+test('Near Everything - the answer gives the sizes of the recorded area', async ({ page }) => {
+	await answerRecorded(page);
+	// Worked out apart from the page: of 6.08 km², 5.58 are near a street. Within 500 m, 0.66 have
+	// everything and 1.84 lack one thing, 1.76 of them the library.
+	await open(page);
+	await done(page);
+	await expect(result(page).getByRole('heading')).toHaveText('0.7 km² near everything');
+	await expect(result(page).locator('p')).toHaveText(
+		'Out of 5.6 km² near a street in the searched area. 1.8 km² lacks one thing, most often Library.'
+	);
+	// Within 250 m, 0.12 have everything and 0.72 lack the library alone: 0.84 without it.
+	await open(page, LINK.replaceAll('near=500', 'near=250'));
+	await done(page);
+	await expect(result(page).getByRole('heading')).toHaveText('0.1 km² near everything');
+	await expect(result(page).locator('p')).toHaveText(
+		'Without Library: 0.8 km². Out of 5.6 km² near a street in the searched area.'
+	);
+});
+
 test('Near Everything - sliders shade again without asking again', async ({ page }) => {
 	const asked = await answerRecorded(page);
 	await open(page);
@@ -267,7 +295,8 @@ test('Near Everything - a spot says what is missing there, by pointer, pick and 
 		await canvas.hover({ position: { x: x * width, y: y * height } });
 		expect(await readout.innerText()).toBe(pinned);
 	}
-	await page.getByRole('button', { name: 'Let go of this spot' }).click();
+	await page.getByRole('button', { name: 'Let go of this spot' }).press('Enter');
+	await expect(canvas).toBeFocused();
 	await expect(page.locator('.maplibregl-marker')).toHaveCount(0);
 	await canvas.focus();
 	await page.keyboard.press('Enter');
@@ -331,7 +360,8 @@ test('Near Everything - outage, timeout, a spent budget and a bad answer say so'
 	}
 	await page.unroute(QLEVER);
 	await answer(page, 429, BUSY);
-	await page.getByRole('button', { name: 'Try again' }).click();
+	await page.getByRole('button', { name: 'Try again' }).press('Enter');
+	await expect(result(page).locator('..')).toBeFocused();
 	await expect(status(page)).toContainText('limits how much one visitor may ask');
 	await expect(page.locator('body')).not.toContainText('192.0.2.7');
 	await page.unroute(QLEVER);
@@ -382,8 +412,8 @@ test('Near Everything - a failed city search says so and looks again', async ({ 
 	await expect(page.getByRole('alert')).toContainText('does not answer');
 	await page.unroute(QLEVER);
 	await answerRecorded(page);
-	await page.getByRole('button', { name: 'Look again' }).click();
-	await city(page).click();
+	await page.getByRole('button', { name: 'Look again' }).press('Enter');
+	await expect(city(page)).toBeFocused();
 	await expect(page.getByRole('option').first()).toContainText('Lisboa');
 	await city(page).fill('zzz');
 	await expect(page.getByText('No city or town starts with that').first()).toBeVisible();
@@ -404,7 +434,8 @@ test('Near Everything - without the map service the shading stands on its own ro
 	await expect(page.getByTestId('readout')).toContainText(/Café [\d.]+ k?m/);
 	await page.unroute(TILES);
 	await stubMap(page);
-	await page.getByRole('button', { name: 'Load the map again' }).click();
+	await page.getByRole('button', { name: 'Load the map again' }).press('Enter');
+	await expect(page.locator('.maplibregl-canvas')).toBeFocused();
 	await expect(page.getByText('The map service does not answer')).toHaveCount(0);
 });
 
@@ -462,11 +493,26 @@ test('Near Everything - "Search this area" asks for what the map shows', async (
 	await page.getByRole('button', { name: 'Zoom out' }).click();
 	const before = asked.length;
 	const url = page.url();
-	await status(page).getByRole('button', { name: 'Search this area' }).click();
+	await status(page).getByRole('button', { name: 'Search this area' }).press('Enter');
+	await expect(result(page).locator('..')).toBeFocused();
 	await done(page);
 	expect(asked.slice(before).map(questionOf)).toEqual(['streets', 'places', 'places', 'places']);
 	expect(page.url()).not.toBe(url);
 	await expect(status(page).getByRole('button', { name: 'Search this area' })).toHaveCount(0);
+	await expect(page).toHaveURL(/city=Aveiro/);
+	// Somewhere else altogether the city's name no longer fits.
+	const canvas = page.locator('.maplibregl-canvas');
+	const box = (await canvas.boundingBox())!;
+	for (let i = 0; i < 2; i++) {
+		await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2, { steps: 5 });
+		await page.waitForTimeout(150);
+		await page.mouse.up();
+	}
+	await status(page).getByRole('button', { name: 'Search this area' }).click();
+	await expect(page).not.toHaveURL(/city=/);
+	await expect(city(page)).toHaveValue('');
 });
 
 test('Near Everything - a new city stops the question under way', async ({ page }) => {
@@ -659,6 +705,8 @@ test('Near Everything - the bin clears the city and the kinds, and says so', asy
 	const asked = await answerRecorded(page);
 	await open(page);
 	await done(page);
+	const scale = page.locator('.maplibregl-ctrl-scale');
+	await expect(scale).toHaveText(/^\d+\sm$/);
 	await page.getByRole('button', { name: 'Clear city and kinds' }).click();
 	await page.getByRole('button', { name: 'Confirm: clear city and kinds' }).click();
 	await expect(result(page)).toContainText('Pick a city. Change the kinds if you like.');
@@ -669,5 +717,55 @@ test('Near Everything - the bin clears the city and the kinds, and says so', asy
 		/Park/
 	]);
 	await expect(page).not.toHaveURL(/area=/);
+	// The map is back over the continent.
+	await expect(scale).toHaveText(/^\d+00\skm$/);
 	expect(asked).toHaveLength(4);
+});
+
+test('Near Everything - names on the dark map are light', async ({ page }) => {
+	await page.unroute(TILES);
+	// Signs the browser draws itself, without the service's fonts, in the dark style's own grey.
+	await stubMap(page, {
+		sources: {
+			name: { type: 'geojson', data: { type: 'Point', coordinates: [-8.6465, 40.6415] } }
+		},
+		layers: [
+			{
+				id: 'place',
+				type: 'symbol',
+				source: 'name',
+				layout: { 'text-field': '東京東京', 'text-size': 48, 'text-font': ['Noto Sans Regular'] },
+				paint: { 'text-color': 'rgb(101,101,101)' }
+			}
+		]
+	});
+	await answerRecorded(page);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await open(page, `?city=Aveiro&${AREA}&near=500:shop%3Dnothing`);
+	await done(page);
+	await expect(async () => {
+		const shot = await page.getByTestId('map').screenshot();
+		const light = await page.evaluate(async (data) => {
+			const image = new Image();
+			image.src = `data:image/png;base64,${data}`;
+			await image.decode();
+			const canvas = document.createElement('canvas');
+			[canvas.width, canvas.height] = [image.width, image.height];
+			const context = canvas.getContext('2d')!;
+			context.drawImage(image, 0, 0);
+			const [w, h] = [300, 100];
+			const { data: px } = context.getImageData(
+				(image.width - w) / 2,
+				(image.height - h) / 2,
+				w,
+				h
+			);
+			// --text in dark, #f1efec; the stub's background is pure white.
+			let n = 0;
+			for (let i = 0; i < px.length; i += 4)
+				if (Math.abs(px[i] - 241) < 3 && Math.abs(px[i + 2] - 236) < 3) n++;
+			return n;
+		}, shot.toString('base64'));
+		expect(light).toBeGreaterThan(300);
+	}).toPass({ timeout: 15_000 });
 });

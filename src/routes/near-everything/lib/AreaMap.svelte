@@ -81,6 +81,10 @@
 		start = undefined;
 		map?.jumpTo(FAR_OUT);
 	}
+	/** The focus, for when a control on the map goes away. */
+	export function focus() {
+		map?.getCanvas().focus({ preventScroll: true });
+	}
 	/** Moves the map when a card over it hides the spot. */
 	export function clear(at: Spot, card: DOMRect) {
 		if (!map || !host) return;
@@ -335,7 +339,13 @@
 {:else if service === 'down'}
 	<div class="down" role="status">
 		The map service does not answer, so the page draws the main roads itself.
-		<button type="button" onclick={() => void loadStyle()}>Load the map again</button>
+		<button
+			type="button"
+			onclick={() => {
+				focus();
+				void loadStyle();
+			}}>Load the map again</button
+		>
 	</div>
 {/if}
 

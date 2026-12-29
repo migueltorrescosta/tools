@@ -69,15 +69,17 @@ export async function answerRecorded(page: Page): Promise<string[]> {
 }
 
 /** Answers for the map service with a plain background, so no test reaches it. */
-export const stubMap = (page: Page) =>
+export const stubMap = (page: Page, extra: { sources?: object; layers?: object[] } = {}) =>
 	page.route(TILES, (route) =>
 		route.request().url().includes('/styles/')
 			? route.fulfill({
 					json: {
 						version: 8,
-						sources: {},
+						glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+						sources: extra.sources ?? {},
 						layers: [
-							{ id: 'background', type: 'background', paint: { 'background-color': '#fff' } }
+							{ id: 'background', type: 'background', paint: { 'background-color': '#fff' } },
+							...(extra.layers ?? [])
 						]
 					},
 					headers: { 'Access-Control-Allow-Origin': '*' }

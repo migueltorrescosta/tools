@@ -31,6 +31,14 @@ describe('namePattern', () => {
 		expect(finds('दिल्', 'दिल्ली')).toBe(true);
 		expect(finds('e\u0301vora', 'Évora')).toBe(true);
 	});
+	it('takes Turkish capitals, dotted and not', () => {
+		for (const typed of ['İstanbul', 'İSTANBUL', 'istanbul', 'I\u0307stanbul']) {
+			expect(finds(typed, 'İstanbul'), typed).toBe(true);
+			expect(namePattern(typed), typed).not.toContain('\u0307');
+		}
+		expect(finds('İzmir', 'İzmir')).toBe(true);
+		expect(finds('ığdır', 'Iğdır')).toBe(true);
+	});
 	it('keeps to an accent that was typed', () => {
 		expect(finds('são', 'Sao')).toBe(false);
 	});

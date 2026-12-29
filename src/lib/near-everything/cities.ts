@@ -46,11 +46,19 @@ export const fold = (text: string) =>
 		.replace(/ß/g, 'ss')
 		.trim();
 
+/** Lower case, with Turkish İ and ı as a plain i: lowering İ leaves its dot as a loose mark. */
+const lower = (text: string) =>
+	text
+		.trim()
+		.toLowerCase()
+		.normalize('NFC')
+		.replace(/i\u0307|ı/g, 'i');
+
 /** A pattern that finds names starting with `text`, accents and hyphens aside. */
 export function namePattern(text: string): string {
 	return (
 		'^' +
-		[...text.trim().toLowerCase().normalize('NFC')]
+		[...lower(text)]
 			.map((c) => {
 				const base = c.normalize('NFD')[0];
 				// An accent the visitor did type narrows the search to it.
