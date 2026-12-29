@@ -26,7 +26,7 @@ Compared on 2026-12-29 with the public OSRM foot router, which uses the same map
 
 ## The area limit (`LIMIT` in `view.ts`)
 
-150 km², or 50 km² on a phone or a touch screen, before the 2 km around it. Measured on 2026-12-29 with the production build at 1280×720, default kinds, from picking the city to the last shade; the range is over two to six runs, as the server's own time varies. Memory is the peak of the page's process, about 280 MB of it the map:
+150 km², or 50 km² on a phone or a touch screen, before the 2 km around it, and no side over 30 km: a thin strip is small but can reach round the planet. Measured on 2026-12-29 with the production build at 1280×720, default kinds, from picking the city to the last shade; the range is over two to six runs, as the server's own time varies. Memory is the peak of the page's process, about 280 MB of it the map:
 
 | City          | Area    | Streets, compressed | Time         | Memory |
 | ------------- | ------- | ------------------- | ------------ | ------ |
@@ -39,12 +39,24 @@ Compared on 2026-12-29 with the public OSRM foot router, which uses the same map
 
 The phone rows are Chromium's emulation of a Pixel 7 on a laptop. With a quarter of one laptop core, the computing alone took 10 s for London's phone area and 1.4 s for each kind.
 
+## The answer
+
+- The headline is a size: the squares with every kind in reach, in km². It counts only squares near a street, and the line after it says how many km² those are in the searched area. The searched area has the map's shape, so the same city gives other sizes in other windows.
+- Under 5% of that, the line names the one kind whose removal would add most, and the size without it.
+- While a kind is not loaded, neither the headline nor a spot says "everything": both name what is counted and what is not.
+- A walk over the longest one is rounded up, so 503 m never reads as 500 m.
+
+## The kinds box
+
+`searchKinds` matches names, other words for them and tags, in singular or plural. Slips are forgiven only when nothing fits as typed: one in a word of five or six letters, two in a longer one, and in a word of four only two letters swapped, or "lake" would offer a bakery. Picked kinds stay in the list, greyed.
+
 ## The layout
 
-From 64rem wide, the settings stand in one row: the city, the box to add a kind, and a button per picked kind that opens its slider. The map spans the width below and takes the height that is left. How it works and the references follow under the first screen. At most 6 kinds: with more, their names would be cut to nothing at 1280 px.
+From 64rem wide, one box fills the window: the settings in one row, the answer in one line, and the map with the height that is left. Data and method, with the references, follow below. A picked kind has its name over its distance in the height of a control, so six long names fit at 1280 px; that is the most at once. On a phone the picked spot's answer lies on the map's lower edge, and the map moves when it would hide the spot.
 
 ## The map
 
+- The dark style writes names at 1.5 to 2.9:1. The page gives them its own light text and a dark edge.
 - `ShadeLayer` draws the shading in the map's own canvas, under the streets and names. Stripes, not only a lighter tint, mark the squares where one thing is missing.
 - MapLibre and its worker load with the page's map component and nowhere else. Both workers have their own policy in `_headers`.
 - OpenFreeMap promises no uptime. When its style or tiles do not come, the shading stays, over the main roads of the streets already loaded. Without WebGL there is no map, and the shares still show.
