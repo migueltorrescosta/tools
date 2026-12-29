@@ -11,6 +11,7 @@ import Output from './Output.svelte';
 import Panel from './Panel.svelte';
 import SegmentedControl from './SegmentedControl.svelte';
 import Select from './Select.svelte';
+import Waiting from './Waiting.svelte';
 
 const text = (t: string) => createRawSnippet(() => ({ render: () => `<span>${t}</span>` }));
 
@@ -152,5 +153,17 @@ describe('Maximizable', () => {
 	it('disables the button while the plot is pending', async () => {
 		render(Maximizable, { title: 'Tree', plot, disabled: true });
 		await expect.element(page.getByRole('button', { name: 'Maximize Tree' })).toBeDisabled();
+	});
+});
+
+describe('Waiting', () => {
+	it('says what is happening, and after 15 seconds that it is still going', async () => {
+		const { rerender, container } = await render(Waiting, { label: 'Counting.', seconds: 14 });
+		await expect.element(page.getByText('Counting.')).toHaveAttribute('role', 'status');
+		await expect.element(page.getByText('Still going.')).not.toBeInTheDocument();
+		await rerender({ seconds: 15 });
+		await expect.element(page.getByText('Still going.')).toHaveAttribute('role', 'status');
+		// Screen readers skip live regions inside a busy box.
+		expect(container.querySelector('[aria-busy="true"] [role="status"]')).toBeNull();
 	});
 });

@@ -1,8 +1,10 @@
 <!--
 	A calm wait of some seconds: a soft light drifts along a thin line, above a plain sentence on
-	what is happening. For a wait whose length is unknown; after 15 `seconds`
-	it says that it is still going. Under reduced motion the line rests. Reserve the result's space around it, so nothing
-	jumps when it arrives.
+	what is happening. For a wait whose length is unknown; after 15 `seconds` it says that it is
+	still going. Under reduced motion the line rests. Reserve the result's space around it, so
+	nothing jumps when it arrives.
+
+	Not `aria-busy`: screen readers skip live regions inside a busy box, and these are the message.
 -->
 <script lang="ts">
 	let {
@@ -16,7 +18,7 @@
 	} = $props();
 </script>
 
-<div class="ui-waiting" aria-busy="true">
+<div class="ui-waiting">
 	<span class="ui-waiting-line" aria-hidden="true"><span></span></span>
 	<p>
 		<span role="status">{label}</span>

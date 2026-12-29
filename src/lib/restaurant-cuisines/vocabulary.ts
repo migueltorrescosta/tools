@@ -106,7 +106,7 @@ export function cuisineLabel(id: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Say "the owner cooks from here" without naming a cuisine: shown on their own line, not ranked. */
+/** Say "the owner cooks from here" without naming a cuisine: one grey bar, no dot. */
 export const UNNAMED: ReadonlySet<string> = new Set(['regional', 'local']);
 
 /**

@@ -350,24 +350,30 @@ for (const [what, width, height] of [
 	});
 
 test('Restaurants - bars and dots match their numbers', async ({ page }) => {
-	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.setViewportSize({ width: 1920, height: 950 });
 	await answerFromRecording(page);
 	await open(page, '?c=NL');
 	await expect(page.getByTestId('answer')).toBeVisible();
+	let tenfolds = 0;
 	for (const cc of ['NL', 'PT', 'DE']) {
 		await country(page).selectOption(cc);
-		const { bars, dots, ticks, same } = await page.evaluate(() => {
+		const { bars, dots, ticks, same, tenfold } = await page.evaluate(() => {
 			const shares = (text: string) =>
 				[...text.matchAll(/(<?)([\d.]+)%/g)].map((m) => Number(m[2]));
 			const middle = (el: Element) => {
 				const { x, y, width, height } = el.getBoundingClientRect();
 				return { x: x + width / 2, y: y + height / 2 };
 			};
-			const line = document.querySelector('[data-testid="same"]')!;
-			const plot = line.closest('svg')!.getBoundingClientRect();
-			const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((k) => Number(line.getAttribute(k)));
+			const line = (id: string) => {
+				const el = document.querySelector(`[data-testid="${id}"]`);
+				if (!el) return null;
+				const plot = el.closest('svg')!.getBoundingClientRect();
+				const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((k) => Number(el.getAttribute(k)));
+				return { x: plot.x + x1, y: plot.y + y1, slope: (y2 - y1) / (x2 - x1) };
+			};
 			return {
-				same: { x: plot.x + x1, y: plot.y + y1, slope: (y2 - y1) / (x2 - x1) },
+				same: line('same')!,
+				tenfold: line('tenfold'),
 				bars: [...document.querySelectorAll('[data-testid="common"] .row')]
 					.filter((b) => b.checkVisibility())
 					.map((b) => ({
@@ -388,7 +394,7 @@ test('Restaurants - bars and dots match their numbers', async ({ page }) => {
 				})
 			};
 		});
-		expect(bars).toHaveLength(7);
+		expect(bars).toHaveLength(10);
 		for (const { name, share, part } of bars)
 			// Both numbers are rounded.
 			expect(Math.abs(part * bars[0].share - share), name).toBeLessThan(0.6 + 0.04 * share);
@@ -406,10 +412,21 @@ test('Restaurants - bars and dots match their numbers', async ({ page }) => {
 				expect(Math.abs(dot[axis] - due), `${cc}, ${axis}, ${dot.label}`).toBeLessThan(5);
 			}
 		}
+		// Where the average is 1%, ten times it is the 10% line.
+		const [one, ten] = [
+			ticks.find((t) => t.down && t.at === 1)!,
+			ticks.find((t) => !t.down && t.at === 10)!
+		];
+		// It is left out where its words have no room.
+		if (tenfold) {
+			tenfolds++;
+			expect(tenfold.y + tenfold.slope * (one.x - tenfold.x), cc).toBeCloseTo(ten.y, 0);
+		}
 		// Above the line exactly when the share is over the average.
 		for (const d of dots.filter((d) => Math.abs(d.share - d.average) > 0.15 * d.average + 0.1))
 			expect(d.y < same.y + same.slope * (d.x - same.x), d.label).toBe(d.share > d.average);
 	}
+	expect(tenfolds).toBeGreaterThan(0);
 });
 
 test('Restaurants - a dot is picked by pointer and by keyboard, and says its numbers', async ({
@@ -429,10 +446,29 @@ test('Restaurants - a dot is picked by pointer and by keyboard, and says its num
 	await page.mouse.click(at.x + at.width / 2, at.y - 3);
 	await expect(page.getByLabel('Cuisine on the map')).toHaveValue('greek');
 	await expect(dot('Greek')).toBeChecked();
+	await expect(dot('Greek')).toBeFocused();
 	await page.mouse.move(5, 5);
 	await expect(readout).toContainText('Above the dashed line');
 
 	await dot('Greek').focus();
+	// Going back in the browser is not for the plot.
+	for (const key of ['Alt', 'Control', 'Meta', 'Shift'])
+		expect(
+			await dot('Greek').evaluate(
+				(el, prop) =>
+					el.dispatchEvent(
+						new KeyboardEvent('keydown', {
+							key: 'ArrowLeft',
+							[prop]: true,
+							bubbles: true,
+							cancelable: true
+						})
+					),
+				key === 'Control' ? 'ctrlKey' : `${key.toLowerCase()}Key`
+			),
+			key
+		).toBe(true);
+	await expect(dot('Greek')).toBeChecked();
 	await page.keyboard.press('ArrowRight');
 	await expect(dot('Greek')).not.toBeChecked();
 	const next = page.getByTestId('scatter').getByRole('radio', { checked: true });
@@ -500,8 +536,25 @@ test('Restaurants - the map names the country under the pointer, and the picked 
 	await italy.hover();
 	await expect(tip).toHaveText(/^\s*Italy \d+%\s*$/);
 	await expect(page.locator('path.pointed')).toHaveAttribute('d', (await italy.getAttribute('d'))!);
-	const [at, land] = [(await tip.boundingBox())!, (await italy.boundingBox())!];
-	expect(Math.abs(at.x - (land.x + land.width / 2))).toBeLessThan(at.width + 40);
+	// Beside the pointer, on the side towards the middle of the map.
+	for (const [cc, right, below] of [
+		['CA', true, true],
+		['CN', false, true],
+		['AU', false, false],
+		['AR', true, false]
+	] as const) {
+		const land = (await page.locator(`path[data-cc="${cc}"]`).boundingBox())!;
+		const [x, y] = [land.x + land.width / 2, land.y + land.height / 2];
+		await page.mouse.move(x, y);
+		await expect(tip).not.toContainText('Italy');
+		const at = (await tip.boundingBox())!;
+		const aside = right ? at.x - x : x - at.x - at.width;
+		const away = below ? at.y - y : y - at.y - at.height;
+		for (const gap of [aside, away]) {
+			expect(gap, cc).toBeGreaterThan(4);
+			expect(gap, cc).toBeLessThan(20);
+		}
+	}
 	await expect(readout).toContainText('Germany');
 	await page.getByRole('heading', { name: /Most common/ }).hover();
 	await expect(tip).toHaveCount(0);
@@ -565,6 +618,147 @@ test('Restaurants - the picked cuisine and the headline’s always have their la
 			}
 	}
 });
+
+test('Restaurants - no label reads as another dot’s, but for a picked or headline one with no other room', async ({
+	page
+}) => {
+	await answerFromRecording(page);
+	await open(page);
+	await expect(page.getByTestId('home')).toBeVisible();
+	for (const [width, height] of [
+		[1280, 720],
+		[1920, 950]
+	]) {
+		await page.setViewportSize({ width, height });
+		const shown = await country(page)
+			.locator('option')
+			.evaluateAll((all) =>
+				all
+					.filter((o) => !o.textContent!.includes('not enough data'))
+					.map((o) => (o as HTMLOptionElement).value)
+			);
+		for (const cc of shown) {
+			await country(page).selectOption(cc);
+			const wrong = await page.evaluate(() => {
+				const plot = document.querySelector('[data-testid="scatter"]')!;
+				const due = plot.querySelector('h2')!.textContent!.split(': ')[1].split(', ');
+				const dots = [...plot.querySelectorAll('[role="radio"]')].map((el) => {
+					const { x, y, width, height } = el.querySelector('circle')!.getBoundingClientRect();
+					const label = el.querySelector('text');
+					return {
+						x: x + width / 2,
+						y: y + height / 2,
+						text: label?.textContent!.trim() ?? '',
+						box: label?.getBoundingClientRect(),
+						picked: el.getAttribute('aria-checked') === 'true'
+					};
+				});
+				return dots
+					.filter(({ box, picked, text }) => box && !picked && !due.includes(text))
+					.filter(({ box, x, y }) => {
+						// Level with another dot that sits just past the end of the words.
+						const middle = (box!.top + box!.bottom) / 2;
+						return dots.some(
+							(d) =>
+								(d.x !== x || d.y !== y) &&
+								Math.abs(d.y - middle) <= 5 &&
+								Math.max(box!.left - d.x, d.x - box!.right) <= 9
+						);
+					})
+					.map((d) => d.text);
+			});
+			expect(wrong, `${cc}, ${width}`).toEqual([]);
+		}
+	}
+});
+
+test('Restaurants - small countries are round dots in their place, and can be picked', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await answerFromRecording(page);
+	await open(page);
+	const dot = page.locator('ellipse[data-cc="HK"]');
+	const [at, map] = [
+		(await dot.boundingBox())!,
+		(await page.locator('[data-testid="world-map"] svg').boundingBox())!
+	];
+	expect(at.width).toBeGreaterThan(7);
+	expect(Math.abs(at.width - at.height)).toBeLessThan(0.5);
+	// 114.2° E and 22.3° N on a map from 169° W to 180° E and from 72.5° N to 54.5° S.
+	expect((at.x + at.width / 2 - map.x) / map.width).toBeCloseTo((114.2 + 169) / 349, 2);
+	expect((at.y + at.height / 2 - map.y) / map.height).toBeCloseTo((72.5 - 22.3) / 127, 2);
+	await dot.click();
+	await expect(country(page)).toHaveValue('HK');
+});
+
+test('Restaurants - countries without enough data are hatched, on the map and in the legend', async ({
+	page
+}) => {
+	await answerFromRecording(page);
+	await open(page);
+	const fill = (cc: string) =>
+		page.locator(`path[data-cc="${cc}"]`).evaluate((el) => getComputedStyle(el).fill);
+	await expect(page.getByTestId('home')).toBeVisible();
+	const hatch = /url\("#(.+)"\)/.exec(await fill('NG'))?.[1];
+	expect(hatch).toBeTruthy();
+	const [ground, stripe] = await page
+		.locator(`pattern[id="${hatch}"] rect`)
+		.evaluateAll((all) => all.map((el) => getComputedStyle(el).fill));
+	expect(stripe).toBeTruthy();
+	expect(stripe).not.toBe(ground);
+	expect(await fill('DE')).not.toContain('url');
+	await expect(
+		page.getByRole('listitem').filter({ hasText: 'Not enough data' }).locator('.swatch')
+	).toHaveCSS('background-image', /repeating-linear-gradient/);
+});
+
+test('Restaurants - the average country is the mean of the shares shown', async ({ page }) => {
+	await answerFromRecording(page);
+	await open(page, '?c=DE&cuisine=sushi');
+	const value = (term: string | null) => (term === null ? '' : /^"(.*?)"/s.exec(term)![1]);
+	const count = new Map<string, { tagged: number; sushi: number }>();
+	for (const [cc, raw, n] of JSON.parse(RECORDED).res as (string | null)[][]) {
+		if (raw === null) continue;
+		const c = count.get(cc!) ?? { tagged: 0, sushi: 0 };
+		c.tagged += Number(value(n));
+		if (
+			value(raw)
+				.split(';')
+				.map((v) => v.trim().toLowerCase())
+				.includes('sushi')
+		)
+			c.sushi += Number(value(n));
+		count.set(cc!, c);
+	}
+	const shares = [...count.values()].filter((c) => c.tagged >= 300).map((c) => c.sushi / c.tagged);
+	const mean = `${((100 * shares.reduce((a, b) => a + b)) / shares.length).toFixed(1)}%`;
+	await expect(page.getByTestId('map-answer')).toContainText(`; ${mean} in the average country`);
+	await expect(page.getByTestId('top-countries')).toContainText(`Average country: ${mean}`);
+	await expect(
+		page.getByTestId('scatter').getByRole('radio', { checked: true })
+	).toHaveAccessibleName(new RegExp(`, ${mean.replace('.', '\\.')} in the average country$`));
+});
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const)
+	test(`Restaurants - a long wait says it is still going (motion: ${reducedMotion})`, async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion });
+		await page.clock.install();
+		await page.route(QLEVER, () => {});
+		await open(page);
+		const status = page.getByTestId('status');
+		await expect(status).toContainText('Counting restaurants');
+		await page.clock.runFor(13_000);
+		await expect(status).not.toContainText('Still going');
+		await page.clock.runFor(3_000);
+		await expect(status).toContainText('Still going');
+		await expect(status.locator('.ui-waiting-line span')).toHaveCSS(
+			'animation-name',
+			reducedMotion === 'reduce' ? 'none' : /drift/
+		);
+	});
 
 test('Restaurants - regional and local are a grey bar that cannot be picked', async ({ page }) => {
 	await answerFromRecording(page);

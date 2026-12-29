@@ -97,10 +97,27 @@ function spots({ x, y, width }: Dot, size: number, radius: number, away: number)
 	});
 }
 
+const LEVEL = { height: 6, gap: 10 };
 /**
- * A place for each dot's label, in the order given, inside the plot and over no other label. The
- * first `named` labels always get one: together they take the places that cover the fewest dots,
- * a little away from their own if need be. The others are left out where nothing is free (null);
+ * Whether a label reads as belonging to another dot than its own: one nearer to its words, or one
+ * level with them just past an end.
+ */
+export function readsAsAnother(label: Box, own: Dot, dots: readonly Dot[]): boolean {
+	const across = ({ x }: Dot) => Math.max(label.left - x, 0, x - label.right);
+	const far = (d: Dot) => Math.hypot(across(d), Math.max(label.top - d.y, 0, d.y - label.bottom));
+	const middle = (label.top + label.bottom) / 2;
+	return dots.some(
+		(d) =>
+			d !== own &&
+			(far(d) < far(own) || (Math.abs(d.y - middle) <= LEVEL.height && across(d) <= LEVEL.gap))
+	);
+}
+
+/**
+ * A place for each dot's label, in the order given, inside the plot, over no other label and not
+ * to be taken for another dot's. The
+ * first `named` labels always get one: together they take the places that cover the fewest dots and are
+ * least mistaken for another's, a little away from their own if need be. The others are left out where nothing is free (null);
  * pointing at their dot names them.
  */
 export function placeLabels(
@@ -128,7 +145,9 @@ export function placeLabels(
 			.map((b) => ({
 				...b,
 				// Another named dot must stay visible; any other may be covered at a price.
-				cost: covered(b, i).reduce((n, j) => n + (j < named ? 100 : 4), 3 * b.far)
+				cost:
+					covered(b, i).reduce((n, j) => n + (j < named ? 100 : 4), 3 * b.far) +
+					(readsAsAnother(b, dot, dots) ? 12 : 0)
 			}))
 			.sort((a, b) => a.cost - b.cost)
 	);
@@ -148,7 +167,11 @@ export function placeLabels(
 	return dots.map((dot, i) => {
 		if (i < named) return best.places[i] ?? null;
 		const place = spots(dot, size, radius, 0).find(
-			(b) => inside(b) && !taken.some((t) => overlap(t, b)) && !covered(b, i).length
+			(b) =>
+				inside(b) &&
+				!taken.some((t) => overlap(t, b)) &&
+				!covered(b, i).length &&
+				!readsAsAnother(b, dot, dots)
 		);
 		if (place) taken.push(place);
 		return place ?? null;
