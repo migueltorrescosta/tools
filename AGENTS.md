@@ -15,7 +15,7 @@ pnpm test:e2e
 
 - `check` runs svelte-check (TypeScript type checking, strict mode).
 - `lint` runs Prettier and ESLint.
-- CI (`.github/workflows/ci.yml`) runs check, lint, unit, `pnpm run build` and e2e on every `pull_request` event (drafts included: open, push, reopen), about 12 minutes; marking a draft ready starts nothing, and pushes to main run nothing. Push to a PR branch only once the gates pass locally on that commit. Its final `ci` job is the single check the ruleset requires. CI does not deploy: Cloudflare Workers Builds deploys `main`.
+- CI (`.github/workflows/ci.yml`) runs check, lint, unit, `pnpm run build` and e2e on every `pull_request` event (drafts included: open, push, reopen), about 18 minutes; marking a draft ready starts nothing, and pushes to main run nothing. Push to a PR branch only once the gates pass locally on that commit. Its final `ci` job is the single check the ruleset requires. CI does not deploy: Cloudflare Workers Builds deploys `main`.
 - `test:e2e` runs Playwright against `pnpm dev` on port 5173. Every route has a suite in `src/routes/<route>/e2e/`; the index has one in `src/routes/e2e/`. Playwright writes to `.playwright-results/`, not `test-results/`, which would shadow the `/test-results` route. Set `CI=1` so Playwright starts its own server instead of reusing whatever already listens on 5173, and `PW_PORT` to run on another port when 5173 is taken.
 
 ## Structure

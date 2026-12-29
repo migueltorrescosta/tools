@@ -187,6 +187,26 @@ export function sharesByCountry(
 		.sort((a, b) => b.share - a.share || (a.cc < b.cc ? -1 : 1));
 }
 
+/** Countries a cuisine has to show up in, at 0.5% or more, for the map to open on it: as many as
+ * the longest list of highest shares has rows. */
+const OPENING_COUNTRIES = 10;
+
+/**
+ * The cuisine the map opens on: the first of the country's two headline stand-outs that enough
+ * countries serve, else pizza, which every country does. A map of a cuisine served in one country
+ * is empty.
+ */
+export function openingCuisine(data: Dataset, cc: string, scope: Scope): string {
+	const profile = profileOf(data, averageShares(data, scope), cc, scope);
+	const served = (id: string) =>
+		sharesByCountry(data, id, scope).filter((r) => r.share >= SHARE_STEPS[1]).length;
+	return headliners(profile).find((id) => served(id) >= OPENING_COUNTRIES) ?? 'pizza';
+}
+
+/** The cuisines the country's headline names: the two that stand out most. */
+export const headliners = (profile: Profile | null): string[] =>
+	(profile?.distinctive ?? []).slice(0, 2).map((r) => r.id);
+
 /** The cuisines the map offers, by label. */
 export function cuisineOptions(data: Dataset): { value: string; label: string }[] {
 	const world = new Map<string, number>();
@@ -199,7 +219,7 @@ export function cuisineOptions(data: Dataset): { value: string; label: string }[
 }
 
 /** The map's shades: a share falls in the last step it reaches. */
-export const SHARE_STEPS = [0, 0.005, 0.01, 0.03, 0.1, 0.3] as const;
+export const SHARE_STEPS = [0, 0.005, 0.01, 0.03, 0.1, 0.2, 0.3] as const;
 export const stepOf = (share: number): number =>
 	SHARE_STEPS.reduce<number>((step, from, i) => (share >= from ? i : step), 0);
 

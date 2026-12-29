@@ -1,6 +1,7 @@
 <!--
 	One line per row: name, bar and share. Each row is a button that picks it; on a phone the name
-	sits above its bar. A short window shows the first rows only.
+	sits above its bar. A row with `plain` names no cuisine: grey, and not a button. A short window
+	shows the first rows only.
 -->
 <script lang="ts">
 	import { formatShare } from '#lib/restaurant-cuisines/data.js';
@@ -12,7 +13,7 @@
 		label
 	}: {
 		/** Largest first; the first fills its bar. `note` follows the name, muted. */
-		rows: readonly { id: string; label: string; note?: string; share: number }[];
+		rows: readonly { id: string; label: string; note?: string; share: number; plain?: boolean }[];
 		chosen: string;
 		onpick: (id: string) => void;
 		/** Names the list for screen readers. */
@@ -25,13 +26,20 @@
 <ol aria-label={label}>
 	{#each rows as r (r.id)}
 		<li>
-			<button type="button" aria-pressed={r.id === chosen} onclick={() => onpick(r.id)}>
+			<svelte:element
+				this={r.plain ? 'div' : 'button'}
+				class="row"
+				class:plain={r.plain}
+				{...r.plain
+					? {}
+					: { type: 'button', 'aria-pressed': r.id === chosen, onclick: () => onpick(r.id) }}
+			>
 				<span class="name"
 					>{r.label}{#if r.note}<span class="note">{r.note}</span>{/if}</span
 				>
 				<span class="track"><span class="bar" style="width: {(r.share / max) * 100}%"></span></span>
 				<span class="num">{formatShare(r.share)}</span>
-			</button>
+			</svelte:element>
 		</li>
 	{/each}
 </ol>
@@ -48,12 +56,12 @@
 		font-size: var(--text-sm);
 	}
 	li,
-	button {
+	.row {
 		display: grid;
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;
 	}
-	button {
+	.row {
 		align-items: center;
 		min-height: var(--row, 36px);
 		margin: 0 -6px;
@@ -64,6 +72,8 @@
 		color: var(--text);
 		line-height: 1.2;
 		text-align: left;
+	}
+	button {
 		cursor: pointer;
 	}
 	button:hover {
@@ -99,7 +109,12 @@
 		background: var(--data-1);
 	}
 
-	@media (min-width: 64rem) and (max-height: 62rem) {
+	.plain .bar {
+		background: var(--text-muted);
+		opacity: 0.6;
+	}
+
+	@media (min-width: 64rem) and (max-height: 57.99rem) {
 		li:nth-child(n + 9) {
 			display: none;
 		}
@@ -110,12 +125,12 @@
 		}
 	}
 	@media (pointer: coarse) {
-		button {
+		.row {
 			min-height: max(var(--row, 40px), 40px);
 		}
 	}
 	@media (max-width: 40rem) {
-		button {
+		.row {
 			grid-template-columns: minmax(0, 1fr) auto;
 			align-content: center;
 			row-gap: 3px;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CuisineRow, Profile } from './data.js';
-import { axisFor, logScale, placeLabels, scatterRows } from './scatter.js';
+import { axisFor, isFree, logScale, placeLabels, scatterRows } from './scatter.js';
 
 const row = (id: string, places: number, home = false): CuisineRow => ({
 	id,
@@ -16,17 +16,17 @@ describe('scatterRows', () => {
 	const many = Array.from({ length: 30 }, (_, i) => row(`c${i}`, 200 - i));
 	const [rare, tiny] = [row('tibetan', 12), row('odd', 3)];
 	const profile = { cuisines: [own, ...many, rare, tiny], distinctive: [rare] } as Profile;
-	const ids = (home: boolean, chosen = '') =>
-		scatterRows(profile, { home, chosen }).map((r) => r.id);
+	const ids = (home: boolean, ...named: string[]) =>
+		scatterRows(profile, { home, named }).map((r) => r.id);
 
 	it('draws what stands out, then the commonest, each once', () => {
-		expect(ids(false)).toEqual(['tibetan', ...many.slice(0, 16).map((r) => r.id)]);
+		expect(ids(false)).toEqual(['tibetan', ...many.slice(0, 8).map((r) => r.id)]);
 	});
 	it('adds home cuisine only when asked', () => {
 		expect(ids(true)).toContain('german');
 		expect(ids(false)).not.toContain('german');
 	});
-	it('always draws the picked cuisine, first', () => {
+	it('always draws the named cuisines, first', () => {
 		expect(ids(false, 'odd')[0]).toBe('odd');
 		expect(ids(false, 'german')[0]).toBe('german');
 		expect(ids(false, 'c1').filter((id) => id === 'c1')).toHaveLength(1);
@@ -71,10 +71,28 @@ describe('placeLabels', () => {
 		const labels = placeLabels(heap, plot);
 		expect(labels.at(-1)).toBeNull();
 	});
-	it('stays off what is already written', () => {
-		const [label] = placeLabels([{ x: 100, y: 50, width: 40 }], plot, [
-			{ left: 105, right: 160, top: 40, bottom: 60 }
-		]);
-		expect(label?.anchor).toBe('end');
+	it('always labels the named dots, apart from each other, moving away if it must', () => {
+		const heap = [
+			{ x: 100, y: 50, width: 90 },
+			{ x: 103, y: 52, width: 90 },
+			{ x: 106, y: 48, width: 90 },
+			...Array.from({ length: 9 }, (_, i) => ({ x: 60 + 10 * i, y: 50, width: 60 }))
+		];
+		const labels = placeLabels(heap, plot, 3).slice(0, 3);
+		expect(labels.every(Boolean)).toBe(true);
+		const tops = labels.map((l) => l!.y).sort((a, b) => a - b);
+		for (const l of labels) expect(l!.y).toBeGreaterThan(0);
+		expect(
+			new Set(tops.map(Math.round)).size + new Set(labels.map((l) => l!.x)).size
+		).toBeGreaterThan(3);
+	});
+	it('finds free room for words, clear of dots and labels', () => {
+		const dots = [{ x: 100, y: 50, width: 40 }];
+		const labels = placeLabels(dots, plot);
+		const words = (x: number, y: number) => isFree({ x, y, turn: 0 }, 60, dots, labels, plot);
+		expect(words(100, 53)).toBe(false);
+		expect(words(130, 54)).toBe(false);
+		expect(words(100, 90)).toBe(true);
+		expect(words(20, 90)).toBe(false);
 	});
 });

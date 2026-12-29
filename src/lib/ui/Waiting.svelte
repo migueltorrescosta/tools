@@ -1,7 +1,7 @@
 <!--
 	A calm wait of some seconds: a soft light drifts along a thin line, above a plain sentence on
-	what is happening. For a wait whose length is unknown; `seconds` shows it is still going, also
-	under reduced motion, where the line rests. Reserve the result's space around it, so nothing
+	what is happening. For a wait whose length is unknown; after 15 `seconds`
+	it says that it is still going. Under reduced motion the line rests. Reserve the result's space around it, so nothing
 	jumps when it arrives.
 -->
 <script lang="ts">
@@ -11,7 +11,7 @@
 	}: {
 		/** What is happening, e.g. "Counting restaurants in OpenStreetMap." */
 		label: string;
-		/** How long it has taken; shown from the third second on. */
+		/** How long it has taken so far. */
 		seconds?: number;
 	} = $props();
 </script>
@@ -20,9 +20,9 @@
 	<span class="ui-waiting-line" aria-hidden="true"><span></span></span>
 	<p>
 		<span role="status">{label}</span>
-		{#if seconds !== undefined && seconds >= 3}<span class="ui-waiting-time"
-				>{seconds} s so far.</span
-			>{/if}
+		<span class="ui-waiting-still" role="status"
+			>{#if seconds !== undefined && seconds >= 15}Still going.{/if}</span
+		>
 	</p>
 </div>
 
@@ -37,9 +37,8 @@
 	p {
 		margin: 0;
 	}
-	.ui-waiting-time {
+	.ui-waiting-still {
 		color: var(--text-muted);
-		font-variant-numeric: tabular-nums;
 	}
 	.ui-waiting-line {
 		position: relative;
