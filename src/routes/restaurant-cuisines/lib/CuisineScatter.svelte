@@ -7,15 +7,18 @@
 	import { tick } from 'svelte';
 	import { formatShare, type CuisineRow } from '#lib/restaurant-cuisines/data.js';
 	import { shortLabel } from '#lib/restaurant-cuisines/vocabulary.js';
-	import { axisFor, logScale, placeLabels } from '#lib/restaurant-cuisines/scatter.js';
+	import { axisFor, isFree, logScale, placeLabels } from '#lib/restaurant-cuisines/scatter.js';
 
 	let {
 		rows,
+		named,
 		chosen,
 		country,
 		onpick
 	}: {
+		/** The first `named` rows always have their label. */
 		rows: readonly CuisineRow[];
+		named: number;
 		chosen: string;
 		/** The country's name inside a sentence. */
 		country: string;
@@ -47,49 +50,35 @@
 		rows.map((r) => ({ x: x(r.average), y: y(r.share), width: measure(shortLabel(r.id)) }))
 	);
 
-	// The diagonal, where a share equals the average, clipped to the plot.
-	const from = $derived(Math.max(xAxis.lo, yAxis.lo));
-	const to = $derived(Math.min(xAxis.hi, yAxis.hi));
-	const line = $derived({ x1: x(from), y1: y(from), x2: x(to), y2: y(to) });
-	/** "same as average", written along the line where it covers no dot, if there is such a place. */
-	const same = $derived.by(() => {
+	const labels = $derived(placeLabels(dots, plot, named));
+
+	/** Where a share is `times` the average, clipped to the plot, with a place for its name. */
+	function multiple(times: number, words: string) {
+		const from = Math.max(xAxis.lo, yAxis.lo / times);
+		const to = Math.min(xAxis.hi, yAxis.hi / times);
+		if (from >= to) return null;
+		const line = { x1: x(from), y1: y(from * times), x2: x(to), y2: y(to * times) };
 		const [dx, dy] = [line.x2 - line.x1, line.y2 - line.y1];
-		const length = Math.hypot(dx, dy) || 1;
+		const length = Math.hypot(dx, dy);
 		const [cos, sin] = [dx / length, dy / length];
 		const turn = (Math.atan2(dy, dx) * 180) / Math.PI;
-		const spots = [0.8, 0.65, 0.5, 0.35, 0.2].flatMap((part) =>
-			[13, -5].map((off) => ({
-				x: line.x1 + part * dx - off * sin,
-				y: line.y1 + part * dy + off * cos,
-				turn
-			}))
-		);
-		// A dot covers the words when it is within their half length along the line and their height
-		// across it.
-		const covered = (s: { x: number; y: number }) =>
-			dots.filter((d) => {
-				const [ex, ey] = [d.x - s.x, d.y - s.y];
-				const [along, across] = [ex * cos + ey * sin, ey * cos - ex * sin];
-				return Math.abs(along) < 54 && across > -16 && across < 9;
-			}).length;
-		const best = spots.reduce((a, b) => (covered(b) < covered(a) ? b : a));
-		return { ...best, reach: 48 * Math.abs(sin) + 8 };
-	});
+		const width = measure(words);
+		// Under or over the line, wherever nothing else is; no words where there is no such place.
+		const name = [0.85, 0.7, 0.55, 0.4, 0.25, 0.12]
+			.flatMap((part) =>
+				[13, -5].map((off) => ({
+					x: line.x1 + part * dx - off * sin,
+					y: line.y1 + part * dy + off * cos,
+					turn
+				}))
+			)
+			.find((at) => isFree(at, width, dots, labels, plot));
+		return { line, words, name };
+	}
+	const same = $derived(multiple(1, 'same as average'));
+	const tenfold = $derived(multiple(10, '10 × average'));
 
-	const labels = $derived(
-		placeLabels(dots, plot, [
-			{
-				left: same.x - 48,
-				right: same.x + 48,
-				top: same.y - same.reach,
-				bottom: same.y + same.reach
-			}
-		])
-	);
-
-	const shown = $derived(
-		rows.find((r) => r.id === pointed) ?? rows.find((r) => r.id === chosen) ?? null
-	);
+	const shown = $derived(rows.find((r) => r.id === pointed) ?? null);
 	/** The radio group's one tab stop. */
 	const stop = $derived(rows.some((r) => r.id === chosen) ? chosen : rows[0]?.id);
 	const say = (r: CuisineRow) =>
@@ -122,7 +111,9 @@
 	}
 </script>
 
-<p class="readout" data-testid="scatter-readout">{shown ? say(shown) : ' '}</p>
+<p class="readout" data-testid="scatter-readout">
+	{shown ? say(shown) : 'Above the dashed line: more common here than on average.'}
+</p>
 <div class="plot" bind:clientWidth={width} bind:clientHeight={height}>
 	<!-- The keyboard route is on the dots; a press anywhere picks the nearest. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -140,6 +131,8 @@
 		}}
 		onpointermove={(e) => (pointed = nearest(e))}
 		onpointerleave={() => (pointed = null)}
+		onfocusin={(e) => (pointed = (e.target as SVGElement).dataset.id ?? null)}
+		onfocusout={() => (pointed = null)}
 		{onkeydown}
 	>
 		<g aria-hidden="true">
@@ -169,12 +162,24 @@
 			<text class="axis" x={plot.right} y={height - 4} text-anchor="end"
 				>Share in the average country →</text
 			>
-			<line class="same" {...line} data-testid="same" />
-			<text
-				class="tick"
-				text-anchor="middle"
-				transform="translate({same.x} {same.y}) rotate({same.turn})">same as average</text
-			>
+			{#each [tenfold, same] as m (m?.words)}
+				<!-- The line under the plot's title names the dashed line; the other one needs its words. -->
+				{#if m && (m.name || m === same)}
+					<line
+						class="multiple"
+						class:faint={m === tenfold}
+						{...m.line}
+						data-testid={m === same ? 'same' : undefined}
+					/>
+					{#if m.name}
+						<text
+							class="tick"
+							text-anchor="middle"
+							transform="translate({m.name.x} {m.name.y}) rotate({m.name.turn})">{m.words}</text
+						>
+					{/if}
+				{/if}
+			{/each}
 		</g>
 		{#each rows as r, i (r.id)}
 			<g
@@ -186,6 +191,9 @@
 				class:on={r.id === chosen}
 				class:lit={r.id === pointed}
 			>
+				{#if labels[i]?.away}
+					<line class="lead" x1={dots[i].x} y1={dots[i].y} x2={labels[i].x} y2={labels[i].y - 4} />
+				{/if}
 				<circle cx={dots[i].x} cy={dots[i].y} r={r.id === chosen ? 6 : 4.5} />
 				{#if labels[i]}
 					<text x={labels[i].x} y={labels[i].y} text-anchor={labels[i].anchor}
@@ -226,10 +234,18 @@
 	.grid {
 		stroke: var(--border);
 	}
-	.same {
+	.multiple {
 		stroke: var(--text-muted);
 		stroke-width: 1.5;
 		stroke-dasharray: 4 3;
+	}
+	.faint {
+		stroke-width: 1;
+		stroke-dasharray: none;
+		opacity: 0.4;
+	}
+	.lead {
+		stroke: var(--text-muted);
 	}
 	circle {
 		fill: var(--data-1);

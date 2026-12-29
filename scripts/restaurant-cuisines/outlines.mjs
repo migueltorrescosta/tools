@@ -19,11 +19,13 @@ const read = (f) => JSON.parse(readFileSync(f, 'utf8')).features;
 
 /** Places OpenStreetMap counts inside another country: they take that country's colour. */
 const PARENT = {
-	PR: 'US', GU: 'US', VI: 'US', AS: 'US', MP: 'US', UM: 'US', AX: 'FI', SJ: 'NO', BV: 'NO',
-	NC: 'FR', PF: 'FR', PM: 'FR', WF: 'FR', BL: 'FR', MF: 'FR', TF: 'FR', GP: 'FR', MQ: 'FR',
-	GF: 'FR', RE: 'FR', YT: 'FR', AW: 'NL', CW: 'NL', SX: 'NL', BQ: 'NL', HM: 'AU', NF: 'AU',
+	PR: 'US', GU: 'US', VI: 'US', AS: 'US', MP: 'US', UM: 'US', AX: 'FI', SJ: 'NO',
+	NC: 'FR', PF: 'FR', PM: 'FR', WF: 'FR', BL: 'FR', MF: 'FR', GP: 'FR', MQ: 'FR',
+	GF: 'FR', RE: 'FR', YT: 'FR', AW: 'NL', CW: 'NL', SX: 'NL', BQ: 'NL', NF: 'AU',
 	CC: 'AU', CX: 'AU'
 }; // prettier-ignore
+/** Antarctica and the uninhabited islands near it: no restaurants, and specks under the legend. */
+const SOUTH = new Set(['AQ', 'TF', 'HM', 'BV', 'GS']);
 /** Shapes without an ISO code. */
 const NO_CODE = { 'Northern Cyprus': 'CY', Somaliland: 'SO', Kosovo: 'XK' };
 
@@ -67,7 +69,7 @@ const features = read(isoFile);
 if (ownFile) features.push(...read(ownFile).filter((f) => f.properties.ADMIN === 'Kosovo'));
 for (const { properties: p, geometry } of features) {
 	const own = /^[A-Z]{2}$/.test(p.ISO_A2_EH) ? p.ISO_A2_EH : NO_CODE[p.ADMIN];
-	if (!own || own === 'AQ') {
+	if (!own || SOUTH.has(own)) {
 		console.log('left out:', p.ADMIN);
 		continue;
 	}

@@ -4,6 +4,8 @@ import {
 	averageShares,
 	cuisineOptions,
 	foldRows,
+	headliners,
+	openingCuisine,
 	formatShare,
 	profileOf,
 	sharesByCountry,
@@ -175,6 +177,27 @@ describe('shares', () => {
 		const p = profileOf(d, averageShares(d, 'all'), 'DE', 'all')!;
 		expect(p.distinctive.map((r) => r.id)).toEqual(['kebab']);
 	});
+	it('opens the map on a headline cuisine that ten countries serve, else on pizza', () => {
+		const others = 'AT BE CH CZ DK ES FI FR GB GR'.split(' ');
+		const world = (served: number) =>
+			foldRows([
+				row('DE', 'pizza', 700),
+				row('DE', 'bavarian', 100),
+				row('DE', 'kebab', 200),
+				...others.flatMap((cc, i) => [
+					row(cc, 'pizza', 990),
+					...(i < served ? [row(cc, 'kebab', 10)] : [])
+				])
+			]);
+		const d = world(9);
+		expect(headliners(profileOf(d, averageShares(d, 'all'), 'DE', 'all'))).toEqual([
+			'bavarian',
+			'kebab'
+		]);
+		expect(openingCuisine(d, 'DE', 'all')).toBe('kebab');
+		expect(openingCuisine(world(8), 'DE', 'all')).toBe('pizza');
+		expect(openingCuisine(d, 'NG', 'all')).toBe('pizza');
+	});
 	it('ranks countries for one cuisine', () => {
 		expect(sharesByCountry(data, 'greek', 'all').map((r) => r.cc)).toEqual(['GR', 'DE']);
 		expect(sharesByCountry(data, 'unheard_of', 'all').every((r) => r.share === 0)).toBe(true);
@@ -186,7 +209,7 @@ describe('shares', () => {
 
 it('formats shares and shades them', () => {
 	expect([0, 0.0004, 0.0123, 0.146].map(formatShare)).toEqual(['0%', '<0.1%', '1.2%', '15%']);
-	expect([0, 0.005, 0.02, 0.9].map(stepOf)).toEqual([0, 1, 2, 5]);
+	expect([0, 0.005, 0.02, 0.15, 0.25, 0.9].map(stepOf)).toEqual([0, 1, 2, 4, 5, 6]);
 });
 
 describe('words and shapes', () => {

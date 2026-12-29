@@ -14,7 +14,7 @@ export const HELP = {
 		text: [
 			'A share counts the places in OpenStreetMap that say what they serve.',
 			'One place can serve several cuisines, so shares add up to more than 100%.',
-			'Pick a cuisine to see it on the map.'
+			'The grey bar counts places marked regional or local.'
 		],
 		more: true
 	},
@@ -22,7 +22,7 @@ export const HELP = {
 		title: 'What stands out',
 		text: [
 			'Each dot is a cuisine; above the dashed line it is more common here than in the average country.',
-			'Pick a dot to see that cuisine on the map.'
+			'Home cuisine is left out of the headline: it stands out in most countries.'
 		],
 		more: true
 	}

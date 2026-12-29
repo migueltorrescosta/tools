@@ -28,6 +28,8 @@
 		averageShares,
 		cuisineOptions,
 		foldRows,
+		headliners,
+		openingCuisine,
 		formatShare,
 		MIN_TAGGED,
 		profileOf,
@@ -114,8 +116,7 @@
 		if (busy) return;
 		void ask();
 		await tick();
-		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		statusBox?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+		statusBox?.scrollIntoView({ block: 'nearest', behavior: scrolling() });
 	}
 
 	function wait(seconds: number, waits: number) {
@@ -148,10 +149,14 @@
 		/** Show the country's own cuisine in the bars and the plot. */
 		home: boolean;
 	}
-	let start: View = { country: 'DE', cuisine: 'pizza', scope: 'all', home: true };
+	// No cuisine until the data arrives, unless the link names one: see `openingCuisine`.
+	let start: View = { country: 'DE', cuisine: '', scope: 'all', home: true };
 	let v = $state<View>({ ...start });
 
 	const data = $derived(saved?.data);
+	$effect(() => {
+		if (data && !v.cuisine) v.cuisine = openingCuisine(data, v.country, v.scope);
+	});
 	const shown = $derived(data ? shownCountries(data, v.scope) : []);
 	const averages = $derived(data ? averageShares(data, v.scope) : new Map<string, number>());
 	const profile = $derived(data ? profileOf(data, averages, v.country, v.scope) : null);
@@ -170,7 +175,10 @@
 		// A cuisine too rare for the list can still be picked from a country's own.
 		return options.some((o) => o.value === v.cuisine)
 			? options
-			: [{ value: v.cuisine, label: cuisineLabel(v.cuisine) }, ...options];
+			: [
+					{ value: v.cuisine, label: v.cuisine ? cuisineLabel(v.cuisine) : 'No data yet' },
+					...options
+				];
 	});
 	const SCOPES: { value: Scope; label: string }[] = [
 		{ value: 'all', label: 'All' },
@@ -181,24 +189,37 @@
 	const name = $derived(inSentence(v.country));
 	const kind = $derived(v.scope === 'all' ? 'places' : 'independent places');
 
+	/** Home cuisine nearly always stands out most, so the headline says when it passes it over. */
 	const headline = $derived.by(() => {
+		const names = headliners(profile).map(shortLabel).join(', ');
 		if (!profile) return `What stands out in ${name}`;
-		const [a, b] = profile.distinctive.map((r) => shortLabel(r.id));
-		if (!a) return `Nothing stands out in ${name}`;
-		return `${b ? `${a} and ${b} stand` : `${a} stands`} out in ${name}`;
+		if (!names) return `Nothing stands out in ${name}`;
+		return v.home && profile.home
+			? `Stands out besides home cuisine: ${names}`
+			: `Stands out in ${name}: ${names}`;
 	});
 	/** Tagged places of a country with too few of them; null when the answer has no such country. */
 	const taggedHere = $derived.by(() => {
 		const c = data?.[v.country];
 		return c ? c.tagged[0] - (v.scope === 'all' ? 0 : c.tagged[1]) : null;
 	});
-	const bars = $derived(
-		(profile?.cuisines ?? [])
+	const bars = $derived.by(() => {
+		if (!profile) return [];
+		const rows = profile.cuisines
 			.filter((r) => v.home || !r.home)
-			.slice(0, 10)
-			.map((r) => ({ id: r.id, label: r.label, share: r.share, note: r.home ? 'home' : undefined }))
-	);
-	const dots = $derived(profile ? scatterRows(profile, { home: v.home, chosen: v.cuisine }) : []);
+			.map((r) => ({ ...r, note: r.home ? 'home' : undefined, plain: false }));
+		const { share, places } = profile.unnamed;
+		// Cooking without a name: its share matters beside the others, but there is nothing to pick.
+		const unnamed = { id: 'unnamed', label: 'Regional or local', share, plain: true };
+		return [...(places ? [unnamed] : []), ...rows].sort((a, b) => b.share - a.share).slice(0, 10);
+	});
+	/** The cuisines whose dots always have their label. */
+	const named = $derived([
+		...new Set(
+			[v.cuisine, ...headliners(profile)].filter((id) => profile?.cuisines.some((r) => r.id === id))
+		)
+	]);
+	const dots = $derived(profile ? scatterRows(profile, { home: v.home, named }) : []);
 
 	const cuisine = $derived(cuisineLabel(v.cuisine));
 	const topCountries = $derived(
@@ -207,6 +228,11 @@
 			.slice(0, 10)
 			.map((r) => ({ id: r.cc, label: countryName(r.cc), share: r.share }))
 	);
+	/** Places in the first country that say what they serve. */
+	const topTagged = $derived.by(() => {
+		const c = topCountries.length ? data?.[topCountries[0].id] : undefined;
+		return c ? c.tagged[0] - (v.scope === 'all' ? 0 : c.tagged[1]) : 0;
+	});
 	const readout = (cc: string): [string, string] => {
 		const share = shareBy.get(cc);
 		return [countryName(cc), share === undefined ? 'not enough data' : formatShare(share)];
@@ -221,7 +247,7 @@
 		const url = new URL(window.location.href);
 		url.search = new URLSearchParams({
 			c: v.country,
-			cuisine: v.cuisine,
+			...(v.cuisine ? { cuisine: v.cuisine } : {}),
 			...(v.scope === 'independent' ? { places: v.scope } : {}),
 			...(v.home ? {} : { home: 'out' })
 		}).toString();
@@ -238,6 +264,16 @@
 			return start.country;
 		}
 	}
+
+	/** On one column the charts about the country are far above the list of countries. */
+	let countryCharts = $state<HTMLElement>();
+	function pickFromList(cc: string) {
+		v.country = cc;
+		if (matchMedia('(min-width: 64rem)').matches) return;
+		countryCharts?.scrollIntoView({ block: 'start', behavior: scrolling() });
+	}
+	const scrolling = () =>
+		matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
 	onMount(() => {
 		start = { ...start, country: guessCountry() };
@@ -284,9 +320,9 @@
 {/snippet}
 
 <!-- The same page before the data arrives, with its places kept, so nothing jumps. -->
-{#snippet empty()}
+{#snippet empty(kind: 'rows' | 'axes')}
 	<p class="sub">&nbsp;</p>
-	<div class="rows" aria-hidden="true"></div>
+	<div class={kind} class:blank={status.kind === 'failed'} aria-hidden="true"></div>
 {/snippet}
 
 <div class="container page" data-hydrated={hydrated || undefined}>
@@ -306,6 +342,7 @@
 			<Panel>
 				<div class="settings">
 					<Select label="Country" options={countryOptions} bind:value={v.country} />
+					<Select label="Cuisine on the map" options={cuisines} bind:value={v.cuisine} />
 					<SegmentedControl
 						legend="Places"
 						options={SCOPES}
@@ -315,13 +352,12 @@
 					<label class="switch">
 						<input type="checkbox" role="switch" bind:checked={v.home} />Show home cuisine
 					</label>
-					<Select label="Cuisine on the map" options={cuisines} bind:value={v.cuisine} />
 				</div>
 
 				<WorldMap
 					shares={shareBy}
 					chosen={v.country}
-					label="World map of the share of tagged {kind} serving {cuisine}. The list of the highest shares is below."
+					label="World map of the share of {kind} serving {cuisine}, among those that say what they serve. The list of the highest shares is below."
 					onpick={(cc) => (v.country = cc)}
 					{readout}
 					over={data ? undefined : message}
@@ -338,9 +374,9 @@
 								data-testid="map-answer"
 							>
 								{#if topCountries.length}
-									{formatShare(topCountries[0].share)} of tagged {kind} there serve it, {formatShare(
-										averages.get(v.cuisine) ?? 0
-									)} in the average country.
+									{formatShare(topCountries[0].share)} of the {n(topTagged)}
+									{kind} there that say what they serve; {formatShare(averages.get(v.cuisine) ?? 0)} in
+									the average country.
 								{:else}
 									No country with enough data has it.
 								{/if}
@@ -362,7 +398,7 @@
 							</Answer>
 						</div>
 					{:else}
-						<section data-testid="common">
+						<section data-testid="common" bind:this={countryCharts}>
 							<div class="titled">
 								<h2>Most common in {name}</h2>
 								<Info topic={HELP.shares} />
@@ -373,9 +409,7 @@
 											>Home cuisine: {profile.home.label}
 											{formatShare(profile.home.share)}</span
 										>{/if}
-									{#if profile.unnamed.places}<span data-testid="unnamed"
-											>Tagged regional or local: {formatShare(profile.unnamed.share)}</span
-										>{/if}
+									<span class="hint">Pick a cuisine to map it</span>
 								</p>
 								<ShareBars
 									rows={bars}
@@ -383,9 +417,9 @@
 									onpick={(id) => (v.cuisine = id)}
 									label="Most common cuisines in {name}"
 								/>
-							{:else}{@render empty()}{/if}
+							{:else}{@render empty('rows')}{/if}
 						</section>
-						<section data-testid="scatter">
+						<section class="standout" data-testid="scatter">
 							<div class="titled">
 								<h2 data-testid={profile ? 'answer' : undefined}>{headline}</h2>
 								<Info topic={HELP.distinctive} />
@@ -393,24 +427,25 @@
 							{#if profile}
 								<CuisineScatter
 									rows={dots}
+									named={named.length}
 									chosen={v.cuisine}
 									country={name}
 									onpick={(id) => (v.cuisine = id)}
 								/>
-							{:else}{@render empty()}{/if}
+							{:else}{@render empty('axes')}{/if}
 						</section>
 					{/if}
 					<section data-testid="top-countries">
-						<h2>Highest shares of {shortLabel(v.cuisine)}</h2>
+						<h2>Highest shares{v.cuisine ? ` of ${shortLabel(v.cuisine)}` : ''}</h2>
 						{#if data}
 							<p class="sub">Average country: {formatShare(averages.get(v.cuisine) ?? 0)}</p>
 							<ShareBars
 								rows={topCountries}
 								chosen={v.country}
-								onpick={(cc) => (v.country = cc)}
+								onpick={pickFromList}
 								label="Countries with the highest shares"
 							/>
-						{:else}{@render empty()}{/if}
+						{:else}{@render empty('rows')}{/if}
 					</section>
 				</div>
 
@@ -444,7 +479,8 @@
 					Volunteers map restaurants and fast-food places in OpenStreetMap and tag what they serve.
 					Many places have no such tag, and in some countries most have none, so the shares show
 					what is mapped, not what people eat. A country appears once {MIN_TAGGED} places are tagged.
-					“Regional” and “local” often mean home cooking, but do not say so, so no chart ranks them.
+					“Regional” and “local” often mean home cooking, but do not say so, so they share a grey bar
+					that cannot be picked.
 				</p>
 				<p>
 					What stands out compares a cuisine’s share with its average over the countries shown, each
@@ -489,6 +525,16 @@
 	/* A long word, "(Buschenschank)", at large text sizes. */
 	.page :global(.ui-answer-headline) {
 		overflow-wrap: anywhere;
+	}
+
+	/* Phones: a smaller headline under the map, so that its place can be kept while waiting. */
+	@media (max-width: 40rem) {
+		.screen :global(.ui-answer-headline) {
+			font-size: var(--text-lg);
+		}
+		.screen :global(.ui-answer-text) {
+			font-size: var(--text-sm);
+		}
 	}
 
 	.settings :global(.ui-options) {
@@ -562,6 +608,21 @@
 		margin: 0;
 		font-size: var(--text-xs);
 		color: var(--text-muted);
+	}
+	.sub .hint {
+		font-size: inherit;
+	}
+	/* The plot to come. */
+	.axes {
+		flex: 1;
+		min-height: 13rem;
+		margin: 16px 4px 32px 36px;
+		border: solid color-mix(in oklab, var(--text-muted) 25%, transparent);
+		border-width: 0 0 1px 1px;
+	}
+	/* After a failure nothing is on its way: the place stays, the promise goes. */
+	.blank {
+		visibility: hidden;
 	}
 	/* The rows to come. */
 	.rows {
@@ -666,6 +727,15 @@
 			flex-wrap: nowrap;
 			margin-left: var(--sp-2);
 		}
+		.axes {
+			min-height: 0;
+		}
+		/* The lists set the height of the row; the plot takes it, whatever its headline needs. So the
+		   map keeps its size from country to country. */
+		.standout {
+			height: 0;
+			min-height: 100%;
+		}
 		.charts {
 			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 0.95fr);
 			gap: 24px;
@@ -677,8 +747,15 @@
 			justify-content: space-between;
 		}
 	}
+	/* One line each: a hint without room goes, and the lists keep their place. */
+	@media (min-width: 75rem) {
+		.sub {
+			height: 1.55em;
+			overflow: hidden;
+		}
+	}
 	/* As many rows as ShareBars shows. */
-	@media (min-width: 64rem) and (max-height: 62rem) {
+	@media (min-width: 64rem) and (max-height: 57.99rem) {
 		.page {
 			--rows: 8;
 		}
