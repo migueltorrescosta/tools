@@ -147,6 +147,17 @@ describe('shares', () => {
 		expect(rare(10_000, 49)).not.toContain('tibetan');
 		expect(rare(10_000, 50)).toContain('tibetan');
 	});
+	it('takes chains out of home cuisine and of regional and local too', () => {
+		const d = foldRows([
+			row('DE', 'german', 100, 30),
+			row('DE', 'regional', 50, 20),
+			row('DE', 'local', 10, 5),
+			row('DE', 'pizza', 300)
+		]);
+		const p = profileOf(d, averageShares(d, 'independent'), 'DE', 'independent')!;
+		expect(p.home).toMatchObject({ places: 70, share: 70 / 405 });
+		expect(p.unnamed).toEqual({ places: 35, share: 35 / 405 });
+	});
 	it('does not let a few rare places win', () => {
 		const d = foldRows([
 			row('DE', 'pizza', 5000),

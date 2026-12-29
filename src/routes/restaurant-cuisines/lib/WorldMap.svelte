@@ -154,8 +154,8 @@
 		width: 100%;
 		height: auto;
 	}
-	/* Beside the country lists the map takes the height they leave, and the readout sits in the
-	   empty Pacific. */
+	/* Beside the country lists the map takes the height they leave, and with room to spare the
+	   readout sits in the empty Pacific. */
 	@media (min-width: 64rem) {
 		.wrap {
 			flex: 1;
@@ -166,21 +166,30 @@
 			flex: 1;
 			min-height: 260px;
 		}
+		/* The readout has the line under the map. */
 		svg {
 			position: absolute;
 			inset: 0;
-			height: 100%;
+			height: calc(100% - 1.5rem);
 		}
 		.readout {
 			position: absolute;
 			left: 0;
 			bottom: 0;
-			flex-direction: column;
-			gap: 0;
-			max-width: 9.5rem;
 			margin: 0;
 			line-height: 1.3;
 			pointer-events: none;
+		}
+	}
+	/* Narrower, a readout in the Pacific would run into South America. */
+	@media (min-width: 75rem) {
+		svg {
+			height: 100%;
+		}
+		.readout {
+			flex-direction: column;
+			gap: 0;
+			max-width: 9.5rem;
 		}
 		.readout strong {
 			font-size: var(--text-lg);

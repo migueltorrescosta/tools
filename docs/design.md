@@ -44,3 +44,7 @@ How tools.mptc.uk looks and why. The owner chose this look in November 2026 from
 - **How it works** (`details.how`, `id="how"`, styled in `base.css`) is a quiet link at the end of the last box. It holds the method in at most three short paragraphs, the credits and the blog links. References stay open below it, each note at most 12 words.
 - **Destructive actions are quiet:** Clear is grey until it is hovered or armed.
 - **Touch:** controls are 36px, and 44px under a coarse pointer (`--control-h`).
+
+## Exceptions
+
+- **What Restaurants Serve** (owner, 2026-12-29: the tool fits one HD screen). From 64rem wide its boxes span the window, up to 120rem, with 8px and 16px of padding, or 20px and 24px in a window at least 56rem high. Its list rows are 24px or 30px high there, and 40px on a phone instead of 44. Its panels have no titles: their answers are the headings.

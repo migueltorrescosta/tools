@@ -76,8 +76,6 @@ export function splitCuisines(raw: string): string[] {
 
 const LABELS = new Map(
 	Object.entries({
-		regional: 'Regional (unnamed)',
-		local: 'Local (unnamed)',
 		friture: 'Fries shop (friture)',
 		heuriger: 'Wine tavern (Heuriger)',
 		buschenschank: 'Farm tavern (Buschenschank)',

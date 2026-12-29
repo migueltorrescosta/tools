@@ -99,6 +99,15 @@
 		statusBox?.focus();
 	}
 
+	/** The message can be a phone's page away from the button: bring it into view. */
+	async function refresh() {
+		if (busy) return;
+		void ask();
+		await tick();
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		statusBox?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+	}
+
 	function wait(seconds: number, waits: number) {
 		const until = Date.now() + seconds * 1000;
 		status = { kind: 'waiting', seconds };
@@ -267,7 +276,7 @@
 				Data: QLever, University of Freiburg, {day(saved.at)}.
 				<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
 			</p>
-			<Button variant="link" aria-disabled={busy} onclick={() => busy || ask()}>Refresh</Button>
+			<Button variant="link" aria-disabled={busy} onclick={refresh}>Refresh</Button>
 		{/if}
 		<details class="how" id="how" data-testid="how">
 			<summary>How it works</summary>
@@ -334,10 +343,9 @@
 				<div tabindex="-1" bind:this={answerBox}>
 					<Answer {headline} level={2} data-testid="answer">
 						{#if profile}
-							Shares are of the {n(profile.tagged)}
-							{v.scope === 'all' ? 'places' : 'independents'} ({formatShare(
-								profile.tagged / profile.places
-							)}) that say what they serve.
+							{formatShare(profile.tagged / profile.places)} of
+							{v.scope === 'all' ? 'places' : 'independents'} say what they serve; shares are of those
+							{n(profile.tagged)}.
 						{:else if taggedHere === null}
 							The data server has no figures for it.
 						{:else}
@@ -358,7 +366,7 @@
 							{/if}
 							{#if profile.unnamed.places}
 								<p data-testid="unnamed">
-									Regional or local, not named:
+									Tagged regional or local:
 									<strong>{formatShare(profile.unnamed.share)}</strong>
 								</p>
 							{/if}
@@ -451,6 +459,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--sp-3);
+	}
+	/* A long word, "(Buschenschank)", at large text sizes. */
+	.page :global(.ui-answer-headline) {
+		overflow-wrap: anywhere;
 	}
 	.boxes {
 		display: grid;
@@ -612,9 +624,6 @@
 		.boxes.busy {
 			grid-template-rows: auto 1fr;
 		}
-		.boxes.busy > :global(:first-child) {
-			grid-column: 2;
-		}
 		.boxes.busy > :global(:nth-child(2)) {
 			grid-column: 1;
 			grid-row: 1 / 3;
@@ -630,7 +639,7 @@
 			align-items: end;
 		}
 	}
-	@media (min-width: 64rem) and (min-height: 54rem) {
+	@media (min-width: 64rem) and (min-height: 56rem) {
 		.page {
 			--row: 30px;
 			--pad: 20px 24px 12px;

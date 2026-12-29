@@ -44,7 +44,7 @@ test('Restaurants - a country’s common and distinctive cuisines, home cuisine 
 	await expect(common).toContainText('Pizza');
 	await expect(common.getByRole('button', { name: /^German/ })).toHaveCount(0);
 	await expect(page.getByTestId('distinctive')).toContainText('Greek');
-	await expect(page.getByTestId('unnamed')).toContainText(/^Regional or local, not named: 1\d%$/);
+	await expect(page.getByTestId('unnamed')).toContainText(/^Tagged regional or local: 1\d%$/);
 	for (const list of ['common', 'distinctive'])
 		await expect(
 			page.getByTestId(list).getByRole('button', { name: /Regional|Local/ })
@@ -74,9 +74,13 @@ test('Restaurants - the lists and the map drive each other', async ({ page }) =>
 test('Restaurants - independents change the count and what it is a share of', async ({ page }) => {
 	await answerFromRecording(page);
 	await open(page, '?c=GB');
-	await expect(page.getByTestId('answer')).toContainText('57,627 places (73%)');
+	await expect(page.getByTestId('answer')).toContainText(
+		'73% of places say what they serve; shares are of those 57,627.'
+	);
 	await page.getByRole('radio', { name: 'Independent only' }).check();
-	await expect(page.getByTestId('answer')).toContainText('42,743 independents (67%)');
+	await expect(page.getByTestId('answer')).toContainText(
+		'67% of independents say what they serve; shares are of those 42,743.'
+	);
 	await expect(page).toHaveURL(/places=independent/);
 });
 
@@ -251,12 +255,17 @@ const boxes = (page: Page) =>
 					return r.bottom > bottom + 1 || r.right > right + 1;
 				});
 			}),
+			/** The drawn map, not its box. */
+			map: document.querySelector('[data-testid="world-map"] svg')!.getBoundingClientRect().height,
 			sideways: document.documentElement.scrollWidth > window.innerWidth
 		};
 	});
 
 for (const [width, height, row] of [
 	[1280, 720, 24],
+	// Either side of the step to roomier rows.
+	[1280, 895, 24],
+	[1280, 896, 30],
 	[1920, 950, 30]
 ])
 	test(`Restaurants - every country fits one ${width}×${height} screen`, async ({ page }) => {
@@ -274,13 +283,14 @@ for (const [width, height, row] of [
 			);
 		// Bosnia and Herzegovina and Austria are here for their long names: of all countries in the
 		// live answer, none needed more height.
-		expect(shown).toEqual(expect.arrayContaining(['AT', 'BA', 'DE', 'GB']));
+		expect(shown).toEqual(expect.arrayContaining(['AT', 'BA', 'BD', 'DE', 'GB', 'HK', 'TZ']));
 		for (const scope of ['All', 'Independent only']) {
 			await page.getByRole('radio', { name: scope }).check();
 			for (const cc of shown) {
 				await country(page).selectOption(cc);
-				const { end, spill, sideways } = await boxes(page);
+				const { end, spill, sideways, map } = await boxes(page);
 				expect(end, `${cc}, ${scope}`).toBeLessThanOrEqual(height);
+				expect(map, `${cc}, ${scope}`).toBeGreaterThanOrEqual(260);
 				expect([spill, sideways], `${cc}, ${scope}`).toEqual([false, false]);
 			}
 		}
@@ -314,3 +324,134 @@ for (const [what, width, height] of [
 		await page.getByTestId('how').scrollIntoViewIfNeeded();
 		expect((await boxes(page)).spill).toBe(false);
 	});
+
+test('Restaurants - bars and marks match their numbers, on one scale across both lists', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await answerFromRecording(page);
+	await open(page, '?c=NL');
+	await expect(page.getByTestId('answer')).toBeVisible();
+	for (const cc of ['NL', 'PT', 'DE']) {
+		await country(page).selectOption(cc);
+		const rows = await page
+			.locator('[data-testid="common"] li, [data-testid="distinctive"] li')
+			.evaluateAll((all) =>
+				all.map((li) => {
+					const track = li.querySelector('.track')!.getBoundingClientRect();
+					const at = (x: number) => (x - track.left) / track.width;
+					const [share, average] = [...li.querySelectorAll('.num')].map((n) =>
+						Number(/([\d.]+)%/.exec(n.textContent!)![1])
+					);
+					return {
+						name: li.querySelector('.name')!.textContent,
+						edges: [track.left, track.right].map(Math.round),
+						share,
+						average,
+						bar: at(li.querySelector('.bar')!.getBoundingClientRect().right),
+						mark: average && at(li.querySelector('.mark')!.getBoundingClientRect().left)
+					};
+				})
+			);
+		expect(rows).toHaveLength(16);
+		const full = Math.max(...rows.map((r) => r.share));
+		for (const { name, edges, share, average, bar, mark } of rows) {
+			const what = `${cc}, ${name}`;
+			expect(edges, what).toEqual(rows[0].edges);
+			// The numbers are rounded, the longest bar's too, and no bar is shorter than 2px.
+			const slack = (shown: number) => 0.15 + 0.04 * shown + (shown >= 10 ? 0.5 : 0);
+			expect(Math.abs(bar * full - share), what).toBeLessThan(slack(share));
+			if (average) expect(Math.abs(mark! * full - average), what).toBeLessThan(slack(average));
+		}
+		expect(rows.filter((r) => r.average !== undefined)).toHaveLength(8);
+	}
+});
+
+test('Restaurants - the ten highest shares are ten countries, highest first', async ({ page }) => {
+	await answerFromRecording(page);
+	await open(page);
+	const rows = page.getByTestId('top-countries').getByRole('button');
+	await expect(rows).toHaveCount(10);
+	const texts = await rows.allTextContents();
+	expect(new Set(texts.map((x) => x.replace(/[\d.<]+%.*/s, '').trim())).size).toBe(10);
+	const shares = texts.map((x) => Number(/([\d.]+)%/.exec(x)![1]));
+	expect(shares).toEqual([...shares].sort((a, b) => b - a));
+});
+
+test('Restaurants - the map reads out the country under the pointer', async ({ page }) => {
+	await answerFromRecording(page);
+	await open(page);
+	const readout = page.getByTestId('readout');
+	await expect(readout).toContainText('Germany');
+	await page.locator('path[data-cc="US"]').hover();
+	await expect(readout).toContainText(/United States.*\d%/);
+	await page.getByRole('heading', { name: /stand out/ }).hover();
+	await expect(readout).toContainText('Germany');
+});
+
+for (const width of [1024, 1100, 1199, 1200, 1280])
+	test(`Restaurants - at ${width}px wide the map's readout covers no country`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 720 });
+		await answerFromRecording(page);
+		await open(page, '?c=BA');
+		await expect(page.getByTestId('readout')).toContainText('Bosnia');
+		const under = await page.getByTestId('readout').evaluate((p) => {
+			const hit = new Set<string>();
+			for (const part of p.querySelectorAll('span:not(.sr-only), strong')) {
+				const text = document.createRange();
+				text.selectNodeContents(part);
+				for (const { left, right, top, bottom } of text.getClientRects())
+					for (let x = left; x <= right; x += 3)
+						for (let y = top; y <= bottom; y += 3)
+							for (const el of document.elementsFromPoint(x, y))
+								if (el instanceof SVGElement && el.dataset.cc) hit.add(el.dataset.cc);
+			}
+			return [...hit];
+		});
+		expect(under).toEqual([]);
+	});
+
+test('Restaurants - a failed refresh sits over the map and still fits one screen', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await answerFromRecording(page);
+	await open(page);
+	await expect(page.getByTestId('answer')).toBeVisible();
+	await page.unroute(QLEVER);
+	await answer(page, 503, '');
+	await page.getByRole('button', { name: 'Refresh' }).click();
+	await expect(page.getByRole('alert')).toBeVisible();
+	const box = (id: string) =>
+		page.locator('.ui-panel', { has: page.getByTestId(id) }).boundingBox();
+	const [message, lists, map] = [await box('status'), await box('common'), await box('world-map')];
+	expect(message!.x).toBeCloseTo(map!.x, 0);
+	expect(message!.y).toBeCloseTo(lists!.y, 0);
+	expect(message!.y + message!.height).toBeLessThan(map!.y);
+	expect(lists!.x + lists!.width).toBeLessThan(map!.x);
+	expect((await boxes(page)).end).toBeLessThanOrEqual(720);
+});
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const)
+	test(`Restaurants - on a phone Refresh brings its message into view (${reducedMotion})`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.emulateMedia({ reducedMotion });
+		await answerFromRecording(page);
+		await open(page);
+		await expect(page.getByTestId('answer')).toBeVisible();
+		await page.unroute(QLEVER);
+		await page.route(QLEVER, () => {});
+		await page.getByRole('button', { name: 'Refresh' }).click();
+		await expect(page.getByTestId('status')).toBeInViewport({ ratio: 1 });
+	});
+
+test('Restaurants - at 200% text a phone does not scroll sideways', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await answerFromRecording(page);
+	await open(page, '?c=AT&cuisine=buschenschank');
+	await expect(page.getByTestId('map-answer')).toContainText('(Buschenschank)');
+	await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+	expect((await boxes(page)).sideways).toBe(false);
+});
