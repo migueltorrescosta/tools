@@ -6,9 +6,9 @@ export const HELP = {
 		title: 'Reading the shares',
 		text: [
 			'A share counts the places in OpenStreetMap that say what they serve.',
-			'One place can serve several cuisines, so shares add up to more than 100%.'
+			'One place can serve several cuisines, so shares add up to more than 100%.',
+			'Pick a cuisine to see it on the map.'
 		],
-		points: ['Regional, local: mapped without naming the cuisine'],
 		more: true
 	},
 	distinctive: {

@@ -44,11 +44,15 @@ test('Restaurants - a country’s common and distinctive cuisines, home cuisine 
 	await expect(common).toContainText('Pizza');
 	await expect(common.getByRole('button', { name: /^German/ })).toHaveCount(0);
 	await expect(page.getByTestId('distinctive')).toContainText('Greek');
-	await expect(page.getByTestId('distinctive')).not.toContainText('Regional');
+	await expect(page.getByTestId('unnamed')).toContainText(/^Regional or local, not named: 1\d%$/);
+	for (const list of ['common', 'distinctive'])
+		await expect(
+			page.getByTestId(list).getByRole('button', { name: /Regional|Local/ })
+		).toHaveCount(0);
 	await expect(
 		page.getByRole('link', { name: '© OpenStreetMap contributors' }).first()
 	).toHaveAttribute('href', 'https://www.openstreetmap.org/copyright');
-	await expect(page.getByText('University of Freiburg')).toBeVisible();
+	await expect(page.getByText('University of Freiburg').first()).toBeVisible();
 });
 
 test('Restaurants - the lists and the map drive each other', async ({ page }) => {
@@ -58,7 +62,7 @@ test('Restaurants - the lists and the map drive each other', async ({ page }) =>
 		.getByTestId('distinctive')
 		.getByRole('button', { name: /^Greek/ })
 		.click();
-	await expect(page.getByLabel('Cuisine', { exact: true })).toHaveValue('greek');
+	await expect(page.getByLabel('Cuisine on the map')).toHaveValue('greek');
 	await expect(page.getByTestId('map-answer')).toContainText('Greek: most common in Germany');
 	await page.locator('[data-cc="US"]').first().click();
 	await expect(country(page)).toHaveValue('US');
@@ -70,9 +74,9 @@ test('Restaurants - the lists and the map drive each other', async ({ page }) =>
 test('Restaurants - independents change the count and what it is a share of', async ({ page }) => {
 	await answerFromRecording(page);
 	await open(page, '?c=GB');
-	await expect(page.getByTestId('answer')).toContainText('79,290 places');
+	await expect(page.getByTestId('answer')).toContainText('57,627 places (73%)');
 	await page.getByRole('radio', { name: 'Independent only' }).check();
-	await expect(page.getByTestId('answer')).toContainText('64,237 independent places');
+	await expect(page.getByTestId('answer')).toContainText('42,743 independents (67%)');
 	await expect(page).toHaveURL(/places=independent/);
 });
 
@@ -80,7 +84,7 @@ test('Restaurants - a country with few tagged places is grey and says so', async
 	await answerFromRecording(page);
 	await open(page, '?c=NG');
 	await expect(page.getByTestId('answer')).toContainText('Not enough data for Nigeria');
-	await expect(page.getByTestId('readout')).toHaveText('Nigeria: not enough data');
+	await expect(page.getByTestId('readout')).toHaveText(/Nigeria.*not enough data/);
 	await expect(page.locator('path[data-cc="NG"]')).toHaveClass(/none/);
 	await expect(page.locator('path[data-cc="DE"]')).not.toHaveClass(/none/);
 });
@@ -113,8 +117,10 @@ test('Restaurants - an old answer stays when refreshing it fails', async ({ page
 	await expect(page.getByTestId('answer')).toContainText('Germany');
 	await page.unroute(QLEVER);
 	await answerFromRecording(page);
-	await page.getByRole('button', { name: 'Try again' }).click();
+	// "Try again" goes away: the focus moves to the message, then to what it was waiting for.
+	await page.getByRole('button', { name: 'Try again' }).press('Enter');
 	await expect(page.getByTestId('status')).toHaveCount(0);
+	expect(await page.evaluate(() => document.activeElement?.textContent)).toContain('Germany');
 });
 
 test('Restaurants - a 429 waits as told, then asks again', async ({ page }) => {
@@ -160,7 +166,7 @@ test('Restaurants - asks for restaurants and fast food, with their cuisine and b
 	expect(query).toContain('Key:brand:wikidata> ?br');
 });
 
-test('Restaurants - Refresh now asks once and keeps the focus', async ({ page }) => {
+test('Restaurants - Refresh asks once and keeps the focus', async ({ page }) => {
 	await answerFromRecording(page);
 	const asks = countAsks(page);
 	await open(page);
@@ -172,7 +178,7 @@ test('Restaurants - Refresh now asks once and keeps the focus', async ({ page })
 		await held;
 		await route.fulfill({ body: RECORDED, headers: { 'Access-Control-Allow-Origin': '*' } });
 	});
-	const refresh = page.getByRole('button', { name: 'Refresh now' });
+	const refresh = page.getByRole('button', { name: 'Refresh' });
 	await refresh.press('Enter');
 	await expect(page.getByTestId('status')).toContainText('Refreshing');
 	await expect(refresh).toBeFocused();
@@ -200,7 +206,7 @@ test('Restaurants - an odd cuisine in the link does not break a saved answer', a
 	await expect(page.getByTestId('answer')).toBeVisible();
 	await open(page, '?c=DE&cuisine=constructor');
 	await expect(page.getByTestId('map-answer')).toContainText('Constructor: not found');
-	await page.getByTestId('common').getByRole('button').first().click();
+	await page.getByTestId('common').getByRole('button', { name: /%/ }).first().click();
 	await expect(page.getByTestId('map-answer')).toContainText('most common in');
 });
 
@@ -224,4 +230,87 @@ test('Restaurants - outage, timeout and a bad answer each say what happened', as
 		await expect(page.getByRole('alert')).toContainText(text);
 		await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 	}
+	await page.unroute(QLEVER);
+	await page.route(QLEVER, () => {});
+	await page.getByRole('button', { name: 'Try again' }).press('Enter');
+	await expect(page.getByTestId('status')).toContainText('Counting restaurants');
+	await expect(page.getByTestId('status')).toBeFocused();
 });
+
+/** Where the lowest box ends, and whether anything in a box runs out of it or off the page. */
+const boxes = (page: Page) =>
+	page.evaluate(() => {
+		const all = [...document.querySelectorAll('.ui-panel')];
+		return {
+			end: Math.max(...all.map((box) => box.getBoundingClientRect().bottom)),
+			spill: all.some((box) => {
+				const { bottom, right } = box.getBoundingClientRect();
+				return [...box.querySelectorAll('button, p, h2, h3, select, summary, svg')].some((el) => {
+					if (!el.checkVisibility()) return false; // Inside the closed How it works.
+					const r = el.getBoundingClientRect();
+					return r.bottom > bottom + 1 || r.right > right + 1;
+				});
+			}),
+			sideways: document.documentElement.scrollWidth > window.innerWidth
+		};
+	});
+
+for (const [width, height, row] of [
+	[1280, 720, 24],
+	[1920, 950, 30]
+])
+	test(`Restaurants - every country fits one ${width}×${height} screen`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await answerFromRecording(page);
+		await open(page, '?c=AT&cuisine=buschenschank');
+		await expect(page.getByTestId('answer')).toBeVisible();
+		await expect(page.getByLabel('Cuisine on the map')).toHaveValue('buschenschank');
+		const shown = await country(page)
+			.locator('option')
+			.evaluateAll((all) =>
+				all
+					.filter((o) => !o.textContent!.includes('not enough data'))
+					.map((o) => (o as HTMLOptionElement).value)
+			);
+		// Bosnia and Herzegovina and Austria are here for their long names: of all countries in the
+		// live answer, none needed more height.
+		expect(shown).toEqual(expect.arrayContaining(['AT', 'BA', 'DE', 'GB']));
+		for (const scope of ['All', 'Independent only']) {
+			await page.getByRole('radio', { name: scope }).check();
+			for (const cc of shown) {
+				await country(page).selectOption(cc);
+				const { end, spill, sideways } = await boxes(page);
+				expect(end, `${cc}, ${scope}`).toBeLessThanOrEqual(height);
+				expect([spill, sideways], `${cc}, ${scope}`).toEqual([false, false]);
+			}
+		}
+		await country(page).selectOption('DE');
+		await page.getByRole('radio', { name: 'All', exact: true }).check();
+		for (const [list, rows] of [
+			['common', 8],
+			['distinctive', 8]
+		] as const) {
+			const buttons = page.getByTestId(list).getByRole('button', { name: /%/ });
+			await expect(buttons).toHaveCount(rows);
+			expect((await buttons.first().boundingBox())!.height).toBe(row);
+		}
+	});
+
+for (const [what, width, height] of [
+	['at 200% zoom', 640, 360],
+	['on a short window', 1280, 480],
+	['on a phone', 390, 844]
+] as const)
+	test(`Restaurants - ${what} the page scrolls and cuts nothing off`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await answerFromRecording(page);
+		await open(page, '?c=AT&cuisine=buschenschank');
+		await expect(page.getByTestId('answer')).toBeVisible();
+		const { end, spill, sideways } = await boxes(page);
+		expect(end).toBeGreaterThan(height);
+		expect([spill, sideways]).toEqual([false, false]);
+		await page.getByText('How it works').click();
+		await expect(page.getByText('Overseas territories count')).toBeVisible();
+		await page.getByTestId('how').scrollIntoViewIfNeeded();
+		expect((await boxes(page)).spill).toBe(false);
+	});

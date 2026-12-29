@@ -53,6 +53,18 @@ describe('foldRows', () => {
 	it('counts home cuisine by place', () => {
 		expect(data.DE.home).toEqual([150, 10]);
 	});
+	it('counts a place tagged regional and local once', () => {
+		const { unnamed, cuisines } = foldRows([
+			row('DE', 'regional;local', 30, 3),
+			row('DE', 'regional;pizza', 20),
+			row('DE', 'local', 10)
+		]).DE;
+		expect(unnamed).toEqual([60, 3]);
+		expect([cuisines.regional, cuisines.local]).toEqual([
+			[50, 3],
+			[40, 3]
+		]);
+	});
 	it('drops values too rare to show', () => {
 		expect(data.DE.cuisines.swabian).toBeUndefined();
 	});
@@ -79,10 +91,11 @@ describe('shares', () => {
 		expect([p.places, p.tagged]).toEqual([739, 339]);
 		expect(p.common.find((r) => r.id === 'pizza')).toMatchObject({ places: 100, share: 100 / 339 });
 	});
-	it('keeps home cuisine out of both lists, and regional out of what stands out', () => {
+	it('keeps home cuisine, regional and local out of both lists', () => {
 		const p = profileOf(data, averageShares(data, 'all'), 'DE', 'all')!;
 		expect(p.home).toMatchObject({ label: 'German', places: 150 });
-		expect(p.common.map((r) => r.id)).toEqual(['pizza', 'greek', 'regional']);
+		expect(p.unnamed).toEqual({ places: 40, share: 40 / 499 });
+		expect(p.common.map((r) => r.id)).toEqual(['pizza', 'greek']);
 		expect(p.distinctive.map((r) => r.id)).toEqual(['pizza']);
 	});
 	it('finds nothing for a cuisine named like an object property, also in a saved answer', () => {

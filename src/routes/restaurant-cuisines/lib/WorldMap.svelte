@@ -11,7 +11,7 @@
 		chosen,
 		label,
 		onpick,
-		onpoint
+		readout
 	}: {
 		/** The shown countries' shares; the rest are grey. */
 		shares: ReadonlyMap<string, number>;
@@ -19,9 +19,12 @@
 		/** What the map shows, for screen readers. */
 		label: string;
 		onpick: (cc: string) => void;
-		/** The country under the pointer, or null. */
-		onpoint: (cc: string | null) => void;
+		/** The name and share of the country under the pointer, or of the chosen one. */
+		readout: (cc: string) => [name: string, share: string];
 	} = $props();
+
+	let pointed = $state<string | null>(null);
+	const read = $derived(readout(pointed ?? chosen));
 
 	const shapes = Object.entries(
 		outlines.shapes as Record<string, { d: string; dot?: number[] }>
@@ -48,80 +51,140 @@
 	}));
 </script>
 
-<div class="map" bind:clientWidth={width} data-testid="world-map">
-	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-	<svg
-		viewBox="{LEFT} 0 {RIGHT - LEFT} {outlines.height}"
-		role="img"
-		aria-label={label}
-		onclick={(e) => {
-			const cc = under(e);
-			if (cc) onpick(cc);
-		}}
-		onpointerover={(e) => onpoint(under(e))}
-		onpointerleave={() => onpoint(null)}
-	>
-		{#each shapes as s (s.cc)}
-			<path d={s.d} class={step(s.cc)} data-cc={s.cc} />
-		{/each}
-		<!-- Countries too small to see, once they have a share to show. -->
-		{#each shapes as s (s.cc)}
-			{#if s.dot && shares.has(s.cc)}
-				<circle
-					cx={s.dot[0]}
-					cy={s.dot[1]}
-					r={(width < 600 ? 2.5 : 4) * px}
-					class={step(s.cc)}
-					data-cc={s.cc}
-				/>
+<div class="wrap">
+	<div class="map" bind:clientWidth={width} data-testid="world-map">
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+		<svg
+			viewBox="{LEFT} 0 {RIGHT - LEFT} {outlines.height}"
+			role="img"
+			aria-label={label}
+			onclick={(e) => {
+				const cc = under(e);
+				if (cc) onpick(cc);
+			}}
+			onpointerover={(e) => (pointed = under(e))}
+			onpointerleave={() => (pointed = null)}
+		>
+			{#each shapes as s (s.cc)}
+				<path d={s.d} class={step(s.cc)} data-cc={s.cc} />
+			{/each}
+			<!-- Countries too small to see, once they have a share to show. -->
+			{#each shapes as s (s.cc)}
+				{#if s.dot && shares.has(s.cc)}
+					<circle
+						cx={s.dot[0]}
+						cy={s.dot[1]}
+						r={(width < 600 ? 2.5 : 4) * px}
+						class={step(s.cc)}
+						data-cc={s.cc}
+					/>
+				{/if}
+			{/each}
+			{#if chosenShape}
+				<path d={chosenShape.d} class="chosen" />
+				{#if chosenShape.dot}
+					<circle cx={chosenShape.dot[0]} cy={chosenShape.dot[1]} r={5 * px} class="chosen" />
+				{/if}
 			{/if}
+		</svg>
+		<p class="readout" data-testid="readout">
+			<span>{read[0]}</span><span class="sr-only">: </span><strong>{read[1]}</strong>
+		</p>
+	</div>
+	<ul class="legend" aria-label="Share of tagged places">
+		{#each legend as l (l.i)}
+			<li><span class="swatch s{l.i}"></span>{l.text}</li>
 		{/each}
-		{#if chosenShape}
-			<path d={chosenShape.d} class="chosen" />
-			{#if chosenShape.dot}
-				<circle cx={chosenShape.dot[0]} cy={chosenShape.dot[1]} r={5 * px} class="chosen" />
-			{/if}
-		{/if}
-	</svg>
+		<li><span class="swatch none"></span>Not enough data</li>
+	</ul>
 </div>
-<ul class="legend" aria-label="Share of tagged places">
-	{#each legend as l (l.i)}
-		<li><span class="swatch s{l.i}"></span>{l.text}</li>
-	{/each}
-	<li><span class="swatch none"></span>Not enough data</li>
-</ul>
 
 <style>
-	/* One hue, from the surface through full strength towards the text colour; a country without data is grey. */
+	/* One hue, darker on light and lighter on dark, in even steps of lightness; a country without
+	   data is grey. */
 	.s0 {
 		--shade: color-mix(in oklab, var(--data-1) 5%, var(--surface));
 	}
 	.s1 {
-		--shade: color-mix(in oklab, var(--data-1) 20%, var(--surface));
+		--shade: light-dark(
+			color-mix(in oklab, var(--data-1) 20%, var(--surface)),
+			color-mix(in oklab, var(--data-1) 45%, var(--surface))
+		);
 	}
 	.s2 {
-		--shade: color-mix(in oklab, var(--data-1) 40%, var(--surface));
+		--shade: light-dark(
+			color-mix(in oklab, var(--data-1) 40%, var(--surface)),
+			color-mix(in oklab, var(--data-1) 80%, var(--surface))
+		);
 	}
 	.s3 {
-		--shade: color-mix(in oklab, var(--data-1) 65%, var(--surface));
+		--shade: light-dark(
+			color-mix(in oklab, var(--data-1) 65%, var(--surface)),
+			color-mix(in oklab, var(--data-1) 88%, var(--text))
+		);
 	}
 	.s4 {
-		--shade: var(--data-1);
+		--shade: light-dark(var(--data-1), color-mix(in oklab, var(--data-1) 55%, var(--text)));
 	}
 	.s5 {
-		--shade: color-mix(in oklab, var(--data-1) 60%, var(--text));
+		--shade: light-dark(
+			color-mix(in oklab, var(--data-1) 60%, var(--text)),
+			color-mix(in oklab, var(--data-1) 22%, var(--text))
+		);
 	}
 	.none {
 		--shade: color-mix(in oklab, var(--text-muted) 38%, var(--surface));
 	}
 
+	.wrap {
+		min-width: 0;
+	}
 	.map {
-		margin-top: var(--sp-3);
+		position: relative;
+	}
+	.readout {
+		display: flex;
+		gap: var(--sp-2);
+		margin: var(--sp-1) 0 0;
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
 	}
 	svg {
 		display: block;
 		width: 100%;
 		height: auto;
+	}
+	/* Beside the country lists the map takes the height they leave, and the readout sits in the
+	   empty Pacific. */
+	@media (min-width: 64rem) {
+		.wrap {
+			flex: 1;
+			display: flex;
+			flex-direction: column;
+		}
+		.map {
+			flex: 1;
+			min-height: 260px;
+		}
+		svg {
+			position: absolute;
+			inset: 0;
+			height: 100%;
+		}
+		.readout {
+			position: absolute;
+			left: 0;
+			bottom: 0;
+			flex-direction: column;
+			gap: 0;
+			max-width: 9.5rem;
+			margin: 0;
+			line-height: 1.3;
+			pointer-events: none;
+		}
+		.readout strong {
+			font-size: var(--text-lg);
+		}
 	}
 	path,
 	circle {

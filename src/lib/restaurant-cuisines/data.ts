@@ -10,6 +10,8 @@ export interface Country {
 	tagged: Count;
 	/** Places serving the country's own cuisine, each counted once. */
 	home: Count;
+	/** Places tagged `regional`, `local` or both, each counted once. */
+	unnamed: Count;
 	cuisines: Record<string, Count>;
 }
 /** By ISO alpha-2 code. */
@@ -54,6 +56,7 @@ export function foldRows(rows: Row[]): Dataset {
 			places: zero(),
 			tagged: zero(),
 			home: zero(),
+			unnamed: zero(),
 			cuisines: Object.create(null)
 		});
 		add(country.places, all, branded);
@@ -66,6 +69,7 @@ export function foldRows(rows: Row[]): Dataset {
 		}
 		const home = homeCuisines(cc);
 		if (ids.some((id) => home.includes(id))) add(country.home, all, branded);
+		if (ids.some((id) => UNNAMED.has(id))) add(country.unnamed, all, branded);
 	}
 	// Thousands of one-off values would fill the browser's storage and never show.
 	const keep = new Set([...world].filter(([, n]) => n >= MIN_WORLD).map(([id]) => id));
@@ -108,7 +112,9 @@ export interface Profile {
 	tagged: number;
 	/** The country's own cuisine; null where we know no name for it. */
 	home: { label: string; places: number; share: number } | null;
-	/** The commonest other cuisines, commonest first. */
+	/** Places tagged `regional` or `local`, which name no cuisine. */
+	unnamed: { places: number; share: number };
+	/** The commonest other named cuisines, commonest first. */
 	common: CuisineRow[];
 	/** The other cuisines furthest above their average, furthest first. */
 	distinctive: CuisineRow[];
@@ -127,7 +133,7 @@ export function profileOf(
 	if (tagged < MIN_TAGGED) return null;
 	const own = homeCuisines(cc);
 	const rows = Object.keys(country.cuisines)
-		.filter((id) => !own.includes(id))
+		.filter((id) => !own.includes(id) && !UNNAMED.has(id))
 		.map((id) => ({
 			id,
 			label: cuisineLabel(id),
@@ -142,6 +148,7 @@ export function profileOf(
 	const score = (r: CuisineRow) =>
 		(r.places + 20 * r.average) / (tagged + 20) / (r.average + 0.002);
 	const homePlaces = pick(country.home, scope);
+	const unnamedPlaces = pick(country.unnamed, scope);
 	return {
 		places: pick(country.places, scope),
 		tagged,
@@ -152,9 +159,10 @@ export function profileOf(
 					share: homePlaces / tagged
 				}
 			: null,
+		unnamed: { places: unnamedPlaces, share: unnamedPlaces / tagged },
 		common: rows.slice(0, size),
 		distinctive: rows
-			.filter((r) => !UNNAMED.has(r.id) && r.places >= Math.max(MIN_PLACES, 0.005 * tagged))
+			.filter((r) => r.places >= Math.max(MIN_PLACES, 0.005 * tagged))
 			.filter((r) => score(r) > 1)
 			.sort((a, b) => score(b) - score(a))
 			.slice(0, size)

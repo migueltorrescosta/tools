@@ -17,7 +17,7 @@ const isCount = (x: unknown): x is Count =>
 	Array.isArray(x) && x.length === 2 && x.every(Number.isInteger);
 const isCountry = (x: unknown): x is Country =>
 	isRecord(x) &&
-	[x.places, x.tagged, x.home].every(isCount) &&
+	[x.places, x.tagged, x.home, x.unnamed].every(isCount) &&
 	isRecord(x.cuisines) &&
 	Object.values(x.cuisines).every(isCount);
 

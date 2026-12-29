@@ -26,6 +26,10 @@ describe('parseSaved', () => {
 		['no countries', { at: 5, data: {} }],
 		['a list', { at: 5, data: [] }],
 		['a country without counts', { at: 5, data: { ...data, FR: {} } }],
+		[
+			'an answer saved before unnamed places were counted',
+			{ at: 5, data: { DE: { ...data.DE, unnamed: undefined } } }
+		],
 		['a broken count', { at: 5, data: { DE: { ...data.DE, cuisines: { pizza: [1] } } } }]
 	])('refuses %s', (_, saved) => {
 		expect(parseSaved(saved)).toBeNull();

@@ -15,8 +15,13 @@ One query (`src/lib/restaurant-cuisines/query.ts`) returns places and branded pl
 
 - Shares are of the places tagged with a cuisine. "Independent only" leaves branded places (`brand:wikidata`) out of the count and of the tagged places, and applies the 300-place limit to what is left.
 - A country needs 300 tagged places to be shown.
-- Distinctive: `(n + 20a) / (T + 20) / (a + 0.002)`, with `n` places of `T` tagged and `a` the average share over the shown countries, each weighing the same. A cuisine needs 10 places and 0.5% of the tagged places. `regional` and `local` are left out.
+- Distinctive: `(n + 20a) / (T + 20) / (a + 0.002)`, with `n` places of `T` tagged and `a` the average share over the shown countries, each weighing the same. A cuisine needs 10 places and 0.5% of the tagged places.
+- `regional` and `local` name no cuisine, so both lists leave them out. One line gives their share, a place tagged with both counted once.
 - Home cuisines and spelling variants are listed by hand in `vocabulary.ts`. Raise the version in `store.ts` after changing them: saved answers are already folded.
+
+## The layout
+
+From 64rem wide, two boxes fill the window under the top bar: the country's lists on the left, the map with its ten highest shares on the right. The map takes the height the rest leaves, and a message about the data sits above it. Both lists share one scale. At 1280×720 and 1920×950 every country fits without scrolling (an e2e test holds this); narrower, shorter or zoomed windows scroll.
 
 ## The map
 
