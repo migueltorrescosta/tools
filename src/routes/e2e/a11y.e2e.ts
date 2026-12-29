@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { routes } from '../../lib/routes';
 import { pageIndex } from './search';
+import { answerRecorded, stubMap } from '../near-everything/e2e/recorded';
 import { answerFromRecording } from '../restaurant-cuisines/e2e/recorded';
 
 // Every route, scanned in both themes. Add new tools here.
@@ -32,6 +33,8 @@ const ROUTES = [
 	'/company-trends',
 	'/government-finances',
 	'/restaurant-cuisines',
+	// A searched area: without one there is no shading to scan.
+	'/near-everything?city=Aveiro&area=-8.6645,40.6325,-8.6285,40.6505&near=500:cafe&near=500:library',
 	'/liars-game',
 	'/test-results',
 	'/bandit',
@@ -39,8 +42,12 @@ const ROUTES = [
 	'/model-comparison'
 ];
 
-// Restaurant Cuisines asks a public server; the tests answer for it.
-test.beforeEach(({ page }) => answerFromRecording(page));
+// Two tools ask public servers; the tests answer for them.
+test.beforeEach(async ({ page }, { title }) => {
+	if (title.includes('/near-everything')) await answerRecorded(page);
+	else await answerFromRecording(page);
+	await stubMap(page);
+});
 
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

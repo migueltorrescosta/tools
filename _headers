@@ -14,3 +14,12 @@
 /_app/immutable/workers/simulate.worker-*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval'
+
+# Near Everything: its area worker asks QLever, and MapLibre's worker fetches the map's tiles.
+/_app/immutable/workers/area.worker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; connect-src https://qlever.dev
+
+/_app/immutable/workers/maplibre-gl-worker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; connect-src https://tiles.openfreemap.org

@@ -215,7 +215,26 @@ export const routes: ToolRoute[] = [
 		description: 'The cuisines restaurants serve in each country.',
 		group: 'World data',
 		keywords: ['food', 'openstreetmap', 'osm', 'fast food', 'dishes', 'eating out', 'world map'],
-		related: ['/timelines', '/government-finances']
+		related: ['/near-everything', '/timelines', '/government-finances']
+	},
+	{
+		path: '/near-everything',
+		name: 'Near Everything',
+		emoji: '📍',
+		description: 'The areas of a city within a walk of all you need.',
+		group: 'World data',
+		keywords: [
+			'walkable',
+			'walking distance',
+			'where to live',
+			'neighbourhood',
+			'15 minute city',
+			'openstreetmap',
+			'osm',
+			'amenities',
+			'nearby'
+		],
+		related: ['/restaurant-cuisines', '/split']
 	},
 	{
 		path: '/symbolic-regression',
