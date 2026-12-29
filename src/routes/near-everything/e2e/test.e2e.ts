@@ -176,6 +176,29 @@ test('Near Everything - the kinds box works by keyboard and names its options', 
 	await expect(page).toHaveURL(/near=500%3Ametro/);
 });
 
+test('Near Everything - removing a kind keeps the list closed and the answer in view', async ({
+	page
+}) => {
+	await answerRecorded(page);
+	await open(page);
+	await done(page);
+	const box = kinds(page);
+	const list = page.getByRole('listbox', { name: 'Add a kind of place' });
+	await page.getByRole('button', { name: 'Remove Café' }).press('Enter');
+	await expect(box).toBeFocused();
+	await expect(box).toHaveAttribute('aria-expanded', 'false');
+	await expect(list).toBeHidden();
+	await box.press('ArrowDown');
+	await expect(list).toBeVisible();
+	await box.press('Escape');
+	await page.getByRole('button', { name: 'Remove Pharmacy' }).click();
+	await expect(list).toBeHidden();
+	await page.keyboard.type('caf');
+	await expect(list).toBeVisible();
+	await page.keyboard.press('Enter');
+	await expect(chip(page, 'Café')).toBeVisible();
+});
+
 test('Near Everything - any tag can be typed; a bad one says why', async ({ page }) => {
 	const asked = await answerRecorded(page);
 	await open(page);
@@ -404,6 +427,53 @@ test('Near Everything - a kind that fails is named, and the rest still counts', 
 	await expect(result(page)).not.toContainText('Not counted yet');
 	await expect(status(page).getByRole('alert')).toHaveCount(0);
 });
+
+for (const [width, height] of [
+	[1280, 720],
+	[390, 844]
+])
+	test(`Near Everything - at ${width}×${height} an error leaves room to search elsewhere`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height });
+		await page.route(QLEVER, (route) => {
+			const query = new URLSearchParams(route.request().postData()!).get('query')!;
+			const down = query.includes('"library"');
+			return route.fulfill({
+				status: down ? 502 : 200,
+				body: down ? '' : recordedAnswer(query),
+				headers: { 'Access-Control-Allow-Origin': '*' }
+			});
+		});
+		await open(page);
+		const error = status(page).getByRole('alert');
+		await expect(error).toContainText('Could not load Library.');
+		const search = status(page).getByRole('button', { name: 'Search this area' });
+		await expect(search).toHaveCount(0);
+		const canvas = page.locator('.maplibregl-canvas');
+		await canvas.scrollIntoViewIfNeeded();
+		const at = (await canvas.boundingBox())!;
+		await page.mouse.move(at.x + at.width * 0.7, at.y + at.height * 0.6);
+		await page.mouse.down();
+		await page.mouse.move(at.x + at.width * 0.3, at.y + at.height * 0.6, { steps: 5 });
+		await page.mouse.up();
+		await expect(search).toBeVisible();
+		await expect(error).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+		// Under each other, on the map, clear of its buttons and of a spot's answer.
+		const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+		const map = await box(page.getByTestId('map'));
+		const card = await box(status(page).locator('.card'));
+		const button = await box(search);
+		const zoom = await box(page.locator('.maplibregl-ctrl-top-right .maplibregl-ctrl-group'));
+		expect(card.y).toBeGreaterThanOrEqual(map.y);
+		expect(button.y).toBeGreaterThanOrEqual(card.y + card.height);
+		expect(Math.max(card.x + card.width, button.x + button.width)).toBeLessThanOrEqual(zoom.x);
+		expect(button.y + button.height).toBeLessThan(map.y + map.height / 2);
+		await search.click();
+		await expect(error).toContainText('Could not load Library.');
+		await expect(search).toHaveCount(0);
+	});
 
 test('Near Everything - a failed city search says so and looks again', async ({ page }) => {
 	await answer(page, 503, '');

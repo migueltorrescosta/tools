@@ -99,12 +99,12 @@
 		kindText = '';
 	}
 
-	let kindBox = $state<HTMLElement>();
+	let kindBox = $state<ReturnType<typeof Combobox>>();
 	async function remove(id: string) {
 		picks = picks.filter((p) => p.id !== id);
-		// The button is gone: on to the box to add another.
+		// The button is gone: on to the box to add another, its list closed: it would hide the answer.
 		await tick();
-		kindBox?.querySelector('input')?.focus();
+		kindBox?.focusClosed();
 	}
 
 	// ---- The city ------------------------------------------------------------------------------
@@ -271,6 +271,8 @@
 			(!tooLarge || !!area) &&
 			(!area || !contains(widen(area, 0.02 * Math.sqrt(areaKm2(area) * 1e6)), view))
 	);
+
+	const offers = $derived(outside && (status.kind === 'idle' || status.kind === 'failed'));
 
 	const loaded = $derived(picks.filter((p) => search?.places[p.id]));
 	const shading = $derived(
@@ -473,8 +475,9 @@
 						onpick={goTo}
 					/>
 				</div>
-				<div bind:this={kindBox}>
+				<div>
 					<Combobox
+						bind:this={kindBox}
 						label="Add a kind of place"
 						info={HELP.kinds}
 						placeholder={full ? `${MAX_KINDS} is the most at once` : 'Library, chemist…'}
@@ -556,9 +559,11 @@
 								<Alert tone="danger">Could not load {status.what}. {FAILED[status.why]}</Alert>
 								<Button size="sm" onclick={retry}>Try again</Button>
 							</div>
-						{:else if outside && !tooLarge}
+						{/if}
+						<!-- With an error too: elsewhere the search may well work. -->
+						{#if offers && !tooLarge}
 							<Button size="sm" onclick={searchHere}>Search this area</Button>
-						{:else if outside}
+						{:else if offers}
 							<div class="card">
 								<p role="status">
 									{#if viewKm2 > limit}
@@ -719,12 +724,14 @@
 		left: var(--sp-2);
 		/* Clear of the zoom buttons. */
 		right: calc(var(--control-h) + 20px);
+		display: grid;
+		justify-items: start;
+		gap: var(--sp-1);
 		pointer-events: none;
 	}
 	/* The first wait stands in the middle; once there is something to see, out of its way. */
 	.over.middle {
 		inset: 0;
-		display: grid;
 		place-items: center;
 		text-align: center;
 	}

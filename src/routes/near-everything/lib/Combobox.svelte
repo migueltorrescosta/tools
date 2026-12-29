@@ -64,6 +64,14 @@
 			: Math.min(active, options.length - 1)
 	);
 
+	/** Takes the focus with the list closed: typing, a press or an arrow key opens it. */
+	export function focusClosed() {
+		quiet = true;
+		input?.focus({ preventScroll: true });
+		quiet = false;
+	}
+	let quiet = false;
+
 	function move(to: number) {
 		open = true;
 		active = (to + options.length) % options.length;
@@ -122,7 +130,7 @@
 				aria-describedby={error ? `${uid}-error` : undefined}
 				onfocus={() => {
 					input?.select();
-					open = true;
+					open = !quiet;
 					active = null;
 				}}
 				onclick={() => (open = true)}
