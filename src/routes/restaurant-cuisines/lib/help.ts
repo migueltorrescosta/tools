@@ -2,6 +2,13 @@ import type { InfoTopic } from '#lib/ui/info.js';
 
 /** The ⓘ texts of What Restaurants Serve; How it works (#how) holds the method. */
 export const HELP = {
+	scope: {
+		title: 'Chains',
+		text: [
+			'A chain is a place whose brand is linked to Wikidata in OpenStreetMap.',
+			'Independent only leaves chains out; small chains without that link still count as independent.'
+		]
+	},
 	shares: {
 		title: 'Reading the shares',
 		text: [
@@ -14,8 +21,8 @@ export const HELP = {
 	distinctive: {
 		title: 'What stands out',
 		text: [
-			'These cuisines are more common here than in the average country.',
-			'The mark on each bar is that average.'
+			'Each dot is a cuisine; above the dashed line it is more common here than in the average country.',
+			'Pick a dot to see that cuisine on the map.'
 		],
 		more: true
 	}

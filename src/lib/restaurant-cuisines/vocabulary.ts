@@ -98,6 +98,9 @@ const LABELS = new Map(
 	})
 );
 
+/** The label without its gloss in brackets, for headlines and the plot. */
+export const shortLabel = (id: string): string => cuisineLabel(id).replace(/ \(.*\)$/, '');
+
 export function cuisineLabel(id: string): string {
 	const text = LABELS.get(id) ?? id.replace(/_/g, ' ');
 	return text.charAt(0).toUpperCase() + text.slice(1);

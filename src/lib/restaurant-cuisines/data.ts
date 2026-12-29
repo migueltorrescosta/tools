@@ -105,6 +105,8 @@ export interface CuisineRow {
 	share: number;
 	/** The average share over the shown countries. */
 	average: number;
+	/** One of the country's own cuisines. */
+	home: boolean;
 }
 
 export interface Profile {
@@ -114,9 +116,9 @@ export interface Profile {
 	home: { label: string; places: number; share: number } | null;
 	/** Places tagged `regional` or `local`, which name no cuisine. */
 	unnamed: { places: number; share: number };
-	/** The commonest other named cuisines, commonest first. */
-	common: CuisineRow[];
-	/** The other cuisines furthest above their average, furthest first. */
+	/** Every named cuisine, commonest first. */
+	cuisines: CuisineRow[];
+	/** The cuisines furthest above their average, furthest first; the country's own left out. */
 	distinctive: CuisineRow[];
 }
 
@@ -126,20 +128,21 @@ export function profileOf(
 	averages: ReadonlyMap<string, number>,
 	cc: string,
 	scope: Scope,
-	size = 8
+	size = 12
 ): Profile | null {
 	const country = data[cc];
 	const tagged = country ? pick(country.tagged, scope) : 0;
 	if (tagged < MIN_TAGGED) return null;
 	const own = homeCuisines(cc);
 	const rows = Object.keys(country.cuisines)
-		.filter((id) => !own.includes(id) && !UNNAMED.has(id))
+		.filter((id) => !UNNAMED.has(id))
 		.map((id) => ({
 			id,
 			label: cuisineLabel(id),
 			places: pick(country.cuisines[id], scope),
 			share: shareOf(country, id, scope),
-			average: averages.get(id) ?? 0
+			average: averages.get(id) ?? 0,
+			home: own.includes(id)
 		}))
 		.filter((r) => r.places > 0)
 		.sort((a, b) => b.places - a.places || (a.id < b.id ? -1 : 1));
@@ -160,9 +163,9 @@ export function profileOf(
 				}
 			: null,
 		unnamed: { places: unnamedPlaces, share: unnamedPlaces / tagged },
-		common: rows.slice(0, size),
+		cuisines: rows,
 		distinctive: rows
-			.filter((r) => r.places >= Math.max(MIN_PLACES, 0.005 * tagged))
+			.filter((r) => !r.home && r.places >= Math.max(MIN_PLACES, 0.005 * tagged))
 			.filter((r) => score(r) > 1)
 			.sort((a, b) => score(b) - score(a))
 			.slice(0, size)

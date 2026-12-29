@@ -38,6 +38,7 @@ How tools.mptc.uk looks and why. The owner chose this look in November 2026 from
   - A visible hint (a `Field` hint, or `.hint` in `src/lib/styles/utilities.css`) only for what a person needs to finish the task: a format, a unit, a gesture.
   - An ⓘ (`Info`, or `info` on `Panel` and `Field`) beside a panel, field or chart whose label can't say what it means. Its text is an `InfoTopic` in the route's `lib/help.ts`, within `INFO_LIMITS` (`src/lib/ui/info.ts`, held by `help.spec.ts`). At most one per panel, field or chart, and none that rephrases its label.
   - How it works, for the method; an ⓘ that needs it links there (`#how`).
+- **Waiting** for something of unknown length, some seconds or more, is `Waiting` (`src/lib/ui/Waiting.svelte`): one slow light along a thin line, a plain sentence on what is happening, and the seconds so far. Keep the result's space free, so nothing jumps.
 - **Icon buttons** name themselves with the `tooltip` action (`src/lib/ui/tooltip.ts`), never `title`.
 - **Messages are text:** `Alert` draws its symbol and coloured text, with no box. Errors sit under the field they concern. Inside an existing live region, or for a line that isn't news, pass `live={false}`.
 - **Actions that read as text** (Change, Try an example, Pause) are `Button variant="link"`; add `tone="muted"` for a quiet one beside a main action (Undo, Start over).
@@ -47,4 +48,4 @@ How tools.mptc.uk looks and why. The owner chose this look in November 2026 from
 
 ## Exceptions
 
-- **What Restaurants Serve** (owner, 2026-12-29: the tool fits one HD screen). From 64rem wide its boxes span the window, up to 120rem, with 8px and 16px of padding, or 20px and 24px in a window at least 56rem high. Its list rows are 24px or 30px high there, and 40px on a phone instead of 44. Its panels have no titles: their answers are the headings.
+- **What Restaurants Serve** (owner, 2026-12-29: everything on one HD screen, the map across its full width). From 64rem wide its first box spans the window, with 8px and 16px of padding, its settings have their labels beside them, and its list rows are 24px high; on a phone they are 40px instead of 44. The box has no title: its answers are the headings. Text sits on the open sea of the map.

@@ -21,11 +21,17 @@ One query (`src/lib/restaurant-cuisines/query.ts`) returns places and branded pl
 
 ## The layout
 
-From 64rem wide, two boxes fill the window under the top bar: the country's lists on the left, the map with its ten highest shares on the right. The map takes the height the rest leaves, and a message about the data sits above it. Both lists share one scale. At 1280×720 and 1920×950 every country fits without scrolling (an e2e test holds this); narrower, shorter or zoomed windows scroll. Rows are 24px high, and 30px from 896px of window height, where the roomier lists of every country fit.
+From 64rem wide the first box fills the window under the top bar: one row of settings, the map across the full width, then one row with the commonest cuisines, the plot and the highest shares. The map takes the height the rest leaves: 1846×561 px in a 1920×950 window, 1206×337 or 355 px at 1280×720. Every country fits both without scrolling (an e2e test holds this); shorter, narrower or zoomed windows scroll. "Data and method", with the references, is a second box below.
+
+- **Home cuisine** is in the bars and the plot by default; the switch leaves it out (`home=out` in the link). Its share stays in words above the bars. It never counts as standing out.
+- **The plot** (`scatter.ts`, `CuisineScatter.svelte`) has the 12 cuisines that stand out most, the 16 commonest and the picked one, each with 10 places or more. Both scales are logarithmic, so the height above the dashed line is a multiple of the average. Labels go in that order where there is room; the line above the plot names the picked or pointed dot. For the keyboard the dots are one radio group.
+- **Waiting** (`src/lib/ui/Waiting.svelte`): the page stands in its final places with a pale map, so nothing moves when the data arrives. A later message takes the place of the map's headline, over the sea.
 
 ## The map
 
 `outlines.json` is built from Natural Earth 10m (public domain) by `scripts/restaurant-cuisines/outlines.mjs`, whose header has the exact files. It uses the "ISO" border view, so shapes and counts share ISO alpha-2 codes; Kosovo comes from Natural Earth's default view as `XK`. Natural Earth leaves `ISO_A2` of France and others at -99 or a longer code, so the script reads `ISO_A2_EH`.
+
+Longitude and latitude are drawn as they are (plate carrée), cut at 72.5° N and 54.5° S and stretched to fill the box. A world map in true shape is 2.7 times as wide as high; the boxes are 3.3 to 3.6 times as wide. So everything is 1.2 to 1.3 times too wide, and, as in any such projection, countries far from the equator look wider and larger still. An equal-area map in the same box would flatten countries by a fifth at 50° N and more than a third at 60° N, and Equal Earth leaves a third of the width empty.
 
 ## Tests
 
