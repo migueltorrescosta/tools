@@ -151,7 +151,6 @@ test('Near Everything - the kinds box works by keyboard and names its options', 
 	await pharmacy.click({ force: true });
 	await expect(page.getByTestId('kinds').getByRole('listitem')).toHaveCount(3);
 	await remove(page, 'Pharmacy');
-	await expect(box).toBeFocused();
 	await box.fill('chemsit');
 	const options = page.getByRole('option');
 	await expect(options).toHaveText(['Pharmacy']);
@@ -184,15 +183,20 @@ test('Near Everything - removing a kind keeps the list closed and the answer in 
 	await done(page);
 	const box = kinds(page);
 	const list = page.getByRole('listbox', { name: 'Add a kind of place' });
-	await page.getByRole('button', { name: 'Remove Café' }).press('Enter');
+	const bin = (name: string) => page.getByRole('button', { name: `Remove ${name}` });
+	// To the next one's ×; from the last, to the one before; to the box when none is left.
+	await bin('Pharmacy').press('Enter');
+	await expect(bin('Library')).toBeFocused();
+	await expect(list).toBeHidden();
+	await page.keyboard.press('Enter');
+	await expect(bin('Café')).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(box).toBeFocused();
 	await expect(box).toHaveAttribute('aria-expanded', 'false');
 	await expect(list).toBeHidden();
 	await box.press('ArrowDown');
 	await expect(list).toBeVisible();
 	await box.press('Escape');
-	await page.getByRole('button', { name: 'Remove Pharmacy' }).click();
-	await expect(list).toBeHidden();
 	await page.keyboard.type('caf');
 	await expect(list).toBeVisible();
 	await page.keyboard.press('Enter');

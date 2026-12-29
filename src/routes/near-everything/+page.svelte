@@ -100,11 +100,15 @@
 	}
 
 	let kindBox = $state<ReturnType<typeof Combobox>>();
+	let kindList = $state<HTMLElement>();
+	/** The focus goes to the × that takes the place, or the last one: no list or keyboard opens. */
 	async function remove(id: string) {
+		const at = picks.findIndex((p) => p.id === id);
 		picks = picks.filter((p) => p.id !== id);
-		// The button is gone: on to the box to add another, its list closed: it would hide the answer.
 		await tick();
-		kindBox?.focusClosed();
+		const left = kindList?.querySelectorAll<HTMLElement>('.remove');
+		if (left?.length) left[Math.min(at, left.length - 1)].focus();
+		else kindBox?.focusClosed();
 	}
 
 	// ---- The city ------------------------------------------------------------------------------
@@ -496,7 +500,7 @@
 						onclose={() => (kindText = '')}
 					/>
 				</div>
-				<ul class="kinds" aria-label="Near these" data-testid="kinds">
+				<ul bind:this={kindList} class="kinds" aria-label="Near these" data-testid="kinds">
 					{#each picks as p (p.id)}
 						<!-- In a full row the long names give way, so that a short one stays whole. -->
 						<li style:flex-shrink={Math.max(0, p.name.length - 10)}>
