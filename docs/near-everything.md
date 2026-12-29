@@ -52,7 +52,7 @@ The phone rows are Chromium's emulation of a Pixel 7 on a laptop. With a quarter
 
 ## The layout
 
-From 64rem wide, one box fills the window: the settings in one row, the answer in one line, and the map with the height that is left. Data and method, with the references, follow below. A picked kind has its name over its distance in the height of a control, so six long names fit at 1280 px; that is the most at once. On a phone the picked spot's answer lies on the map's lower edge, and the map moves when it would hide the spot.
+From 64rem wide, one box fills the window: the settings in one row, the answer in one line, and the map with the height that is left. Data and method, with the references, follow below. A picked kind has its name over its distance in the height of a control, so six long names stay readable at 1280 px, the longest cut by a few letters in a wide system font; six is the most at once. On a phone the picked spot's answer lies on the map's lower edge, and the map moves when it would hide the spot.
 
 ## The map
 
