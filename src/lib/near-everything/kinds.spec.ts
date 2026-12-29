@@ -35,6 +35,21 @@ describe('searchKinds', () => {
 		expect(first('bus')).toMatch(/^Bus/);
 		expect(first('marketplace')).toBe('Market');
 	});
+	it('takes plurals', () => {
+		expect(first('bakeries')).toBe('Bakery');
+		expect(first('libraries')).toBe('Library');
+		expect(first('churches')).toBe('Church');
+		expect(first('bars')).toBe('Bar');
+		expect(first('pubs')).toBe('Pub');
+		expect(first('buses')).toMatch(/^Bus/);
+		expect(first('museums')).toBe('Museum');
+		expect(first('glasses')).toBe('Optician');
+	});
+	it('offers slips only when nothing fits as typed, and no strangers for short words', () => {
+		expect(searchKinds('lake')).toEqual([]);
+		expect(searchKinds('Lidl')).toEqual([]);
+		expect(first('prak')).toBe('Park');
+	});
 	it('lists all kinds for nothing and none for nonsense', () => {
 		expect(searchKinds(' ')).toHaveLength(KINDS.length);
 		expect(searchKinds('xqzwv')).toEqual([]);

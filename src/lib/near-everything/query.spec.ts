@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PATHS, ROADS } from './network';
 import { literal, placesQuery, readPlaces, readTag, streetsQuery } from './query';
 
 const box = { west: -9.2, south: 38.7, east: -9.1, north: 38.75 };
@@ -51,6 +52,11 @@ describe('queries', () => {
 	it('asks for what decides if a street is open to walkers', () => {
 		for (const key of ['foot', 'access', 'motorroad', 'sidewalk'])
 			expect(streetsQuery(box)).toContain(`OPTIONAL { ?s osmkey:${key} ?${key} }`);
+	});
+	it('leaves out no kind of way that one may walk', () => {
+		const skipped = /NOT IN \(([^)]*)\)/.exec(streetsQuery(box))![1];
+		for (const kind of [...ROADS, ...PATHS]) expect(skipped).not.toContain(`"${kind}"`);
+		expect(PATHS).toContain('footway');
 	});
 	it('reads each public place once', () => {
 		expect(

@@ -16,7 +16,6 @@
 	import {
 		citiesQuery,
 		coordinates,
-		fold,
 		readCities,
 		readRegions,
 		regionsQuery,
@@ -32,11 +31,15 @@
 		boxAround,
 		DEFAULT_WALK,
 		firstArea,
-		formatShare,
+		fits,
+		formatArea,
+		formatMeasured,
 		formatWalk,
 		LIMIT,
 		MAX_KINDS,
+		MAX_SIDE,
 		readLink,
+		sideOf,
 		within,
 		writeLink,
 		type Pick
@@ -50,6 +53,8 @@
 	// Set once the page is interactive; e2e tests wait for it before clicking.
 	let hydrated = $state(false);
 	let limit = $state<number>(LIMIT.desktop);
+	/** Below the width of one screen, where a hint would cover too much of the map. */
+	let phone = $state(false);
 
 	const FAILED: Record<QleverFailure, string> = {
 		outage: 'The data server does not answer. It may be down, or you may be offline.',
@@ -69,22 +74,24 @@
 	let kindText = $state('');
 	const typedTag = $derived(readTag(kindText));
 	const kindMatches = $derived.by((): Kind[] => {
-		const picked = new Set(picks.map((p) => p.id));
 		const tag = typedTag && 'tag' in typedTag ? kindOf(writeTag(typedTag.tag)) : undefined;
-		return [...(tag ? [tag] : []), ...searchKinds(kindText)].filter((k) => !picked.has(k.id));
+		return [...(tag ? [tag] : []), ...searchKinds(kindText)];
 	});
 	const kindOptions = $derived(
 		kindMatches.map((k) => ({
 			key: k.id,
 			label: k.name,
-			detail: k.id.includes('=') ? 'this exact tag' : undefined
+			// Greyed rather than left out, or "chemist" would seem unknown.
+			...(picks.some((p) => p.id === k.id)
+				? { detail: 'already added', off: true }
+				: { detail: k.id.includes('=') ? 'this exact tag' : undefined })
 		}))
 	);
 	const full = $derived(picks.length >= MAX_KINDS);
 
 	function add(id: string) {
 		const kind = kindOf(id);
-		if (!kind || full) return;
+		if (!kind || full || picks.some((p) => p.id === id)) return;
 		picks.push({ ...kind, within: DEFAULT_WALK });
 		kindText = '';
 	}
@@ -224,7 +231,7 @@
 	});
 
 	const viewKm2 = $derived(view ? areaKm2(view) : 0);
-	const tooLarge = $derived(viewKm2 > limit);
+	const tooLarge = $derived(!!view && !fits(view, limit));
 	/** A little slack: the map rounds its corners. */
 	const outside = $derived(
 		!!view &&
@@ -245,46 +252,58 @@
 	);
 	const noStreets = $derived(!!search?.judged && !search.judged.includes(1));
 
+	/** Under this share the areas are easily missed, so the page says what stands in their way. */
+	const LITTLE = 0.05;
+
 	const answer = $derived.by((): { headline: string; text: string } => {
 		const where = place || 'the area shown';
 		if (!area)
 			return {
 				headline: 'Find where everything is in reach',
-				text: 'Pick a city, then the places you want within a walk.'
+				text: 'Pick a city. Change the kinds if you like.'
 			};
 		if (!picks.length)
 			return { headline: `What do you want near you in ${where}?`, text: 'Add a kind of place.' };
 		if (noStreets)
 			return {
 				headline: 'No streets here',
-				text: 'OpenStreetMap has no street to walk in this area.'
+				text: 'OpenStreetMap has no street to walk in the searched area.'
 			};
 		if (!shading)
-			return {
-				headline: `Looking around ${where}`,
-				text: 'The shading comes when the data is in.'
-			};
-		const headline = shading.all
-			? `${formatShare(shading.all)} of the area shown is near ${loaded.length > 1 ? 'everything' : one(loaded[0])}`
-			: `Nowhere shown is near ${loaded.length > 1 ? 'everything' : one(loaded[0])}`;
-		const none = loaded.filter((p) => !search!.places[p.id].found).map((p) => p.name);
+			return status.kind === 'failed'
+				? { headline: `Could not look around ${where}`, text: 'Nothing is worked out yet.' }
+				: { headline: `Looking around ${where}`, text: 'The shading comes when the data is in.' };
 		const waiting = picks.filter((p) => !loaded.includes(p)).map((p) => p.name);
-		const most = loaded[shading.missing.indexOf(Math.max(...shading.missing))];
+		const none = loaded.filter((p) => !search!.places[p.id].found).map((p) => p.name);
+		// Every size is land near a street: the rest of the searched area is not judged.
+		const near = (shading.judged / shading.cells.length) * areaKm2(area);
+		const size = (share: number) => formatArea(share * near);
+		// Name first: "a optician" and "a ice cream" would be wrong.
+		const what = waiting.length
+			? `near ${loaded.map((p) => p.name).join(', ')}`
+			: loaded.length > 1
+				? 'near everything'
+				: `near ${loaded[0].name}`;
+		const most = shading.missing.indexOf(Math.max(...shading.missing));
+		const without = shading.all + shading.missing[most];
 		const text = [
-			loaded.length > 1 &&
-				(shading.oneMissing
-					? `${formatShare(shading.oneMissing)} misses one thing, most often: ${most.name}.`
-					: 'No spot misses just one thing.'),
-			none.length && `None in or near this area: ${none.join(', ')}.`,
-			waiting.length && `Not counted yet: ${waiting.join(', ')}.`
+			shading.all < LITTLE && loaded.length > 1
+				? shading.missing[most]
+					? `Without ${loaded[most].name}: ${size(without)}.`
+					: 'Leaving out one kind would not help.'
+				: '',
+			`Out of ${formatArea(near)} near a street in the searched area.`,
+			shading.oneMissing && shading.all >= LITTLE
+				? `${size(shading.oneMissing)} lacks one thing, most often ${loaded[most].name}.`
+				: '',
+			none.length ? `None found: ${none.join(', ')}.` : '',
+			waiting.length ? `Not counted yet: ${waiting.join(', ')}.` : ''
 		];
 		return {
-			headline: headline[0].toUpperCase() + headline.slice(1),
+			headline: shading.all ? `${size(shading.all)} ${what}` : `Nowhere here is ${what}`,
 			text: text.filter(Boolean).join(' ')
 		};
 	});
-	const one = (p: Pick) =>
-		p.id.includes('=') ? `a place tagged ${p.name}` : `a ${p.name.toLowerCase()}`;
 
 	interface Reading {
 		mark: '✓' | '✕' | '';
@@ -296,27 +315,43 @@
 		const cell = cellAt(area, s.lon, s.lat);
 		if (cell < 0) return { mark: '', title: 'Outside the searched area', detail: '' };
 		if (!search.judged[cell])
-			return { mark: '', title: `No street within ${SPOT_REACH} m`, detail: '' };
+			return {
+				mark: '',
+				title: `Not judged: no street within ${SPOT_REACH} m that joins the others`,
+				detail: ''
+			};
 		const at = loaded.map((p) => ({ ...p, metres: search!.places[p.id].distances[cell] }));
 		const missing = at.filter((p) => p.metres > p.within);
+		const waiting = picks.filter((p) => !loaded.includes(p)).map((p) => p.name);
 		const names = missing.map((p) => p.name).join(', ');
 		return {
-			mark: missing.length ? '✕' : '✓',
+			mark: missing.length ? '✕' : waiting.length ? '' : '✓',
 			title: !missing.length
-				? 'Everything is in reach here'
-				: missing.length === 1
+				? waiting.length
+					? `In reach here: ${loaded.map((p) => p.name).join(', ')}`
+					: 'Everything is in reach here'
+				: missing.length === 1 && !waiting.length
 					? `Only one thing is missing here: ${names}`
 					: `Missing here: ${names}`,
-			detail: at
-				.map(
+			detail: [
+				...at.map(
 					(p) =>
-						`${p.name} ${p.metres === FAR ? `over ${formatWalk(MAX_WALK)}` : formatWalk(p.metres)}`
-				)
-				.join(' · ')
+						`${p.name} ${p.metres === FAR ? `over ${formatWalk(MAX_WALK)}` : formatMeasured(p.metres, p.within)}`
+				),
+				...(waiting.length ? [`Not counted: ${waiting.join(', ')}`] : [])
+			].join(' · ')
 		};
 	}
 	const picked = $derived(spot && read(spot));
-	const reading = $derived((pointed && read(pointed)) || picked);
+	/** A picked spot keeps its answer until it is let go; else the one under the pointer. */
+	const reading = $derived(picked || (pointed && read(pointed)));
+
+	let readout = $state<HTMLElement>();
+	async function pickSpot(s: Spot | null) {
+		spot = s;
+		await tick();
+		if (s && readout) map?.clear(s, readout.getBoundingClientRect());
+	}
 
 	// ---- The link ------------------------------------------------------------------------------
 
@@ -331,6 +366,7 @@
 	});
 
 	onMount(() => {
+		phone = !matchMedia('(min-width: 64rem)').matches;
 		if (matchMedia('(max-width: 40rem), (pointer: coarse)').matches) limit = LIMIT.phone;
 		search = new AreaSearch(
 			() =>
@@ -362,7 +398,14 @@
 	}
 
 	function clear() {
+		clearTimeout(pause);
+		lookup?.abort();
 		picks = START.map((p) => ({ ...p }));
+		place = cityText = '';
+		cities = cityFailure = spot = pointed = null;
+		looking = moved = false;
+		search?.clear();
+		map?.home();
 	}
 </script>
 
@@ -372,61 +415,57 @@
 				url={shareUrl}
 				onClear={clear}
 				description="this area and these places"
+				clears="city and kinds"
 			/>{/snippet}
 	</PageHeader>
 
 	<div class="screen">
-		<div class="settings">
-			<Panel>
-				<div class="row">
-					<Combobox
-						label="City or town"
-						placeholder="Lisbon"
-						options={cityOptions}
-						note={cityNote}
-						count={cityOptions.length === 1 ? '1 city' : `${cityOptions.length} cities`}
-						bind:text={cityText}
-						ontype={typeCity}
-						onpick={goTo}
-					/>
-					<div bind:this={kindBox}>
-						<Combobox
-							label="Add what you want nearby"
-							info={HELP.kinds}
-							placeholder={full ? `${MAX_KINDS} is the most at once` : 'Library, chemist…'}
-							options={full ? [] : kindOptions}
-							note={full
-								? `${MAX_KINDS} kinds is the most at once. Remove one first.`
-								: typedTag
-									? undefined
-									: 'No kind matches. Any OpenStreetMap tag works too, such as shop=bakery.'}
-							error={typedTag && 'problem' in typedTag ? typedTag.problem : undefined}
-							count={kindOptions.length === 1
-								? '1 kind of place'
-								: `${kindOptions.length} kinds of place`}
-							bind:text={kindText}
-							onpick={add}
-							onclose={() => (kindText = '')}
-						/>
-					</div>
-					<ul class="kinds" aria-label="Near these" data-testid="kinds">
-						{#each picks as p (p.id)}
-							<!-- In a full row the long names give way, so that a short one stays whole. -->
-							<li style:flex-shrink={Math.max(0, p.name.length - 8)}>
-								<KindChip
-									name={p.name}
-									found={search?.places[p.id]?.found}
-									bind:within={p.within}
-									onremove={() => void remove(p.id)}
-								/>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			</Panel>
-		</div>
-
 		<Panel>
+			<div class="settings">
+				<Combobox
+					label="City or town"
+					placeholder="Type a city"
+					options={cityOptions}
+					note={cityNote}
+					count={cityOptions.length === 1 ? '1 city' : `${cityOptions.length} cities`}
+					bind:text={cityText}
+					ontype={typeCity}
+					onpick={goTo}
+				/>
+				<div bind:this={kindBox}>
+					<Combobox
+						label="Add a kind of place"
+						info={HELP.kinds}
+						placeholder={full ? `${MAX_KINDS} is the most at once` : 'Library, chemist…'}
+						options={full ? [] : kindOptions}
+						note={full
+							? `${MAX_KINDS} kinds is the most at once. Remove one first.`
+							: typedTag
+								? undefined
+								: 'No kind matches. Any OpenStreetMap tag works too, such as shop=bakery.'}
+						error={typedTag && 'problem' in typedTag ? typedTag.problem : undefined}
+						count={kindOptions.length === 1
+							? '1 kind of place'
+							: `${kindOptions.length} kinds of place`}
+						bind:text={kindText}
+						onpick={add}
+						onclose={() => (kindText = '')}
+					/>
+				</div>
+				<ul class="kinds" aria-label="Near these" data-testid="kinds">
+					{#each picks as p (p.id)}
+						<!-- In a full row the long names give way, so that a short one stays whole. -->
+						<li style:flex-shrink={Math.max(0, p.name.length - 10)}>
+							<KindChip
+								name={p.name}
+								found={search?.places[p.id]?.found}
+								bind:within={p.within}
+								onremove={() => void remove(p.id)}
+							/>
+						</li>
+					{/each}
+				</ul>
+			</div>
 			<div tabindex="-1" bind:this={answerBox}>
 				<Answer headline={answer.headline} level={2} data-testid="answer">{answer.text}</Answer>
 			</div>
@@ -444,9 +483,14 @@
 							moved ||= byVisitor;
 						}}
 						onpoint={(s) => (pointed = s)}
-						onpick={(s) => (spot = s)}
+						onpick={(s) => void pickSpot(s)}
 					/>
-					<div class="over" data-testid="status" data-busy={status.kind === 'asking' || undefined}>
+					<div
+						class="over"
+						class:middle={!shading && !cityFailure && status.kind === 'asking'}
+						data-testid="status"
+						data-busy={status.kind === 'asking' || undefined}
+					>
 						{#if cityFailure}
 							<div class="card">
 								<Alert tone="danger">Could not look for cities. {FAILED[cityFailure]}</Alert>
@@ -476,8 +520,13 @@
 						{:else if outside}
 							<div class="card">
 								<p role="status">
-									Too large to search: {Math.round(viewKm2).toLocaleString('en-GB')} km². Zoom in to {limit}
-									km² or less.
+									{#if viewKm2 > limit}
+										Too large to search: {Math.round(viewKm2).toLocaleString('en-GB')} km². Zoom in to
+										{limit} km² or less.
+									{:else}
+										Too long to search: {Math.round(view ? sideOf(view) : 0)} km. Zoom in to {MAX_SIDE}
+										km or less.
+									{/if}
 								</p>
 							</div>
 						{/if}
@@ -490,22 +539,29 @@
 					<p class="sr-only" role="status">
 						{#if picked}{picked.title}. {picked.detail}{/if}
 					</p>
-				</div>
-				{#if shading}
-					<div class="readout" data-testid="readout">
-						{#if reading}
-							<p>
-								<strong
-									>{#if reading.mark}<span aria-hidden="true">{reading.mark}</span>{/if}
-									{reading.title}</strong
+					{#if shading && (reading || !phone)}
+						<div class="readout" data-testid="readout" bind:this={readout}>
+							<div>
+								{#if reading}
+									<p>
+										<strong
+											>{#if reading.mark}<span aria-hidden="true">{reading.mark}</span>{/if}
+											{reading.title}</strong
+										>
+									</p>
+									{#if reading.detail}<p>{reading.detail}</p>{/if}
+								{:else}
+									<p>Point at a spot, or pick one, to see what is missing there.</p>
+								{/if}
+							</div>
+							{#if picked}
+								<button type="button" aria-label="Let go of this spot" onclick={() => (spot = null)}
+									>✕</button
 								>
-							</p>
-							{#if reading.detail}<p>{reading.detail}</p>{/if}
-						{:else}
-							<p>Point at a spot, or pick one, to see what is missing there.</p>
-						{/if}
-					</div>
-				{/if}
+							{/if}
+						</div>
+					{/if}
+				</div>
 			</div>
 			<div class="foot">
 				<div class="key">
@@ -517,22 +573,25 @@
 					<Info topic={HELP.shading} />
 				</div>
 				<p data-testid="limits">
-					Distances follow streets and ignore hills. A place missing from OpenStreetMap can’t show.
-					Your requests go to <a href="https://qlever.dev">QLever</a> for the data and
-					<a href="https://openfreemap.org">OpenFreeMap</a> for the map.
+					Hills and opening times are not considered. A place missing from OpenStreetMap can’t show.
 				</p>
 			</div>
 		</Panel>
 	</div>
 
-	<Panel>
+	<Panel title="Data and method">
+		<p class="asks" data-testid="asks">
+			Your browser asks <a href="https://qlever.dev/osm-planet">QLever</a>, a server of the
+			University of Freiburg, for cities, places and streets, and
+			<a href="https://openfreemap.org">OpenFreeMap</a> for the background map.
+		</p>
 		<details class="how" id="how" data-testid="how">
 			<summary>How it works</summary>
 			<p>
-				Your browser asks QLever, a server of the University of Freiburg, for the streets and places
-				that volunteers mapped in OpenStreetMap, and works out the walks itself. It looks at a spot
-				every 25 m and follows the streets from the nearest one, up to 2 km. The stretch to and from
-				the street counts too. Spots more than {SPOT_REACH} m from any street are left out.
+				Volunteers mapped the streets and places in OpenStreetMap; your browser works out the walks
+				itself. It looks at a spot every 25 m and follows the streets from the nearest one, up to 2
+				km. The stretch to and from the street counts too. Spots more than {SPOT_REACH} m from any street
+				are left out, and the sizes in the answer count only the rest.
 			</p>
 			<p>
 				Streets closed to walkers are not used, nor are places closed to the public. A large place,
@@ -560,35 +619,40 @@
 		flex-direction: column;
 		gap: 12px;
 	}
-	.page > :global(.ui-panel),
-	.settings {
+	.page > :global(.ui-panel) {
 		flex: none;
 	}
 	.page :global(.ui-panel-body) {
 		display: flex;
 		flex-direction: column;
-		gap: var(--sp-3);
+		gap: var(--sp-2);
 	}
-	/* An open list hangs over the map, also while the pointer is on the map. */
+	/* An open list hangs over the map. */
 	.settings {
 		position: relative;
-		z-index: 2;
-	}
-	.row {
+		z-index: 3;
 		display: grid;
-		gap: var(--sp-3);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: end;
+		gap: var(--sp-2);
+	}
+	/* The second box's list opens towards the middle. */
+	.settings > div :global(.drop) {
+		left: auto;
+		right: 0;
 	}
 	.kinds {
+		grid-column: 1 / -1;
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--sp-2);
+		gap: var(--sp-1);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 	.kinds li {
 		min-width: 0;
-		max-width: min(100%, 16rem);
+		max-width: min(100%, 14rem);
 	}
 
 	.page :global(.ui-answer) {
@@ -607,7 +671,7 @@
 
 	.stage {
 		position: relative;
-		height: min(26rem, 60dvh);
+		height: min(30rem, 62dvh);
 	}
 	.over {
 		position: absolute;
@@ -615,8 +679,19 @@
 		top: var(--sp-2);
 		left: var(--sp-2);
 		/* Clear of the zoom buttons. */
-		right: 56px;
+		right: calc(var(--control-h) + 20px);
 		pointer-events: none;
+	}
+	/* The first wait stands in the middle; once there is something to see, out of its way. */
+	.over.middle {
+		inset: 0;
+		display: grid;
+		place-items: center;
+		text-align: center;
+	}
+	.over.middle .card {
+		justify-content: center;
+		justify-items: center;
 	}
 	.card,
 	.readout {
@@ -668,9 +743,37 @@
 	.stage :global(.maplibregl-ctrl-bottom-right) {
 		bottom: 24px;
 	}
-	/* Under the map on a phone, where it would hide the spot; on the map from a laptop up. */
+	/* On the map's lower edge, over the credits' line. */
 	.readout {
-		margin-top: var(--sp-2);
+		position: absolute;
+		z-index: 2;
+		left: var(--sp-2);
+		right: var(--sp-2);
+		bottom: 32px;
+		width: auto;
+		display: flex;
+		align-items: start;
+		gap: var(--sp-2);
+		pointer-events: none;
+	}
+	.readout > div {
+		flex: 1;
+	}
+	.readout button {
+		flex: none;
+		width: var(--control-h-sm);
+		height: var(--control-h-sm);
+		margin: -2px -6px -2px 0;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--text-muted);
+		cursor: pointer;
+		pointer-events: auto;
+	}
+	.readout button:hover {
+		background: var(--surface-2);
 	}
 
 	.foot {
@@ -689,6 +792,7 @@
 		align-items: center;
 		gap: var(--sp-2);
 	}
+	.asks,
 	.how {
 		margin: 0;
 	}
@@ -729,8 +833,20 @@
 		border-top: 2px dashed var(--text);
 	}
 
+	@media (max-width: 40rem) {
+		.page {
+			padding-inline: var(--sp-2);
+		}
+		.screen :global(.ui-panel-body) {
+			padding: 12px;
+		}
+		.stage :global(.maplibregl-ctrl-scale) {
+			display: none;
+		}
+	}
+
 	/* One screen: the settings in one row, then the map over the full width with the height that is
-	   left. How it works and the references follow below. A shorter window scrolls. */
+	   left. The method and the references follow below. A shorter window scrolls. */
 	@media (min-width: 64rem) {
 		.page {
 			max-width: 120rem;
@@ -739,17 +855,6 @@
 			flex: none;
 			min-height: calc(100dvh - var(--topbar-h) - 2 * var(--sp-2));
 		}
-		.settings :global(.ui-panel-body) {
-			padding: 8px 16px 12px;
-		}
-		.row {
-			grid-template-columns: 12.5rem 12.5rem minmax(0, 1fr);
-			align-items: end;
-			gap: 12px;
-		}
-		.kinds {
-			flex-wrap: nowrap;
-		}
 		.screen > :global(.ui-panel) {
 			flex: 1;
 			display: flex;
@@ -757,14 +862,25 @@
 		}
 		.screen > :global(.ui-panel > .ui-panel-body) {
 			flex: 1;
-			gap: 8px;
-			padding: 8px 16px;
+			gap: 6px;
+			padding: 8px 16px 6px;
+		}
+		.settings {
+			grid-template-columns: 10.5rem 10.5rem minmax(0, 1fr);
+		}
+		.settings > div :global(.drop) {
+			left: 0;
+			right: auto;
+		}
+		.kinds {
+			grid-column: auto;
+			flex-wrap: nowrap;
+			gap: 6px;
 		}
 		.page :global(.ui-answer-text) {
 			font-size: var(--text-sm);
 		}
 		.shown {
-			position: relative;
 			flex: 1;
 			display: flex;
 			min-height: 18rem;
@@ -774,18 +890,15 @@
 			height: auto;
 		}
 		.readout {
-			position: absolute;
-			z-index: 2;
-			left: var(--sp-2);
+			right: auto;
 			bottom: var(--sp-2);
-			margin: 0;
 			max-width: min(44rem, calc(100% - 22rem));
-			pointer-events: none;
 		}
 	}
 	@media (min-width: 90rem) {
-		.row {
+		.settings {
 			grid-template-columns: 18rem 18rem minmax(0, 1fr);
+			gap: 12px;
 		}
 	}
 </style>

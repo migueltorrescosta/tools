@@ -10,26 +10,38 @@ const [cafe, bar, pub] = ['cafe', 'bar', 'pub'].map((id) => kindOf(id)!);
 /** A worker whose answers the test gives. */
 function setup() {
 	const asked: Ask[] = [];
-	let worker!: { onmessage: ((e: MessageEvent<Reply>) => void) | null };
+	let worker!: {
+		onmessage: ((e: MessageEvent<Reply>) => void) | null;
+		onerror: (() => void) | null;
+	};
+	let started = 0;
 	const search = new AreaSearch(
-		() =>
+		() => (
+			started++,
 			(worker = {
 				onmessage: null,
 				onerror: null,
 				postMessage: (ask: Ask) => asked.push(ask),
 				terminate: () => {}
 			} as never)
+		)
 	);
 	const last = () => asked.filter((a) => a.type !== 'stop').at(-1)!;
-	const reply = async (r: object) => {
-		worker.onmessage!({ data: { id: last().id, ...r } } as MessageEvent<Reply>);
+	const reply = async (r: object, id = last().id) => {
+		worker.onmessage!({ data: { id, ...r } } as MessageEvent<Reply>);
 		await vi.advanceTimersByTimeAsync(0);
 	};
 	return {
 		search,
 		asked,
 		what: () => asked.map((a) => (a.type === 'places' ? a.tags[0].value : a.type)),
-		streets: () => reply({ ok: true, answer: { judged: new Uint8Array([1]) } }),
+		started: () => started,
+		crash: async () => {
+			worker.onerror!();
+			await vi.advanceTimersByTimeAsync(0);
+		},
+		streets: (id?: number, judged = 1) =>
+			reply({ ok: true, answer: { judged: new Uint8Array([judged]) } }, id),
 		places: () => reply({ ok: true, answer: { found: 1, distances: new Uint16Array([9]) } }),
 		fail: (why: string, retryAfter?: number) => reply({ ok: false, why, retryAfter })
 	};
@@ -83,8 +95,38 @@ describe('AreaSearch', () => {
 		t.search.search(box, [cafe]);
 		t.search.search(other, [cafe]);
 		expect(t.what()).toEqual(['streets', 'stop', 'streets']);
+		// The first question's answer comes after all, then the second's.
+		await t.streets(t.asked[0].id, 0);
+		expect(t.search.judged).toBeNull();
+		expect(t.what()).toEqual(['streets', 'stop', 'streets']);
 		await t.streets();
+		expect([...t.search.judged!]).toEqual([1]);
 		expect(t.search.area).toEqual(other);
+		// Nor is it kept for the area it was for.
+		t.search.search(box, [cafe]);
+		expect(t.search.judged).toBeNull();
+	});
+
+	it('says so when the worker does not load, and starts another to try again', async () => {
+		const t = setup();
+		t.search.search(box, [cafe]);
+		await t.crash();
+		expect(t.search.status).toEqual({ kind: 'failed', what: 'the streets', why: 'outage' });
+		t.search.retry();
+		expect(t.started()).toBe(2);
+		await t.streets();
+		await t.places();
+		expect(t.search.status.kind).toBe('idle');
+		expect(t.search.places.cafe.found).toBe(1);
+	});
+
+	it('goes back to no area', async () => {
+		const t = setup();
+		t.search.search(box, [cafe]);
+		await t.streets();
+		t.search.clear();
+		expect([t.search.area, t.search.judged, t.search.status.kind]).toEqual([null, null, 'idle']);
+		expect(t.asked.at(-1)!.type).toBe('stop');
 	});
 
 	it('loads the streets again when the worker dropped them', async () => {

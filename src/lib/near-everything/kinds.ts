@@ -152,7 +152,9 @@ const ENTRIES: Entry[] = LIST.trim()
 			name,
 			tags: tags.split(' ').map(toTag),
 			phrases: [fold(name), ...tags.split(' ')],
-			words: fold(`${name} ${also} ${tags.replace(/[=:_]/g, ' ')}`).split(/[\s-]+/)
+			words: fold(`${name} ${also} ${tags.replace(/[=:_]/g, ' ')}`)
+				.split(/[\s-]+/)
+				.flatMap((word) => [...new Set([word, singular(word)])])
 		};
 	});
 
@@ -194,22 +196,39 @@ export function edits(a: string, b: string, most: number): number {
 	return old[b.length];
 }
 
+/** "bakeries" → "bakery", "churches" → "church", "parks" → "park". */
+export function singular(word: string): string {
+	if (word.length < 4) return word;
+	if (word.endsWith('ies')) return word.slice(0, -3) + 'y';
+	if (/(ch|sh|x|ss|us)es$/.test(word)) return word.slice(0, -2);
+	return /[^su]s$/.test(word) ? word.slice(0, -1) : word;
+}
+
+/** Slips forgiven by length. In four letters only a swap: one other letter makes another word. */
+function isSlip(typed: string, word: string): number | undefined {
+	if (typed.length < 4) return undefined;
+	const slips = typed.length < 7 ? 1 : 2;
+	if (typed.length === 4 && [...typed].sort().join('') !== [...word].sort().join(''))
+		return undefined;
+	// Against the whole word, or as much of it as was typed so far.
+	const wrong = Math.min(
+		edits(typed, word, slips),
+		edits(typed, word.slice(0, typed.length), slips)
+	);
+	return wrong <= slips ? wrong : undefined;
+}
+
 /** How badly a typed word fits one of an entry's words: 0 is exact, undefined no match. */
-function fit(typed: string, words: readonly string[]): number | undefined {
+function fit(typed: string, words: readonly string[], forgiving: boolean): number | undefined {
 	let best: number | undefined;
-	const slips = typed.length < 4 ? 0 : typed.length < 7 ? 1 : 2;
 	for (const word of words) {
 		let score: number | undefined;
 		if (word === typed) score = 0;
 		else if (word.startsWith(typed)) score = 1;
 		else if (typed.length > 2 && word.includes(typed)) score = 3;
-		else if (slips) {
-			// Against the whole word, or as much of it as was typed so far.
-			const wrong = Math.min(
-				edits(typed, word, slips),
-				edits(typed, word.slice(0, typed.length), slips)
-			);
-			if (wrong <= slips) score = 3 + 2 * wrong;
+		else if (forgiving) {
+			const wrong = isSlip(typed, word);
+			if (wrong !== undefined) score = 3 + 2 * wrong;
 		}
 		if (score !== undefined && (best === undefined || score < best)) best = score;
 	}
@@ -221,23 +240,27 @@ export function searchKinds(text: string): Kind[] {
 	const typed = fold(text);
 	if (!typed) return [...ENTRIES].sort((a, b) => a.name.localeCompare(b.name, 'en')).map(toKind);
 	const words = typed.split(/[\s=:_-]+/).filter(Boolean);
+	// Slips only when nothing fits as typed: they would mix strangers into a good list.
+	const found = rank(typed, words, false);
+	return (found.length ? found : rank(typed, words, true)).map(toKind);
+}
+
+function rank(typed: string, words: readonly string[], forgiving: boolean): Entry[] {
 	const scored: { entry: Entry; score: number }[] = [];
 	for (const entry of ENTRIES) {
 		let score = 0;
 		for (const word of words) {
-			const s = fit(word, entry.words);
-			if (s === undefined) {
-				score = Infinity;
-				break;
-			}
-			score += s;
+			const as = [word, singular(word)].flatMap((w) => fit(w, entry.words, forgiving) ?? []);
+			score += Math.min(...as);
 		}
 		if (score === Infinity) continue;
 		// The name itself comes before other words for it.
-		if (entry.phrases.includes(typed)) score -= 3;
-		else if (entry.phrases[0].startsWith(typed)) score -= 2;
-		else if (words.every((w) => entry.phrases[0].includes(w))) score -= 1;
+		const one = singular(typed);
+		if (entry.phrases.includes(typed) || entry.phrases.includes(one)) score -= 3;
+		else if (entry.phrases[0].startsWith(one)) score -= 2;
+		else if (words.every((w) => entry.phrases[0].includes(singular(w)))) score -= 1;
+		else if (forgiving && edits(one, entry.phrases[0], 2) <= 2) score -= 1;
 		scored.push({ entry, score });
 	}
-	return scored.sort((a, b) => a.score - b.score).map((s) => toKind(s.entry));
+	return scored.sort((a, b) => a.score - b.score).map((s) => s.entry);
 }

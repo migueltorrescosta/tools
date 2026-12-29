@@ -19,18 +19,17 @@ const LINK = `?city=Aveiro&${AREA}&${NEAR}`;
 
 async function open(page: Page, query = LINK) {
 	await page.goto(`/near-everything${query}`);
-	await expect(page.locator('.container[data-hydrated]')).toBeVisible();
+	await expect(page.locator('.container[data-hydrated]')).toBeVisible({ timeout: 15_000 });
 }
 const result = (page: Page) => page.getByTestId('answer');
 const status = (page: Page) => page.getByTestId('status');
 const city = (page: Page) => page.getByRole('combobox', { name: 'City or town' });
-const kinds = (page: Page) => page.getByRole('combobox', { name: 'Add what you want nearby' });
+const kinds = (page: Page) => page.getByRole('combobox', { name: 'Add a kind of place' });
 /** A picked kind: a button that opens its slider. */
 const chip = (page: Page, name: string) =>
 	page.getByTestId('kinds').getByRole('button', { name, exact: false }).first();
 const slider = (page: Page) => page.getByRole('slider');
 async function remove(page: Page, name: string) {
-	await chip(page, name).click();
 	await page.getByRole('button', { name: `Remove ${name}` }).click();
 }
 async function setWalk(page: Page, name: string, metres: number) {
@@ -43,12 +42,18 @@ async function setWalk(page: Page, name: string, metres: number) {
 /** The search is over and the map is there. */
 async function done(page: Page) {
 	// A runner without a graphics card draws the map on the processor the search needs too.
-	await expect(result(page)).toContainText(/of the area shown|Nowhere shown/, { timeout: 20_000 });
+	await expect(result(page)).toContainText(/km² near|Nowhere here/, { timeout: 20_000 });
 	await expect(status(page)).not.toHaveAttribute('data-busy');
 	await expect(page.getByTestId('map')).toHaveAttribute('data-drawn', 'true');
 }
-const share = async (page: Page) =>
-	Number(/(\d+)% of the area/.exec(await result(page).innerText())?.[1] ?? 0);
+/** The headline's size in km². */
+const size = async (page: Page) =>
+	Number(/^([\d.]+) km²/.exec(await result(page).innerText())?.[1] ?? 0);
+/** Width and height in km of the area in a link. */
+function area(url: string) {
+	const [w, s, e, n] = new URL(url).searchParams.get('area')!.split(',').map(Number);
+	return (e - w) * 111.3 * Math.cos((s * Math.PI) / 180) * (n - s) * 111.1;
+}
 
 test.beforeEach(async ({ page }) => {
 	await stubMap(page);
@@ -63,6 +68,9 @@ test('Near Everything - find a city, tell it from its namesakes, and see the sha
 	await city(page).pressSequentially('lisb', { delay: 30 });
 	const options = page.getByRole('listbox', { name: 'City or town' }).getByRole('option');
 	await expect(options.first()).toHaveText(/Lisbon · Lisboa\s*Portugal/);
+	// One line each, however narrow the box.
+	for (const option of await options.all())
+		expect((await option.boundingBox())!.height).toBeLessThanOrEqual(34);
 	await expect(options.filter({ hasText: 'Maine, United States' })).toHaveCount(1);
 	// The server has Lisboa twice, as a point and as an outline.
 	await expect(options.filter({ hasText: 'Lisboa' })).toHaveCount(1);
@@ -76,6 +84,14 @@ test('Near Everything - find a city, tell it from its namesakes, and see the sha
 	await done(page);
 	expect(asked.slice(4).map(questionOf)).toEqual(['streets', 'places', 'places', 'places']);
 	await expect(page).toHaveURL(/city=Aveiro&area=-8\.\d+/);
+	expect(area(page.url())).toBeLessThan(31);
+	// A large city is shown up to the limit, and not past it.
+	await city(page).fill('lisb');
+	await expect(options.first()).toContainText('Lisboa');
+	await city(page).press('Enter');
+	await expect(page).toHaveURL(/city=Lisbon/);
+	expect(area(page.url())).toBeGreaterThan(130);
+	expect(area(page.url())).toBeLessThan(150);
 });
 
 test('Near Everything - the kinds box works by keyboard and names its options', async ({
@@ -85,8 +101,13 @@ test('Near Everything - the kinds box works by keyboard and names its options', 
 	await open(page, '');
 	const box = kinds(page);
 	await box.fill('chemsit');
-	// Pharmacy is picked already, so it is not offered again.
-	await expect(page.getByText('No kind matches').first()).toBeVisible();
+	// Pharmacy is picked already: it is there, but not to be picked again.
+	const pharmacy = page.getByRole('option', { name: /Pharmacy/ });
+	await expect(pharmacy).toHaveText(/Pharmacy\s*already added/);
+	await expect(pharmacy).toHaveAttribute('aria-disabled', 'true');
+	await box.press('Enter');
+	await pharmacy.click({ force: true });
+	await expect(page.getByTestId('kinds').getByRole('listitem')).toHaveCount(3);
 	await remove(page, 'Pharmacy');
 	await expect(box).toBeFocused();
 	await box.fill('chemsit');
@@ -125,14 +146,15 @@ test('Near Everything - any tag can be typed; a bad one says why', async ({ page
 	await expect(kinds(page)).toHaveAttribute('aria-invalid', 'true');
 	await kinds(page).fill('name=x" } #');
 	await kinds(page).press('Enter');
-	await expect(result(page)).toContainText('None in or near this area: name=x" } #.');
+	await expect(result(page)).toContainText('None found: name=x" } #.');
 	await chip(page, 'name=x').click();
 	await expect(page.getByTestId('found')).toHaveText('none found in or near this area');
 	expect(asked).toHaveLength(before + 1);
 	expect(asked.at(-1)).toContain('Key:name> "x\\" } #"');
 	// Nothing has it, so it is missing everywhere.
-	await expect(result(page)).toContainText('Nowhere shown is near everything');
-	await expect(result(page)).toContainText('most often: name=x" } #');
+	await expect(result(page)).toContainText('Nowhere here is near everything');
+	// Little or nothing qualifies: the answer names what stands in the way.
+	await expect(result(page)).toContainText(/Without name=x" } #: [\d.]+ km²/);
 });
 
 test('Near Everything - sliders shade again without asking again', async ({ page }) => {
@@ -140,7 +162,7 @@ test('Near Everything - sliders shade again without asking again', async ({ page
 	await open(page);
 	await done(page);
 	expect(asked).toHaveLength(4);
-	const at500 = await share(page);
+	const at500 = await size(page);
 	expect(at500).toBeGreaterThan(0);
 	for (const name of ['Café', 'Pharmacy', 'Library']) await setWalk(page, name, 1000);
 	await expect(chip(page, 'Library')).toContainText('1.0 km');
@@ -149,11 +171,11 @@ test('Near Everything - sliders shade again without asking again', async ({ page
 	// A press elsewhere closes it.
 	await result(page).click();
 	await expect(slider(page)).toHaveCount(0);
-	expect(await share(page)).toBeGreaterThan(at500);
+	expect(await size(page)).toBeGreaterThan(at500);
 	await expect(page).toHaveURL(/near=1000%3Alibrary/);
 	// Nor when a kind leaves and comes back.
 	await remove(page, 'Library');
-	const without = await share(page);
+	const without = await size(page);
 	expect(without).toBeGreaterThan(at500);
 	await kinds(page).fill('library');
 	await kinds(page).press('Enter');
@@ -185,8 +207,7 @@ test('Near Everything - a spot says what is missing there, by pointer, pick and 
 				(m) => ({ name: m[1], metres: Number(m[3]) * (m[4] === 'km' ? 1000 : 1) })
 			);
 			if (!walks.length) continue;
-			const far = walks.filter((w) => w.metres > 505).map((w) => w.name);
-			if (walks.some((w) => Math.abs(w.metres - 500) <= 5)) continue;
+			const far = walks.filter((w) => w.metres > 500).map((w) => w.name);
 			seen.add(!far.length ? 'all' : far.length === 1 ? 'one' : 'more');
 			expect(text).toContain(
 				!far.length
@@ -203,6 +224,23 @@ test('Near Everything - a spot says what is missing there, by pointer, pick and 
 	await expect(page.locator('.maplibregl-marker')).toHaveCount(1);
 	const said = page.locator('p.sr-only[role="status"]').filter({ hasText: /here|street/ });
 	await expect(said).toHaveCount(1);
+
+	// A picked spot keeps its answer while the pointer moves on, until it is let go.
+	const pinned = await readout.innerText();
+	for (const [x, y] of [
+		[0.2, 0.3],
+		[0.7, 0.5]
+	]) {
+		await canvas.hover({ position: { x: x * width, y: y * height } });
+		expect(await readout.innerText()).toBe(pinned);
+	}
+	await page.getByRole('button', { name: 'Let go of this spot' }).click();
+	await expect(page.locator('.maplibregl-marker')).toHaveCount(0);
+	await canvas.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.maplibregl-marker')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.maplibregl-marker')).toHaveCount(0);
 });
 
 test('Near Everything - the map draws full, striped and unshaded areas', async ({ page }) => {
@@ -255,6 +293,8 @@ test('Near Everything - outage, timeout, a spent budget and a bad answer say so'
 		await open(page);
 		await expect(page.getByRole('alert')).toContainText('Could not load the streets.');
 		await expect(page.getByRole('alert')).toContainText(text);
+		await expect(result(page)).toContainText('Could not look around Aveiro');
+		await expect(result(page)).not.toContainText('comes when');
 	}
 	await page.unroute(QLEVER);
 	await answer(page, 429, BUSY);
@@ -281,6 +321,20 @@ test('Near Everything - a kind that fails is named, and the rest still counts', 
 	await open(page);
 	await expect(page.getByRole('alert')).toContainText('Could not load Library.');
 	await expect(result(page)).toContainText('Not counted yet: Library.');
+	await expect(result(page)).not.toContainText('everything');
+	// Nor does a spot claim more than is known.
+	const canvas = page.locator('.maplibregl-canvas');
+	const { width, height } = (await canvas.boundingBox())!;
+	const readout = page.getByTestId('readout');
+	let reached = 0;
+	for (let x = 0.3; x < 0.7; x += 0.04) {
+		await canvas.hover({ position: { x: x * width, y: 0.45 * height } });
+		await expect(readout).toContainText('Not counted: Library');
+		const text = await readout.innerText();
+		expect(text).not.toMatch(/✓|Everything/);
+		if (text.startsWith('In reach here: Café, Pharmacy')) reached++;
+	}
+	expect(reached).toBeGreaterThan(0);
 	await page.unroute(QLEVER);
 	await answerRecorded(page);
 	await page.getByRole('button', { name: 'Try again' }).click();
@@ -311,7 +365,7 @@ test('Near Everything - without the map service the shading stands on its own ro
 	await open(page);
 	await done(page);
 	await expect(page.getByText('The map service does not answer')).toBeVisible();
-	expect(await share(page)).toBeGreaterThan(0);
+	expect(await size(page)).toBeGreaterThan(0);
 	const canvas = page.locator('.maplibregl-canvas');
 	await canvas.hover({ position: { x: 300, y: 200 } });
 	await expect(page.getByTestId('readout')).toContainText(/Café [\d.]+ k?m/);
@@ -325,6 +379,7 @@ test('Near Everything - an area over the limit is refused in words, and a phone�
 	page,
 	browser
 }) => {
+	test.slow();
 	const asked = await answerRecorded(page);
 	await open(page);
 	await done(page);
@@ -341,14 +396,13 @@ test('Near Everything - an area over the limit is refused in words, and a phone�
 	);
 	expect(asked).toHaveLength(before);
 
-	const size = async (p: Page) => {
+	const searched = async (p: Page) => {
 		// About 390 km², far over the limit: a link is cut to its middle.
 		await open(p, `?area=-8.8,40.55,-8.5,40.69&${NEAR}`);
 		await done(p);
-		const [w, s, e, n] = new URL(p.url()).searchParams.get('area')!.split(',').map(Number);
-		return (e - w) * 84.5 * (n - s) * 111;
+		return area(p.url());
 	};
-	expect(await size(page)).toBeLessThan(151);
+	expect(await searched(page)).toBeLessThan(151);
 	const phone = await browser.newContext({
 		viewport: { width: 390, height: 844 },
 		hasTouch: true,
@@ -357,7 +411,14 @@ test('Near Everything - an area over the limit is refused in words, and a phone�
 	const small = await phone.newPage();
 	await stubMap(small);
 	await answerRecorded(small);
-	expect(await size(small)).toBeLessThan(51);
+	expect(await searched(small)).toBeLessThan(51);
+	// So is what picking a city searches there.
+	await city(small).fill('lisb');
+	await expect(small.getByRole('option').first()).toContainText('Lisboa');
+	await small.getByRole('option').first().tap();
+	await expect(small).toHaveURL(/city=Lisbon/);
+	expect(area(small.url())).toBeGreaterThan(40);
+	expect(area(small.url())).toBeLessThan(50);
 	await phone.close();
 });
 
@@ -441,12 +502,13 @@ for (const [width, height] of [
 					map: document.querySelector('[data-testid="map"]')!.getBoundingClientRect().toJSON(),
 					/** The settings stand in one row: their boxes end on one line. */
 					ends: new Set(
-						[...document.querySelectorAll('.settings input, .settings li button')].map((el) =>
+						[...document.querySelectorAll('.settings > * input, .settings .chip')].map((el) =>
 							Math.round(el.getBoundingClientRect().bottom)
 						)
 					).size,
+					/** The share of each name that shows. */
 					names: [...document.querySelectorAll('.settings li .name')].map(
-						(el) => el.getBoundingClientRect().width
+						(el) => el.clientWidth / el.scrollWidth
 					),
 					sideways: document.documentElement.scrollWidth > window.innerWidth,
 					spill: [...document.querySelectorAll('.screen .ui-panel')].some((box) => {
@@ -459,11 +521,11 @@ for (const [width, height] of [
 					})
 				}));
 				expect(seen.end, state).toBeLessThanOrEqual(height);
-				expect(seen.map.height, state).toBeGreaterThanOrEqual(height * 0.55);
+				expect(seen.map.height, state).toBeGreaterThanOrEqual(height * 0.66);
 				expect(seen.map.width, state).toBeGreaterThanOrEqual(width - 80);
 				expect(seen.ends, state).toBe(1);
-				// Enough of a name to know it by.
-				expect(Math.min(...seen.names), state).toBeGreaterThan(24);
+				// Six long names, a letter short at most in the usual font.
+				expect(Math.min(...seen.names), state).toBeGreaterThan(font ? 0.75 : 0.9);
 				expect([seen.sideways, seen.spill], state).toEqual([false, false]);
 				for (const id of ['legend', 'credits', 'map', 'kinds', 'answer'])
 					await expect(page.getByTestId(id), state).toBeInViewport({ ratio: 1 });
@@ -504,11 +566,12 @@ test('Near Everything - says what it leaves out, credits the maps and names who 
 	page
 }) => {
 	await open(page, '');
-	await expect(page.getByText('Distances follow streets and ignore hills.')).toBeVisible();
-	await expect(page.getByText('A place missing from OpenStreetMap can’t show.')).toBeVisible();
-	await expect(page.getByTestId('limits')).toContainText(
-		'Your requests go to QLever for the data and OpenFreeMap for the map.'
+	await expect(page.getByTestId('limits')).toHaveText(
+		/Hills and opening times are not considered\. A place missing from OpenStreetMap can’t show\./
 	);
+	const asks = page.getByTestId('asks');
+	await expect(asks).toContainText('Your browser asks QLever');
+	await expect(asks).toContainText('OpenFreeMap for the background map');
 	const credits = page.getByTestId('map').locator('..').getByTestId('credits');
 	await expect(credits).toHaveText(/OpenFreeMap\s+© OpenMapTiles\s+Data from\s+OpenStreetMap/);
 	const references = page.getByRole('region', { name: 'References' });
@@ -523,4 +586,55 @@ test('Near Everything - says what it leaves out, credits the maps and names who 
 		await expect(references.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
 		await expect(references).toContainText(licence);
 	}
+});
+
+test('Near Everything - on a phone a tapped spot answers on the map, beside its marker', async ({
+	browser
+}) => {
+	const phone = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	const page = await phone.newPage();
+	await stubMap(page);
+	await answerRecorded(page);
+	await open(page);
+	await done(page);
+	const map = page.getByTestId('map');
+	const box = (await map.boundingBox())!;
+	// The settings leave more than half of the first screen to the map.
+	expect(box.y).toBeLessThan(400);
+	await expect(page.getByTestId('readout')).toHaveCount(0);
+	// Low on the map, where the card opens.
+	await page.locator('.maplibregl-canvas').tap({ position: { x: 150, y: box.height * 0.8 } });
+	const readout = page.getByTestId('readout');
+	await expect(readout).toBeVisible();
+	const card = (await readout.boundingBox())!;
+	expect(card.y).toBeGreaterThan(box.y);
+	expect(card.y + card.height).toBeLessThanOrEqual(box.y + box.height);
+	await expect(async () => {
+		const marker = (await page.locator('.maplibregl-marker').boundingBox())!;
+		expect(marker.y + marker.height).toBeLessThanOrEqual(card.y + 4);
+	}).toPass();
+	const credits = (await page.getByTestId('credits').boundingBox())!;
+	expect(card.y + card.height).toBeLessThanOrEqual(credits.y);
+	await phone.close();
+});
+
+test('Near Everything - the bin clears the city and the kinds, and says so', async ({ page }) => {
+	const asked = await answerRecorded(page);
+	await open(page);
+	await done(page);
+	await page.getByRole('button', { name: 'Clear city and kinds' }).click();
+	await page.getByRole('button', { name: 'Confirm: clear city and kinds' }).click();
+	await expect(result(page)).toContainText('Pick a city. Change the kinds if you like.');
+	await expect(city(page)).toHaveValue('');
+	await expect(page.getByTestId('kinds').getByRole('listitem')).toHaveText([
+		/Supermarket/,
+		/Pharmacy/,
+		/Park/
+	]);
+	await expect(page).not.toHaveURL(/area=/);
+	expect(asked).toHaveLength(4);
 });

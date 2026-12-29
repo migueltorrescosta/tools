@@ -4,7 +4,9 @@ import { kindOf } from './kinds';
 import {
 	boxAround,
 	firstArea,
-	formatShare,
+	fits,
+	formatArea,
+	formatMeasured,
 	formatWalk,
 	MAX_KINDS,
 	readLink,
@@ -22,6 +24,16 @@ describe('areas', () => {
 		expect(width / height).toBeCloseTo(1.6, 1);
 		expect(within(box, 150)).toBe(box);
 		expect(areaKm2(within(box, 50))).toBeLessThanOrEqual(50);
+	});
+	it('cap each side: a long strip is small but reaches far', () => {
+		const strip = { west: -170, east: 170, south: 40, north: 40.00001 };
+		expect(areaKm2(strip)).toBeLessThan(50);
+		expect(fits(strip, 150)).toBe(false);
+		const cut = within(strip, 150);
+		expect(sizeOf(cut).width).toBeLessThanOrEqual(30_000);
+		expect(fits(cut, 150)).toBe(true);
+		const tall = within({ west: 10, east: 10.0001, south: -80, north: 80 }, 150);
+		expect(sizeOf(tall).height).toBeLessThanOrEqual(30_000);
 	});
 	it('start smaller for a town, and never over the limit', () => {
 		expect(firstArea(undefined, 150)).toBeLessThan(firstArea(200_000, 150));
@@ -54,13 +66,22 @@ describe('links', () => {
 	});
 });
 
-it('writes shares and walks', () => {
-	expect([0, 0.004, 0.123, 0.996, 1].map(formatShare)).toEqual([
-		'0%',
-		'under 1%',
-		'12%',
-		'over 99%',
-		'100%'
+it('writes sizes and walks', () => {
+	expect([0.02, 0.44, 9.62, 9.96, 1234].map(formatArea)).toEqual([
+		'under 0.1 km²',
+		'0.4 km²',
+		'9.6 km²',
+		'10 km²',
+		'1,234 km²'
 	]);
-	expect([343, 996, 1200, 2000].map(formatWalk)).toEqual(['340 m', '1.0 km', '1.2 km', '2.0 km']);
+	expect([343, 996, 1050, 1200, 2000].map(formatWalk)).toEqual([
+		'340 m',
+		'1.0 km',
+		'1.05 km',
+		'1.2 km',
+		'2.0 km'
+	]);
+	// Just over the longest walk never reads as the longest walk.
+	expect([497, 500, 503].map((m) => formatMeasured(m, 500))).toEqual(['500 m', '500 m', '510 m']);
+	expect(formatMeasured(1003, 1000)).toBe('1.01 km');
 });

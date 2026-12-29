@@ -115,6 +115,20 @@ describe('distances along streets', () => {
 		near(grid(streets, 100).distances([point([0, 100])])[spot], 540);
 	});
 
+	it('takes 5 km of joined streets for enough, as the page does', () => {
+		const large = widen(box, 5000);
+		for (const [metres, judged] of [
+			[4500, 0],
+			[5500, 1]
+		]) {
+			const network = new Network(large);
+			network.add(way(line([500, 500], [500 + metres, 500])));
+			expect(new Grid(network.finish(), box).judged()[cell([700, 500])], `${metres} m`).toBe(
+				judged
+			);
+		}
+	});
+
 	it('walks through corridors but does not open onto them', () => {
 		const hall = way(line([500, 100], [500, 300]), { highway: 'corridor' });
 		const streets = [100, 300].map((y) => way(line([0, y], [500, y], [1000, y])));

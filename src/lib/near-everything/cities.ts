@@ -50,14 +50,16 @@ export const fold = (text: string) =>
 export function namePattern(text: string): string {
 	return (
 		'^' +
-		[...text.trim().toLowerCase()]
+		[...text.trim().toLowerCase().normalize('NFC')]
 			.map((c) => {
 				const base = c.normalize('NFD')[0];
 				// An accent the visitor did type narrows the search to it.
 				if (c === base && ACCENTS[c]) return `[${ACCENTS[c]}]`;
 				if (/[\s-]/.test(c)) return '[ -]';
 				if (/['’]/.test(c)) return `['’]`;
-				return /[\p{L}\p{N}]/u.test(c) ? c : `\\${c}`;
+				// Only ASCII signs mean something in a pattern; the server refuses other escapes, such
+				// as one before a Devanagari vowel sign.
+				return /[!-/:-@[-`{-~]/.test(c) ? `\\${c}` : c;
 			})
 			.join('')
 	);
@@ -87,8 +89,10 @@ function km(a: City, b: City): number {
 /** The cities of an answer. One mapped both as a point and as an outline is listed once. */
 export function readCities(rows: readonly Row[], most = 8): City[] {
 	const cities: City[] = [];
-	for (const [id, local, english, size, wkt] of rows) {
-		if (!id || !ID.test(id) || !local) continue;
+	for (const [id, names, english, size, wkt] of rows) {
+		if (!id || !ID.test(id) || !names) continue;
+		// Some have several local names in one tag.
+		const local = names.split(';')[0].trim();
 		let place: number[] = [];
 		eachPart(wkt ?? '', (_, at) => (place = at.map((v) => v / DEGREE)));
 		if (place.length < 2) continue;

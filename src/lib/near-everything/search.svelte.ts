@@ -46,7 +46,7 @@ export class AreaSearch {
 
 	private kinds: readonly Kind[] = [];
 	private areas = new Map<string, Loaded>();
-	private worker: WorkerLike<Ask, Reply>;
+	private worker: WorkerLike<Ask, Reply> | null = null;
 	private nextId = 1;
 	private replies = new Map<number, (r: Outcome) => void>();
 	/** The question under way: what for, and how to drop it. */
@@ -55,17 +55,24 @@ export class AreaSearch {
 	private waits = 0;
 	private clock: ReturnType<typeof setInterval> | undefined;
 
-	constructor(createWorker: () => WorkerLike<Ask, Reply>) {
-		this.worker = createWorker();
-		this.worker.onmessage = ({ data }) => {
+	constructor(private createWorker: () => WorkerLike<Ask, Reply>) {}
+
+	private start(): WorkerLike<Ask, Reply> {
+		const worker = this.createWorker();
+		worker.onmessage = ({ data }) => {
 			this.replies.get(data.id)?.(data);
 			this.replies.delete(data.id);
 		};
-		// The worker itself did not load, most likely for want of a connection.
-		this.worker.onerror = () => {
-			for (const reply of this.replies.values()) reply({ ok: false, why: 'outage' });
+		// The worker itself did not load, most likely for want of a connection. It answers nothing
+		// from now on, so the next question starts another, without the streets of this one.
+		worker.onerror = () => {
+			worker.terminate();
+			this.worker = null;
+			const waiting = [...this.replies.values()];
 			this.replies.clear();
+			for (const reply of waiting) reply({ ok: false, why: 'outage' });
 		};
+		return worker;
 	}
 
 	search(area: Box, kinds: readonly Kind[]) {
@@ -106,14 +113,22 @@ export class AreaSearch {
 		return r.ok ? (r.answer as Roads) : [];
 	}
 
+	/** Back to no area. What was loaded stays known. */
+	clear() {
+		this.drop();
+		this.area = null;
+		this.judged = null;
+		this.places = {};
+	}
+
 	destroy() {
 		this.drop();
-		this.worker.terminate();
+		this.worker?.terminate();
 	}
 
 	private drop() {
 		clearInterval(this.clock);
-		if (this.current) this.worker.postMessage({ type: 'stop', id: this.current.id });
+		if (this.current) this.worker?.postMessage({ type: 'stop', id: this.current.id });
 		this.current = null;
 		this.waits = 0;
 		this.status = { kind: 'idle' };
@@ -122,6 +137,7 @@ export class AreaSearch {
 	private ask(question: Question) {
 		const id = this.nextId++;
 		const reply = new Promise<Outcome>((done) => this.replies.set(id, done));
+		this.worker ??= this.start();
 		this.worker.postMessage({ ...question, id } as Ask);
 		return { id, reply };
 	}

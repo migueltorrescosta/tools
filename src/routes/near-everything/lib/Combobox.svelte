@@ -8,6 +8,8 @@
 		label: string;
 		/** Muted, after the label. */
 		detail?: string;
+		/** Shown greyed and not to be picked. */
+		off?: boolean;
 	}
 </script>
 
@@ -23,7 +25,6 @@
 		error,
 		note,
 		count,
-		disabled = false,
 		onpick,
 		ontype,
 		onclose
@@ -40,7 +41,6 @@
 		note?: string;
 		/** What the list holds, for screen readers: "3 cities". */
 		count: string;
-		disabled?: boolean;
 		onpick: (key: string) => void;
 		ontype?: () => void;
 		/** The list closed without a pick. */
@@ -49,16 +49,20 @@
 
 	const uid = $props.id();
 	let open = $state(false);
-	let active = $state(0);
+	let active = $state<number | null>(null);
 	let input = $state<HTMLInputElement>();
 	let list = $state<HTMLElement>();
 
 	const shown = $derived(open && options.length > 0);
-	const at = $derived(Math.min(active, options.length - 1));
-
-	export function focus() {
-		input?.focus();
-	}
+	/** The first that can be picked, until the keys or the pointer choose. */
+	const at = $derived(
+		active === null
+			? Math.max(
+					0,
+					options.findIndex((o) => !o.off)
+				)
+			: Math.min(active, options.length - 1)
+	);
 
 	function move(to: number) {
 		open = true;
@@ -74,9 +78,9 @@
 	}
 	function pick(i: number) {
 		const option = options[i];
-		if (!option) return;
+		if (!option || option.off) return;
 		open = false;
-		active = 0;
+		active = null;
 		onpick(option.key);
 	}
 
@@ -113,19 +117,18 @@
 				bind:this={input}
 				bind:value={text}
 				{placeholder}
-				{disabled}
 				{...props}
 				aria-invalid={error ? 'true' : undefined}
 				aria-describedby={error ? `${uid}-error` : undefined}
 				onfocus={() => {
 					input?.select();
 					open = true;
-					active = 0;
+					active = null;
 				}}
 				onclick={() => (open = true)}
 				oninput={() => {
 					open = true;
-					active = 0;
+					active = null;
 					ontype?.();
 				}}
 				{onkeydown}
@@ -148,6 +151,7 @@
 					id="{uid}-{i}"
 					role="option"
 					aria-selected={i === at}
+					aria-disabled={option.off || undefined}
 					onclick={() => pick(i)}
 					onpointermove={() => (active = i)}
 				>
@@ -168,12 +172,15 @@
 		position: relative;
 		min-width: 0;
 	}
+	/* Wider than its box where a line needs it. */
 	.drop {
 		position: absolute;
 		z-index: 60;
 		top: calc(100% + 4px);
 		left: 0;
-		right: 0;
+		width: max-content;
+		min-width: 100%;
+		max-width: min(32rem, calc(100vw - 2rem));
 		border: 1px solid var(--border-strong);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -204,6 +211,10 @@
 		background: var(--accent-bg);
 		box-shadow: inset 3px 0 0 var(--accent);
 	}
+	li[aria-disabled] {
+		color: var(--text-muted);
+		cursor: default;
+	}
 	.detail {
 		color: var(--text-muted);
 		font-size: var(--text-sm);
@@ -216,6 +227,12 @@
 	}
 	.drop .error {
 		color: var(--danger-text);
+	}
+	@media (min-width: 64rem) {
+		li {
+			flex-wrap: nowrap;
+			white-space: nowrap;
+		}
 	}
 	@media (pointer: coarse) {
 		li {

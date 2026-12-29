@@ -17,6 +17,13 @@ describe('namePattern', () => {
 		expect(finds('a.b', 'axb')).toBe(false);
 		expect(() => finds('a(b[c*', 'x')).not.toThrow();
 	});
+	it('takes scripts with combining marks, and accents typed as such', () => {
+		// The server refuses an escape before anything but an ASCII sign.
+		for (const name of ['दिल्ली', 'กรุงเทพ', 'சென்னை', 'ঢাকা', 'São', 'e\u0301vora'])
+			expect(namePattern(name), name).not.toContain('\\');
+		expect(finds('दिल्', 'दिल्ली')).toBe(true);
+		expect(finds('e\u0301vora', 'Évora')).toBe(true);
+	});
 	it('keeps to an accent that was typed', () => {
 		expect(finds('são', 'Sao')).toBe(false);
 	});
@@ -45,6 +52,12 @@ describe('readCities', () => {
 	it('gives the English name first and keeps the local one', () => {
 		const [c] = readCities([row('node/1', 'Lisboa', 'Lisbon', '658236', '-9.13 38.7')]);
 		expect(c).toMatchObject({ name: 'Lisbon', local: 'Lisboa', population: 658236 });
+	});
+	it('takes the first of several local names', () => {
+		const [c] = readCities([
+			row('node/1', 'Iqaluktuuttiaq;Cambridge Bay', 'Cambridge Bay', null, '-105 69')
+		]);
+		expect(c).toMatchObject({ name: 'Cambridge Bay', local: 'Iqaluktuuttiaq' });
 	});
 	it('skips rows it cannot use', () => {
 		expect(readCities([['javascript:x', 'X', null, null, 'POINT(1 1)']])).toEqual([]);

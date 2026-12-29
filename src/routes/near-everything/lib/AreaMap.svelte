@@ -39,7 +39,8 @@
 		onview: (view: Box, byVisitor: boolean) => void;
 		/** The spot under the pointer, or null once it leaves. */
 		onpoint: (spot: Spot | null) => void;
-		onpick: (spot: Spot) => void;
+		/** A spot was picked, or let go (null). */
+		onpick: (spot: Spot | null) => void;
 	} = $props();
 
 	const STYLES = {
@@ -74,6 +75,21 @@
 		start = box;
 		map?.fitBounds([box.west, box.south, box.east, box.north], { animate: false, padding: 0 });
 	}
+	/** Before any area: a continent or two. */
+	const FAR_OUT = { center: [8, 42], zoom: 2.5 } as { center: [number, number]; zoom: number };
+	export function home() {
+		start = undefined;
+		map?.jumpTo(FAR_OUT);
+	}
+	/** Moves the map when a card over it hides the spot. */
+	export function clear(at: Spot, card: DOMRect) {
+		if (!map || !host) return;
+		const { left, top } = host.getBoundingClientRect();
+		const { x, y } = map.project([at.lon, at.lat]);
+		const over = top + y - card.top + 12;
+		if (over > 0 && left + x > card.left - 14 && left + x < card.right + 14)
+			map.panBy([0, over], { duration: 200 });
+	}
 	const view = (m: MapLibreMap): Box => {
 		const b = m.getBounds();
 		return { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
@@ -101,6 +117,24 @@
 		]
 	});
 
+	/**
+	 * The dark style writes names in dark grey on black, 1.5 to 2.9:1. Here they are the page's own
+	 * light text with a dark edge, which also holds over the shading.
+	 */
+	function readable(style: StyleSpecification): StyleSpecification {
+		if (theme.current !== 'dark') return style;
+		for (const layer of style.layers)
+			if (layer.type === 'symbol')
+				layer.paint = {
+					...layer.paint,
+					'text-color': css('--text'),
+					'text-halo-color': 'rgba(0, 0, 0, 0.85)',
+					'text-halo-width': 1.4,
+					'text-halo-blur': 0
+				};
+		return style;
+	}
+
 	let loading: AbortController | undefined;
 	async function loadStyle() {
 		if (!map) return;
@@ -113,7 +147,7 @@
 				signal: AbortSignal.any([mine.signal, AbortSignal.timeout(STYLE_TIMEOUT)])
 			});
 			if (!answer.ok) throw new Error(String(answer.status));
-			style = await answer.json();
+			style = readable(await answer.json());
 			service = 'ok';
 		} catch {
 			if (mine.signal.aborted) return;
@@ -195,8 +229,7 @@
 				const m = new lib.Map({
 					container: host!,
 					style: blank(),
-					center: [8, 42],
-					zoom: 2.5,
+					...FAR_OUT,
 					// The credits stand under the map, where they always show.
 					attributionControl: false,
 					dragRotate: false,
@@ -227,6 +260,7 @@
 				m.on('mouseout', () => onpoint(null));
 				m.on('click', (e) => onpick({ lon: e.lngLat.lng, lat: e.lngLat.lat }));
 				m.getCanvas().addEventListener('keydown', (e) => {
+					if (e.key === 'Escape') onpick(null);
 					if (e.key !== 'Enter' && e.key !== ' ') return;
 					e.preventDefault();
 					const c = m.getCenter();
@@ -369,6 +403,10 @@
 		background: var(--surface);
 		border: 1px solid var(--border-strong);
 		box-shadow: none;
+	}
+	.map :global(.maplibregl-ctrl-group button) {
+		width: var(--control-h);
+		height: var(--control-h);
 	}
 	.map :global(.maplibregl-ctrl-group button + button) {
 		border-top-color: var(--border-strong);

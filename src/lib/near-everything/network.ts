@@ -10,13 +10,13 @@ export interface Way {
 	wkt: string;
 }
 
-const ROADS = new Set(
+export const ROADS = new Set(
 	[
 		'trunk primary secondary tertiary unclassified residential living_street pedestrian road',
 		'trunk_link primary_link secondary_link tertiary_link'
 	].flatMap((s) => s.split(' '))
 );
-const PATHS = new Set(
+export const PATHS = new Set(
 	'service track footway steps path bridleway cycleway corridor platform busway'.split(' ')
 );
 /** Values of foot= and access= that keep the public out. */

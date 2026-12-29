@@ -5,6 +5,7 @@ import { Grid, MAX_WALK } from './distance.js';
 import { widen, type Box } from './geometry.js';
 import { Network } from './network.js';
 import { placesQuery, readPlaces, streetsQuery, toWay, type Tag } from './query.js';
+import { StreetCache } from './street-cache.js';
 
 export type Ask =
 	| { type: 'streets'; id: number; area: string; box: Box }
@@ -27,19 +28,8 @@ export type Reply =
 	/** `gone`: the area's streets were dropped to save memory, so ask for them again. */
 	| { id: number; ok: false; why: QleverFailure | 'gone' | 'stopped'; retryAfter?: number };
 
-/** Streets kept in memory, in pieces: about two large areas. */
-const KEEP = 1_500_000;
-const areas = new Map<string, Grid>();
+const areas = new StreetCache<Grid>();
 const running = new Map<number, AbortController>();
-
-function keep(area: string, grid: Grid) {
-	areas.set(area, grid);
-	let pieces = 0;
-	for (const [name, g] of [...areas].reverse()) {
-		pieces += g.network.edgeCount;
-		if (pieces > KEEP && name !== area) areas.delete(name);
-	}
-}
 
 async function answer(ask: Exclude<Ask, { type: 'stop' }>, signal: AbortSignal) {
 	if (ask.type === 'streets') {
@@ -52,7 +42,7 @@ async function answer(ask: Exclude<Ask, { type: 'stop' }>, signal: AbortSignal) 
 		});
 		signal.throwIfAborted();
 		const grid = new Grid(network, ask.box);
-		keep(ask.area, grid);
+		areas.set(ask.area, grid);
 		return { judged: grid.judged() } satisfies Streets;
 	}
 	const grid = areas.get(ask.area);

@@ -3,7 +3,7 @@
 	is a native popover, in the top layer over the glass boxes, placed as Info places its text.
 -->
 <script lang="ts">
-	import { Button, Field } from '#lib/ui/index.js';
+	import { Field } from '#lib/ui/index.js';
 	import { MAX_WALK } from '#lib/near-everything/distance.js';
 	import { formatWalk, MIN_WALK, WALK_STEP } from '#lib/near-everything/view.js';
 	import { HELP } from './help.js';
@@ -75,17 +75,23 @@
 	}
 </script>
 
-<button
-	type="button"
-	class="chip"
-	aria-haspopup="dialog"
-	aria-expanded={open}
-	bind:this={button}
-	onclick={() => (open ? close(false) : (open = true))}
->
-	<span class="name">{name}</span>
-	<span class="walk">{formatWalk(within)}</span>
-</button>
+<div class="chip" class:open>
+	<button
+		type="button"
+		class="set"
+		aria-haspopup="dialog"
+		aria-expanded={open}
+		aria-label="{name}, {formatWalk(within)}"
+		bind:this={button}
+		onclick={() => (open ? close(false) : (open = true))}
+	>
+		<span class="name">{name}</span>
+		<span class="walk">{formatWalk(within)}<span aria-hidden="true">▾</span></span>
+	</button>
+	<button type="button" class="remove" aria-label="Remove {name}" onclick={onremove}>
+		<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+	</button>
+</div>
 {#if open}
 	<div
 		class="pop"
@@ -118,41 +124,81 @@
 				/>
 			{/snippet}
 		</Field>
-		<Button size="sm" onclick={onremove}>Remove {name}</Button>
 	</div>
 {/if}
 
 <style>
+	/* Two lines in the height of a control, so that a name has the width to itself. */
 	.chip {
 		display: flex;
-		align-items: center;
-		gap: var(--sp-2);
-		width: 100%;
-		min-height: var(--control-h);
-		padding: 0 10px;
+		align-items: stretch;
+		height: var(--control-h);
 		border: 1px solid var(--border-strong);
 		border-radius: var(--radius);
 		background: var(--surface);
-		cursor: pointer;
 	}
-	.chip:hover {
-		background: var(--surface-2);
-	}
-	.chip[aria-expanded='true'] {
+	.chip.open {
 		border-color: var(--accent);
 		background: var(--accent-bg);
 	}
+	button {
+		padding: 0;
+		border: 0;
+		border-radius: calc(var(--radius) - 1px);
+		background: none;
+		cursor: pointer;
+	}
+	button:hover {
+		background: var(--surface-2);
+	}
+	.set {
+		display: grid;
+		align-content: center;
+		justify-items: start;
+		flex: 1;
+		min-width: 0;
+		padding-left: var(--sp-2);
+		text-align: left;
+	}
 	.name {
 		overflow: hidden;
+		max-width: 100%;
+		font-size: var(--text-sm);
 		font-weight: 600;
+		line-height: 1.25;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.walk {
-		flex: none;
+		display: inline-flex;
+		gap: 4px;
 		color: var(--text-muted);
-		font-size: var(--text-sm);
+		font-size: var(--text-xs);
 		font-variant-numeric: tabular-nums;
+		line-height: 1.2;
+	}
+	.remove {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 24px;
+		color: var(--text-muted);
+	}
+	.remove:hover {
+		color: var(--danger-text);
+	}
+	svg {
+		width: 12px;
+		height: 12px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.5;
+		stroke-linecap: round;
+	}
+	@media (pointer: coarse) {
+		.remove {
+			width: 40px;
+		}
 	}
 	.pop {
 		position: fixed;

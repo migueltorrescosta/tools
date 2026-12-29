@@ -4,6 +4,8 @@ import { MAX_WALK } from './distance.js';
 
 /** The largest area searched, in km². Measured; see docs/near-everything.md. */
 export const LIMIT = { desktop: 150, phone: 50 } as const;
+/** The longest side, in km. A strip can be long and still small: 150 km² reach round the planet. */
+export const MAX_SIDE = 30;
 /** Kinds at once: they fit one row with their names readable, and each costs the server a query. */
 export const MAX_KINDS = 6;
 export const MIN_WALK = 100;
@@ -34,11 +36,23 @@ export const firstArea = (population: number | undefined, limit: number): number
 		!population || population < 100_000 ? 30 : population < 500_000 ? 80 : Infinity
 	);
 
-/** The box, or its middle when it is over the limit. */
+/** The longer side of a box in km. */
+export function sideOf(box: Box): number {
+	const { width, height } = sizeOf(box);
+	return Math.max(width, height) / 1000;
+}
+
+export const fits = (box: Box, limit: number): boolean =>
+	areaKm2(box) <= limit && sideOf(box) <= MAX_SIDE;
+
+/** The box, or its middle when it is over the limit or too long. */
 export function within(box: Box, limit: number): Box {
-	if (areaKm2(box) <= limit) return box;
+	if (fits(box, limit)) return box;
 	const centre = { lon: (box.west + box.east) / 2, lat: (box.south + box.north) / 2 };
-	return boxAround(centre, 0.95 * limit, sizeOf(box));
+	const { width, height } = sizeOf(box);
+	const most = 990 * MAX_SIDE;
+	const shape = { width: Math.min(width, most), height: Math.min(height, most) };
+	return boxAround(centre, Math.min(0.95 * limit, (shape.width * shape.height) / 1e6), shape);
 }
 
 export interface Link {
@@ -90,13 +104,19 @@ export function readLink(q: URLSearchParams): Link {
 	};
 }
 
-/** "12%", or "under 1%" for a little and "over 99%" for nearly all. */
-export function formatShare(share: number): string {
-	if (share > 0 && share < 0.01) return 'under 1%';
-	if (share < 1 && share > 0.99) return 'over 99%';
-	return `${Math.round(share * 100)}%`;
+/** "96 km²", "4.2 km²", "under 0.1 km²". */
+export function formatArea(km2: number): string {
+	if (km2 < 0.1) return 'under 0.1 km²';
+	const shown = km2 < 9.95 ? +km2.toFixed(1) : Math.round(km2);
+	return `${shown.toLocaleString('en-GB')} km²`;
 }
 
-/** "350 m", "1.2 km". */
-export const formatWalk = (metres: number): string =>
-	metres < 995 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
+/** "350 m", "1.0 km", "1.05 km". */
+export const formatWalk = (metres: number): string => {
+	const shown = Math.round(metres / 10) * 10;
+	return shown < 1000 ? `${shown} m` : `${(shown / 1000).toFixed(2).replace(/0$/, '')} km`;
+};
+
+/** A measured walk to 10 m, rounded up when it is over the longest one, so 503 m never reads 500 m. */
+export const formatMeasured = (metres: number, longest: number): string =>
+	formatWalk(metres > longest ? Math.ceil(metres / 10) * 10 : metres);

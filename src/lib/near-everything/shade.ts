@@ -7,7 +7,8 @@ export const ALL = 3;
 export interface Shading {
 	/** One of the constants above for each cell. */
 	cells: Uint8Array;
-	/** Shares of the judged cells. */
+	/** How many cells have a street near them, and what share of those each number below is. */
+	judged: number;
 	all: number;
 	oneMissing: number;
 	/** For each kind, the share of judged cells where it is the only one missing. */
@@ -47,6 +48,7 @@ export function shade(
 	const share = (n: number) => (total ? n / total : 0);
 	return {
 		cells,
+		judged: total,
 		all: share(all),
 		oneMissing: share(missing.reduce((a, b) => a + b, 0)),
 		missing: missing.map(share)
