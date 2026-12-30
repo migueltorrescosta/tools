@@ -96,7 +96,16 @@
 		return best;
 	}
 
-	async function onkeydown(e: KeyboardEvent) {
+	/** Pick a dot and keep the focus on it: picked dots are drawn first, so it moves in the page. */
+	async function pick(id: string) {
+		onpick(id);
+		await tick();
+		svg?.querySelector<SVGElement>(`[data-id="${CSS.escape(id)}"]`)?.focus();
+	}
+
+	function onkeydown(e: KeyboardEvent) {
+		// Alt with an arrow goes back in the browser.
+		if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 		const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
 		if (!step) return;
 		e.preventDefault();
@@ -104,10 +113,7 @@
 		const order = rows.map((r, i) => ({ id: r.id, x: dots[i].x })).sort((a, b) => a.x - b.x);
 		const next =
 			order[(order.findIndex((o) => o.id === stop) + step + order.length) % order.length];
-		onpick(next.id);
-		// The picked dot is drawn first, so it moves in the page before it can take the focus.
-		await tick();
-		svg?.querySelector<SVGElement>(`[data-id="${CSS.escape(next.id)}"]`)?.focus();
+		void pick(next.id);
 	}
 </script>
 
@@ -127,7 +133,7 @@
 		style:cursor={pointed ? 'pointer' : 'default'}
 		onclick={(e) => {
 			const id = nearest(e);
-			if (id) onpick(id);
+			if (id) void pick(id);
 		}}
 		onpointermove={(e) => (pointed = nearest(e))}
 		onpointerleave={() => (pointed = null)}
@@ -169,7 +175,7 @@
 						class="multiple"
 						class:faint={m === tenfold}
 						{...m.line}
-						data-testid={m === same ? 'same' : undefined}
+						data-testid={m === same ? 'same' : 'tenfold'}
 					/>
 					{#if m.name}
 						<text

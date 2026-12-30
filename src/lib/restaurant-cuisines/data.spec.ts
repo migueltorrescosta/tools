@@ -209,7 +209,11 @@ describe('shares', () => {
 
 it('formats shares and shades them', () => {
 	expect([0, 0.0004, 0.0123, 0.146].map(formatShare)).toEqual(['0%', '<0.1%', '1.2%', '15%']);
-	expect([0, 0.005, 0.02, 0.15, 0.25, 0.9].map(stepOf)).toEqual([0, 1, 2, 4, 5, 6]);
+	// Each shade starts at its boundary, not just past it.
+	const starts = [0.005, 0.01, 0.03, 0.1, 0.2, 0.3];
+	expect(starts.map(stepOf)).toEqual([1, 2, 3, 4, 5, 6]);
+	expect(starts.map((s) => stepOf(s - 1e-6))).toEqual([0, 1, 2, 3, 4, 5]);
+	expect([0, 1].map(stepOf)).toEqual([0, 6]);
 });
 
 describe('words and shapes', () => {

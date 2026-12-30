@@ -486,15 +486,18 @@
 					What stands out compares a cuisine’s share with its average over the countries shown, each
 					country counting once. Small numbers are pulled towards the average, so a few rare places
 					do not win, and home cuisine never does. The plot’s scales are logarithmic: the height
-					above the dashed line is how many times the average a share is. A place counts as a chain
-					when its brand has a Wikidata entry; small chains can be missing.
+					above the dashed line is how many times the average a share is, and shares under 0.01% are
+					drawn at 0.01%. The plot has the cuisines that stand out most, the eight commonest, home
+					cuisine and the picked one, so not every bar has a dot. A place counts as a chain when its
+					brand has a Wikidata entry; small chains can be missing.
 				</p>
 				<p>
 					The map is stretched to fill the screen, so countries far from the equator look wide and
-					large: compare colours, not sizes. Overseas territories count with their country. The
-					server lacks the outlines of Tibet, Gujarat and Arunachal Pradesh, so China and India
-					leave them out. Places in Crimea count for both Russia and Ukraine, and those in Western
-					Sahara for Morocco too. The full method is in the
+					large: compare colours, not sizes. Its edges leave out Samoa, Tonga, Niue and Tokelau.
+					Overseas territories count with their country. The server lacks the outlines of Tibet,
+					Gujarat and Arunachal Pradesh, so China and India leave them out. Places in Crimea count
+					for both Russia and Ukraine, and those in Western Sahara for Morocco too. The full method
+					is in the
 					<a href="https://github.com/migueltorrescosta/tools/blob/main/docs/restaurant-cuisines.md"
 						>docs</a
 					>.

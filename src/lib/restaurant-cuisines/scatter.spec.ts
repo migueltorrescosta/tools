@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CuisineRow, Profile } from './data.js';
-import { axisFor, isFree, logScale, placeLabels, scatterRows } from './scatter.js';
+import { axisFor, isFree, logScale, placeLabels, readsAsAnother, scatterRows } from './scatter.js';
 
 const row = (id: string, places: number, home = false): CuisineRow => ({
 	id,
@@ -85,6 +85,25 @@ describe('placeLabels', () => {
 		expect(
 			new Set(tops.map(Math.round)).size + new Set(labels.map((l) => l!.x)).size
 		).toBeGreaterThan(3);
+	});
+	it('knows when a label reads as another dot’s', () => {
+		const own = { x: 100, y: 50, width: 40 };
+		const beside = { left: 108, right: 148, top: 44, bottom: 57 };
+		const reads = (x: number, y: number) => readsAsAnother(beside, own, [own, { x, y, width: 40 }]);
+		// Just past its end, level with it; further off; above it; nearer than its own.
+		expect(reads(157, 50)).toBe(true);
+		expect(reads(160, 50)).toBe(false);
+		expect(reads(157, 30)).toBe(false);
+		expect(reads(130, 38)).toBe(true);
+		expect(reads(130, 34)).toBe(false);
+	});
+	it('puts no label where it reads as another dot’s', () => {
+		const dots = [
+			{ x: 60, y: 50, width: 40 },
+			{ x: 116, y: 50, width: 40 }
+		];
+		const [a] = placeLabels(dots, plot);
+		expect(a?.anchor).toBe('end');
 	});
 	it('finds free room for words, clear of dots and labels', () => {
 		const dots = [{ x: 100, y: 50, width: 40 }];

@@ -1,6 +1,7 @@
 <!--
-	The share of one cuisine per country. A pointer reads and picks countries here; the country
-	list and the ranking beside it do the same by keyboard and screen reader.
+	The share of one cuisine per country. A pointer names, outlines and picks countries here; the
+	country list and the highest shares below do the same by keyboard and screen reader. `words`
+	stand on the open sea where there is room, else under the map; `over` is a message on it.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -292,9 +293,6 @@
 			grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 			grid-auto-rows: auto;
 			min-height: 17rem;
-		}
-		.map {
-			position: relative;
 		}
 		svg {
 			position: absolute;
