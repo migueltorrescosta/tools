@@ -5,7 +5,8 @@
 	let {
 		url,
 		onClear,
-		description
+		description,
+		clears = 'saved data'
 	}: {
 		/** The share link to copy. */
 		url: string;
@@ -13,6 +14,8 @@
 		onClear: () => void;
 		/** What the share link carries, read by the copy button's label. */
 		description: string;
+		/** What the bin clears, in its label and its confirming one. */
+		clears?: string;
 	} = $props();
 
 	let copied = $state(false);
@@ -67,8 +70,8 @@
 		type="button"
 		class="ui-icon-btn danger"
 		class:confirming
-		aria-label={confirming ? 'Confirm: clear saved data' : 'Clear saved data'}
-		use:tooltip={confirming ? 'Click again to clear saved data' : 'Clear saved data'}
+		aria-label={confirming ? `Confirm: clear ${clears}` : `Clear ${clears}`}
+		use:tooltip={confirming ? `Click again to clear ${clears}` : `Clear ${clears}`}
 		data-testid="clear-saved"
 		onclick={clear}
 		onblur={() => (confirming = false)}
