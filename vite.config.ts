@@ -102,6 +102,8 @@ export default defineConfig({
 					// QR codes (rank-vote) and Vite's inlined small KaTeX fonts are data: URLs.
 					'img-src': ['self', 'data:'],
 					'font-src': ['self', 'data:'],
+					// The one outside host: OpenStreetMap queries (src/lib/qlever.ts).
+					'connect-src': ['self', 'https://qlever.dev'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'form-action': ['self'],
