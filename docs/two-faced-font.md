@@ -13,6 +13,8 @@ Patches a static TrueType font so that it draws chosen text as other text, while
 
 - The new GSUB replaces the font's own, so an uploaded font loses its ligatures and alternates; GPOS kerning stays.
 - CFF (`OTTO`), WOFF, collections and variable fonts are refused. `hdmx`, `LTSH`, `VDMX` and `DSIG` are dropped.
+- A `\b` blocker ends the lookup at the character it guards, so no later rule or alternative is tried there: with `\bcat` before a rule for `c`, the `c` in `scat` stays as it is. OpenType can't express the start or end of a run, so blockers are the only way to hold a boundary; the page's highlights show what the font really does.
+- HarfBuzz skips default-ignorable characters (soft hyphen, ZWJ, variation selectors) when it matches, so a rule can still fire across one; the highlights don't model that.
 - `\w` and `\b` use ASCII word characters, as JavaScript does without the `u` flag.
 - A rule set may expand to at most 2,000 substitutions (`MAX_CONTEXTS`).
 - The specs shape every case with HarfBuzz (`harfbuzzjs`, a dev dependency), the engine of Chrome and Firefox, and check that `simulate` predicts it. CoreText (Safari) and DirectWrite were not tested.

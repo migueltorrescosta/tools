@@ -102,6 +102,16 @@ describe('patchFont', () => {
 		expect(glyphCount(parseSfnt(patchFont(GO, [literal('ab', 'x')]).font!))).toBe(glyphs + 1);
 	});
 
+	it('names the blank glyph in the post table', () => {
+		const post = parseSfnt(patchFont(GO, [literal('ab', 'x')]).font!).tables.get('post')!;
+		const view = new DataView(post.buffer, post.byteOffset, post.byteLength);
+		const glyphs = view.getUint16(32);
+		const strings: string[] = [];
+		for (let at = 34 + 2 * glyphs; at < post.byteLength; at += 1 + post[at])
+			strings.push(String.fromCharCode(...post.subarray(at + 1, at + 1 + post[at])));
+		expect(strings[view.getUint16(34 + 2 * (glyphs - 1)) - 258]).toBe('twofaced.blank');
+	});
+
 	it('reports characters the font lacks, per field', () => {
 		const patched = patchFont(GO, [literal('a', '😀'), literal('😀', 'a'), literal('', '')]);
 		expect(patched.font).toBeNull();
@@ -126,6 +136,17 @@ describe('patchFont', () => {
 		const again = patchFont(prepared, [literal('ab', 'x')]).font!;
 		expect(again).toEqual(first);
 		expect(glyphCount(prepared.sfnt)).toBe(glyphCount(parseSfnt(GO)));
+	});
+
+	it('matches every code point that shares a glyph, as the font does', () => {
+		const universe = [0x20, 0x61, 0x62, 0x78, 0xa0];
+		const sharers = new Map([
+			[0x20, [0x20, 0xa0]],
+			[0xa0, [0x20, 0xa0]]
+		]);
+		const { contexts } = compileRules([literal('a b', 'x')], universe, sharers);
+		expect(contexts[0].input[1]).toEqual([0x20, 0xa0]);
+		expect(simulate('a\u00a0b', contexts).map((s) => s.shown)).toEqual(['x']);
 	});
 
 	it('resolves a repeated set once, however many positions it fills', () => {

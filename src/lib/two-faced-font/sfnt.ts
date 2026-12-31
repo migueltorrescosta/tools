@@ -97,7 +97,10 @@ export function readCmap(font: Sfnt): Map<number, number> {
 			const start = view.getUint32(at + 16 + 12 * g);
 			const end = view.getUint32(at + 20 + 12 * g);
 			const glyph = view.getUint32(at + 24 + 12 * g);
-			for (let c = start; c <= end; c++) map.set(c, glyph + c - start);
+			// Code points mapped to glyph 0 (.notdef) are not in the font, as in format 4.
+			for (let c = start; c <= Math.min(end, 0x10ffff); c++) {
+				if (glyph + c - start !== 0) map.set(c, glyph + c - start);
+			}
 		}
 		return map;
 	}
@@ -196,13 +199,11 @@ function postWithGlyph(post: Uint8Array, glyphs: number): Uint8Array {
 		viewOf(v3).setUint32(0, 0x00030000);
 		return v3;
 	}
-	let custom = 0;
-	for (let g = 0; g < glyphs; g++) {
-		const index = view.getUint16(34 + 2 * g);
-		if (index >= 258) custom = Math.max(custom, index - 257);
-	}
 	const head = 34 + 2 * glyphs;
 	const names = post.subarray(head);
+	// The new name goes after every stored string, so its index counts them all, used or not.
+	let custom = 0;
+	for (let at = 0; at < names.byteLength; at += 1 + names[at]) custom++;
 	const out = new Uint8Array(head + 2 + names.byteLength + 1 + BLANK_NAME.length);
 	out.set(post.subarray(0, head));
 	const outView = viewOf(out);

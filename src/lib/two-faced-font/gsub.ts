@@ -7,12 +7,20 @@
  */
 import type { Context } from './rules.js';
 
+/** A table outgrew its 16-bit offsets, as broad character sets in a huge font can. */
+export class GsubOverflow extends Error {
+	constructor() {
+		super('These rules are too large for one font table: use narrower character sets');
+	}
+}
+
 class Writer {
 	readonly bytes: number[] = [];
 	get length() {
 		return this.bytes.length;
 	}
 	u16(v: number) {
+		if (v < 0 || v > 0xffff) throw new GsubOverflow();
 		this.bytes.push((v >> 8) & 0xff, v & 0xff);
 		return this;
 	}
@@ -30,7 +38,7 @@ class Writer {
 	}
 	/** Overwrites a 16-bit value at a position already written. */
 	set16(at: number, v: number) {
-		if (v > 0xffff) throw new Error('GSUB offset overflow');
+		if (v > 0xffff) throw new GsubOverflow();
 		this.bytes[at] = (v >> 8) & 0xff;
 		this.bytes[at + 1] = v & 0xff;
 	}
@@ -111,7 +119,7 @@ function chainContext(
 			placed.set(glyphs, at);
 			tail.append(coverage(glyphs));
 		}
-		if (at > 0xffff) throw new Error('GSUB offset overflow');
+		if (at > 0xffff) throw new GsubOverflow();
 		return at;
 	};
 	const w = new Writer();

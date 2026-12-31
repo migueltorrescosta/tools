@@ -251,7 +251,7 @@ class Parser {
 				if (h === '\\') {
 					h = this.chars[this.i++];
 					if (CLASS_ESCAPES[h]) this.fail('A range cannot end in a class such as \\d');
-					hi = this.escapedChar(h);
+					hi = h === 'b' ? 8 : this.escapedChar(h);
 				} else hi = h.codePointAt(0)!;
 				if (hi < lo) this.fail(`The range ${String.fromCodePoint(lo)}-${h} is backwards`);
 				ranges.push([lo, hi]);

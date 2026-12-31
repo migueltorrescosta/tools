@@ -77,8 +77,16 @@ export function distribute(to: number[], n: number): number[][] {
 	return out;
 }
 
-/** Compiles the rules against a font's characters (`universe`: code points it can draw, sorted). */
-export function compileRules(rules: Rule[], universe: number[]): Compiled {
+/**
+ * Compiles the rules against a font's characters (`universe`: code points it can draw, sorted).
+ * The font matches glyphs, so a set also takes every code point that shares a glyph with one of
+ * its members (`sharers`): a no-break space drawn with the space glyph matches where a space does.
+ */
+export function compileRules(
+	rules: Rule[],
+	universe: number[],
+	sharers: Map<number, number[]> = new Map()
+): Compiled {
 	const has = new Set(universe);
 	// A repeat hands the same set to every position it expands to, so each set is resolved once
 	// and its positions share the array.
@@ -90,6 +98,11 @@ export function compileRules(rules: Rule[], universe: number[]): Compiled {
 		let codes = resolved.get(set);
 		if (!codes) {
 			codes = universe.filter((c) => inSet(set, c));
+			if (sharers.size && codes.some((c) => sharers.has(c))) {
+				const wide = new Set(codes);
+				for (const c of codes) for (const d of sharers.get(c) ?? []) wide.add(d);
+				codes = [...wide].sort((a, b) => a - b);
+			}
 			if (codes.length <= 64) {
 				const key = codes.join(',');
 				codes = interned.get(key) ?? codes;

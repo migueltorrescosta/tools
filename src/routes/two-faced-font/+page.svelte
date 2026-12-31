@@ -71,23 +71,29 @@
 	const hasErrors = $derived(errors.some((e) => e !== null));
 	const buildError = $derived(patched && 'error' in patched ? patched.error : '');
 
-	/** The last font that built, kept on screen while a rule has an error. */
-	let good = $state<{
+	/** The last font that built from this base, kept on screen while a rule has an error. */
+	let lastGood = $state.raw<{
+		base: PreparedFont;
 		font: Uint8Array<ArrayBuffer>;
 		contexts: Parameters<typeof simulate>[1];
 	} | null>(null);
 	$effect(() => {
-		if (patched && 'font' in patched && patched.font)
-			good = { font: patched.font, contexts: patched.contexts };
+		if (base && patched && 'font' in patched && patched.font)
+			lastGood = { base, font: patched.font, contexts: patched.contexts };
 	});
-	const segments = $derived(good ? simulate(text, good.contexts) : []);
+	// One built from another font is not kept: Download would save it under this font's name.
+	const good = $derived(lastGood?.base === base ? lastGood : null);
+	const segments = $derived(simulate(text, good?.contexts ?? []));
 
 	// The patched font, installed under a fresh family name each time it changes.
 	let family = $state('');
 	let fontCount = 0;
 	$effect(() => {
 		const font = good?.font;
-		if (!font) return;
+		if (!font) {
+			family = '';
+			return;
+		}
 		const name = `TwoFaced${++fontCount}`;
 		const face = new FontFace(name, font);
 		let live = true;
