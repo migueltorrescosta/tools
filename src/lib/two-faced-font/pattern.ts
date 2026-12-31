@@ -16,15 +16,15 @@ export interface CharSet {
 }
 
 /** One position of an expanded pattern: a character from a set, or a word boundary. */
-export type Token = { kind: 'set'; set: CharSet } | { kind: 'boundary' };
+type Token = { kind: 'set'; set: CharSet } | { kind: 'boundary' };
 
 /** How many sequences one pattern may expand to, and how long each may be. */
-export const MAX_VARIANTS = 256;
-export const MAX_LENGTH = 100;
+const MAX_VARIANTS = 256;
+const MAX_LENGTH = 100;
 
 const MAX_CODE_POINT = 0x10ffff;
 
-export const DIGIT: Ranges = [[0x30, 0x39]];
+const DIGIT: Ranges = [[0x30, 0x39]];
 /** Word characters as JavaScript's `\w` and `\b` see them (without the u flag). */
 export const WORD: Ranges = [
 	[0x30, 0x39],

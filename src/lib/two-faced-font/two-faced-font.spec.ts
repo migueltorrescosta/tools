@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import * as hb from 'harfbuzzjs';
 import { describe, expect, it } from 'vitest';
-import { inspectFont, patchFont, simulate, type Rule } from './index.js';
+import { patchFont, prepareFont, simulate, type Rule } from './index.js';
 import { expandPattern, PatternError } from './pattern.js';
-import { distribute } from './rules.js';
+import { compileRules, distribute } from './rules.js';
 import { glyphCount, parseSfnt, readCmap } from './sfnt.js';
 
 const GO = new Uint8Array(readFileSync('static/two-faced-font/Go-Regular.ttf'));
@@ -115,9 +115,24 @@ describe('patchFont', () => {
 	});
 
 	it('refuses fonts it cannot patch, saying why', () => {
-		expect(() => inspectFont(new TextEncoder().encode('wOF2 and then some'))).toThrow(/WOFF/);
-		expect(() => inspectFont(new Uint8Array(4))).toThrow(/too short/);
-		expect(inspectFont(GO).chars.has(0x41)).toBe(true);
+		expect(() => prepareFont(new TextEncoder().encode('wOF2 and then some'))).toThrow(/WOFF/);
+		expect(() => prepareFont(new Uint8Array(4))).toThrow(/too short/);
+		expect(prepareFont(GO).chars).toContain(0x41);
+	});
+
+	it('leaves a prepared font as it was, so it can be patched again', () => {
+		const prepared = prepareFont(GO);
+		const first = patchFont(prepared, [literal('ab', 'x')]).font!;
+		const again = patchFont(prepared, [literal('ab', 'x')]).font!;
+		expect(again).toEqual(first);
+		expect(glyphCount(prepared.sfnt)).toBe(glyphCount(parseSfnt(GO)));
+	});
+
+	it('resolves a repeated set once, however many positions it fills', () => {
+		const { chars } = prepareFont(GO);
+		const { contexts } = compileRules([pattern('.{1,100}', 'x')], chars);
+		expect(contexts).toHaveLength(100);
+		expect(new Set(contexts.flatMap((c) => c.input)).size).toBe(1);
 	});
 });
 

@@ -17,7 +17,10 @@ describe('searchTools', () => {
 		expect(paths('jwt')[0]).toBe('/jwt');
 		expect(paths('fewest payments')).toEqual(['/simplify-debts']);
 		expect(paths('condorcet')).toEqual(['/rank-vote']);
-		expect(paths('developer')).toEqual(['/jwt', '/format', '/cipher', '/two-faced-font']);
+		// A group name finds the whole group, in index order.
+		expect(paths('developer')).toEqual(
+			routes.filter((r) => r.group === 'Developer').map((r) => r.path)
+		);
 	});
 
 	it('needs every word to match the same tool', () => {

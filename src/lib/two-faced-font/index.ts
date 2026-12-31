@@ -1,21 +1,30 @@
 import { buildGsub } from './gsub.js';
 import { compileRules, type Compiled, type Rule } from './rules.js';
-import { addEmptyGlyph, parseSfnt, readCmap, writeSfnt } from './sfnt.js';
+import { addEmptyGlyph, parseSfnt, readCmap, writeSfnt, type Sfnt } from './sfnt.js';
 
 export { FontError } from './sfnt.js';
-export { simulate, type Rule, type RuleKind, type RuleErrors, type Segment } from './rules.js';
+export { simulate, type Rule, type RuleErrors } from './rules.js';
 
-export interface FontInfo {
-	/** The characters the font can draw. */
-	chars: Set<number>;
+/** A font read once, ready to patch with any rules. */
+export interface PreparedFont {
+	sfnt: Sfnt;
+	cmap: Map<number, number>;
+	/** The code points it can draw, sorted. */
+	chars: number[];
 	/** True when the font has its own GSUB rules (ligatures, alternates), which patching drops. */
 	hasGsub: boolean;
 }
 
 /** Reads a font, throwing a `FontError` that says why it can't be patched. */
-export function inspectFont(bytes: ArrayBuffer | Uint8Array): FontInfo {
-	const font = parseSfnt(bytes);
-	return { chars: new Set(readCmap(font).keys()), hasGsub: font.tables.has('GSUB') };
+export function prepareFont(bytes: ArrayBuffer | Uint8Array): PreparedFont {
+	const sfnt = parseSfnt(bytes);
+	const cmap = readCmap(sfnt);
+	return {
+		sfnt,
+		cmap,
+		chars: [...cmap.keys()].sort((a, b) => a - b),
+		hasGsub: sfnt.tables.has('GSUB')
+	};
 }
 
 export interface Patched extends Compiled {
@@ -24,11 +33,12 @@ export interface Patched extends Compiled {
 }
 
 /** The font with the rules baked in as its only GSUB table. */
-export function patchFont(bytes: ArrayBuffer | Uint8Array, rules: Rule[]): Patched {
-	const font = parseSfnt(bytes);
-	const cmap = readCmap(font);
-	const compiled = compileRules(rules, cmap.keys());
+export function patchFont(base: PreparedFont | ArrayBuffer | Uint8Array, rules: Rule[]): Patched {
+	const { sfnt, cmap, chars } = 'sfnt' in base ? base : prepareFont(base);
+	const compiled = compileRules(rules, chars);
 	if (compiled.errors.some((e) => e !== null)) return { ...compiled, font: null };
+	// Patching replaces tables in the map, so the prepared font keeps its own.
+	const font: Sfnt = { tables: new Map(sfnt.tables) };
 	const blank = compiled.needsBlank ? addEmptyGlyph(font) : undefined;
 	font.tables.set(
 		'GSUB',

@@ -6,9 +6,10 @@
 	import { browserStorage, clearSaved, createPersistGate } from '#lib/persist-gate.js';
 	import {
 		FontError,
-		inspectFont,
 		patchFont,
+		prepareFont,
 		simulate,
+		type PreparedFont,
 		type Rule,
 		type RuleErrors
 	} from '#lib/two-faced-font/index.js';
@@ -20,8 +21,7 @@
 		PageHeader,
 		Panel,
 		Select,
-		ShareActions,
-		tooltip
+		ShareActions
 	} from '#lib/ui/index.js';
 	import {
 		DEFAULT_STATE,
@@ -30,6 +30,7 @@
 		encodeShareParams,
 		hasShareParams,
 		type BuiltInFont,
+		type Example,
 		type ShareState
 	} from './lib/share.js';
 
@@ -42,20 +43,19 @@
 	let rules = $state<Rule[]>(structuredClone(DEFAULT_STATE.rules));
 	let text = $state(DEFAULT_STATE.text);
 	let builtIn = $state<BuiltInFont>(DEFAULT_STATE.font);
-	/** The font loaded from a file, while picked. */
-	let uploaded = $state<{ name: string; bytes: Uint8Array; hasGsub: boolean } | null>(null);
+	// Fonts are read once (prepareFont) and kept raw: a deep proxy of their tables would be waste.
+	/** The font loaded from a file. */
+	let uploaded = $state.raw<{ name: string; font: PreparedFont } | null>(null);
 	let useUploaded = $state(false);
 	let uploadError = $state('');
-	/** Bytes of the built-in fonts fetched so far. */
-	let builtInBytes = $state<Partial<Record<BuiltInFont, Uint8Array>>>({});
+	/** The built-in fonts fetched so far. */
+	let builtInFonts = $state.raw<Partial<Record<BuiltInFont, PreparedFont>>>({});
 	let loadError = $state('');
 
-	const base = $derived(useUploaded && uploaded ? uploaded.bytes : builtInBytes[builtIn]);
-	const baseName = $derived(
-		useUploaded && uploaded
-			? uploaded.name.replace(/\.ttf$/i, '')
-			: BUILT_IN[builtIn].file.slice(0, -4)
-	);
+	/** The uploaded font while it is picked, else null. */
+	const active = $derived(useUploaded ? uploaded : null);
+	const base = $derived(active ? active.font : builtInFonts[builtIn]);
+	const baseName = $derived((active?.name ?? BUILT_IN[builtIn].file).replace(/\.ttf$/i, ''));
 
 	const patched = $derived.by(() => {
 		if (!base) return null;
@@ -66,7 +66,7 @@
 		}
 	});
 	const errors = $derived<(RuleErrors | null)[]>(
-		patched && 'errors' in patched ? patched.errors : rules.map(() => null)
+		patched && 'errors' in patched ? patched.errors : []
 	);
 	const hasErrors = $derived(errors.some((e) => e !== null));
 	const buildError = $derived(patched && 'error' in patched ? patched.error : '');
@@ -89,7 +89,7 @@
 		const font = good?.font;
 		if (!font) return;
 		const name = `TwoFaced${++fontCount}`;
-		const face = new FontFace(name, font.slice().buffer);
+		const face = new FontFace(name, font);
 		let live = true;
 		face
 			.load()
@@ -108,11 +108,11 @@
 	});
 
 	async function fetchBuiltIn(which: BuiltInFont) {
-		if (builtInBytes[which]) return;
+		if (builtInFonts[which]) return;
 		try {
 			const res = await fetch(`/two-faced-font/${BUILT_IN[which].file}`);
 			if (!res.ok) throw new Error(String(res.status));
-			builtInBytes = { ...builtInBytes, [which]: new Uint8Array(await res.arrayBuffer()) };
+			builtInFonts = { ...builtInFonts, [which]: prepareFont(await res.arrayBuffer()) };
 			loadError = '';
 		} catch {
 			loadError = `${BUILT_IN[which].label} could not be loaded: reload the page`;
@@ -127,23 +127,16 @@
 		if (!file) return;
 		uploadError = '';
 		try {
-			const bytes = new Uint8Array(await file.arrayBuffer());
-			const info = inspectFont(bytes);
-			uploaded = { name: file.name, bytes, hasGsub: info.hasGsub };
+			uploaded = { name: file.name, font: prepareFont(await file.arrayBuffer()) };
 			useUploaded = true;
 		} catch (err) {
 			uploadError = err instanceof FontError ? err.message : 'This file could not be read';
+			fontOpen = true; // So the refusal is seen.
 		}
 	}
 
-	/** The Font line opens by itself when a loaded file is refused, so the error is seen. */
 	let fontOpen = $state(false);
-	$effect(() => {
-		if (uploadError) fontOpen = true;
-	});
-	const fontLabel = $derived(
-		useUploaded && uploaded ? uploaded.name : `${BUILT_IN[builtIn].label} (built in)`
-	);
+	const fontLabel = $derived(active?.name ?? `${BUILT_IN[builtIn].label} (built in)`);
 
 	/** The panes grow with the text, from three lines. */
 	const paneRows = $derived(Math.max(3, text.split('\n').length));
@@ -164,15 +157,18 @@
 		const [r] = rules.splice(i, 1);
 		rules.splice(i + by, 0, r);
 	}
-	function useExample(id: string) {
-		const ex = EXAMPLES.find((e) => e.id === id);
-		if (!ex) return;
+	function useExample(ex: Example) {
 		rules = structuredClone(ex.rules);
 		text = ex.text;
 	}
 
 	// --- Output ---
 	type CopyStatus = 'idle' | 'copied' | 'failed';
+	const COPY_LABEL: Record<CopyStatus, string> = {
+		idle: 'Copy text',
+		copied: 'Copied',
+		failed: 'Copy failed'
+	};
 	let copyStatus = $state<CopyStatus>('idle');
 	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 	async function copyText() {
@@ -281,12 +277,7 @@
 						<Button
 							size="sm"
 							variant={copyStatus === 'failed' ? 'danger' : 'ghost'}
-							onclick={copyText}
-							>{copyStatus === 'copied'
-								? 'Copied'
-								: copyStatus === 'failed'
-									? 'Copy failed'
-									: 'Copy text'}</Button
+							onclick={copyText}>{COPY_LABEL[copyStatus]}</Button
 						>
 					</div>
 					<div class="out" role="region" aria-labelledby="actual-label" data-testid="actual">
@@ -317,7 +308,7 @@
 				<div class="cluster examples">
 					<span class="hint">Examples:</span>
 					{#each EXAMPLES as ex (ex.id)}
-						<Button variant="link" onclick={() => useExample(ex.id)}>{ex.label}</Button>
+						<Button variant="link" onclick={() => useExample(ex)}>{ex.label}</Button>
 					{/each}
 				</div>
 				<div class="rules-block">
@@ -332,41 +323,47 @@
 								<span class="num" style:--hit="var(--data-{(i % 12) + 1})" aria-hidden="true"
 									>{i + 1}</span
 								>
-								<Field label="Rule {i + 1} match" hideLabel error={errors[i]?.match}>
-									{#snippet children(props)}
-										<div class="with-toggle">
+								<div class="match">
+									<Field label="Rule {i + 1} match" hideLabel error={errors[i]?.match}>
+										{#snippet children(props)}
+											<div class="with-toggle">
+												<input
+													class="control mono"
+													{...props}
+													placeholder="Match"
+													bind:value={rule.match}
+													autocomplete="off"
+													spellcheck="false"
+												/>
+												<span class="regex">
+													<Button
+														size="sm"
+														pressed={rule.kind === 'pattern'}
+														aria-label="Rule {i + 1} is a regular expression"
+														tooltip="Rule {i + 1} is a regular expression"
+														onclick={() =>
+															(rule.kind = rule.kind === 'pattern' ? 'literal' : 'pattern')}
+														>.*</Button
+													>
+												</span>
+											</div>
+										{/snippet}
+									</Field>
+								</div>
+								<div class="show">
+									<Field label="Rule {i + 1} show as" hideLabel error={errors[i]?.to}>
+										{#snippet children(props)}
 											<input
 												class="control mono"
 												{...props}
-												placeholder="Match"
-												bind:value={rule.match}
+												placeholder="Show as"
+												bind:value={rule.to}
 												autocomplete="off"
 												spellcheck="false"
 											/>
-											<button
-												type="button"
-												class="regex"
-												aria-pressed={rule.kind === 'pattern'}
-												aria-label="Rule {i + 1} is a regular expression"
-												use:tooltip={'Regular expression'}
-												onclick={() =>
-													(rule.kind = rule.kind === 'pattern' ? 'literal' : 'pattern')}>.*</button
-											>
-										</div>
-									{/snippet}
-								</Field>
-								<Field label="Rule {i + 1} show as" hideLabel error={errors[i]?.to}>
-									{#snippet children(props)}
-										<input
-											class="control mono"
-											{...props}
-											placeholder="Show as"
-											bind:value={rule.to}
-											autocomplete="off"
-											spellcheck="false"
-										/>
-									{/snippet}
-								</Field>
+										{/snippet}
+									</Field>
+								</div>
 								<div class="moves">
 									<Button
 										size="sm"
@@ -404,13 +401,13 @@
 				</div>
 			</div>
 
-			<Fold label="Font" summary={fontLabel} bind:open={fontOpen} class="part">
+			<Fold label="Font" summary={fontLabel} bind:open={fontOpen} class="tff-font-line">
 				<div class="stack font">
 					<Select
 						label="Font to patch"
 						options={fontOptions}
 						bind:value={
-							() => (useUploaded && uploaded ? UPLOADED : builtIn),
+							() => (active ? UPLOADED : builtIn),
 							(v) => {
 								if (v === UPLOADED) useUploaded = true;
 								else {
@@ -435,7 +432,7 @@
 							/>
 						{/snippet}
 					</Field>
-					{#if useUploaded && uploaded?.hasGsub}
+					{#if active?.font.hasGsub}
 						<Alert tone="info"
 							>This font's own ligatures and alternates are replaced by the rules; its kerning stays</Alert
 						>
@@ -581,27 +578,6 @@
 		top: 50%;
 		right: var(--sp-1);
 		transform: translateY(-50%);
-		min-width: 2rem;
-		height: calc(var(--control-h) - 10px);
-		padding: 0 var(--sp-1);
-		border: 1px solid var(--border-strong);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
-		color: var(--text-muted);
-		font-family: var(--font-mono);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-
-	.regex[aria-pressed='true'] {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--on-accent);
-	}
-
-	.regex:focus-visible {
-		outline: 2px solid var(--focus-ring);
-		outline-offset: 2px;
 	}
 
 	.moves {
@@ -617,7 +593,7 @@
 
 	/* The Font line and How it works close the Rules box, each under a hairline. */
 	.how.last,
-	:global(.ui-fold.part) {
+	:global(.ui-fold.tff-font-line) {
 		margin-top: var(--sp-3);
 		padding-top: var(--sp-3);
 		border-top: 1px solid var(--border);
@@ -641,12 +617,12 @@
 			grid-template-rows: auto auto;
 		}
 
-		.rule > :global(.ui-field:nth-of-type(1)) {
+		.match {
 			grid-column: 2;
 			grid-row: 1;
 		}
 
-		.rule > :global(.ui-field:nth-of-type(2)) {
+		.show {
 			grid-column: 2;
 			grid-row: 2;
 		}

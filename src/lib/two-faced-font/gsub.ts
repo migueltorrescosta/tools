@@ -100,23 +100,15 @@ function chainContext(
 	records: { sequenceIndex: number; lookup: number }[]
 ): number[] {
 	const headerSize =
-		2 +
-		2 +
-		2 * backtrack.length +
-		2 +
-		2 * input.length +
-		2 +
-		2 * lookahead.length +
-		2 +
-		4 * records.length;
+		10 + 2 * (backtrack.length + input.length + lookahead.length) + 4 * records.length;
 	const tail = new Writer();
-	const placed = new Map<string, number>();
+	// Equal sets are one array (glyphSet in buildGsub), so identity finds a coverage to share.
+	const placed = new Map<number[], number>();
 	const offsetOf = (glyphs: number[]) => {
-		const key = glyphs.join(',');
-		let at = placed.get(key);
+		let at = placed.get(glyphs);
 		if (at === undefined) {
 			at = headerSize + tail.length;
-			placed.set(key, at);
+			placed.set(glyphs, at);
 			tail.append(coverage(glyphs));
 		}
 		if (at > 0xffff) throw new Error('GSUB offset overflow');
@@ -145,11 +137,24 @@ const SCRIPTS = ['DFLT', 'cyrl', 'grek', 'latn'];
 export function buildGsub(
 	contexts: Context[],
 	glyphOf: (c: number) => number,
-	blank: number | undefined
+	blank?: number
 ): Uint8Array {
-	const glyphSet = (codes: number[]) => [...new Set(codes.map(glyphOf))].sort((a, b) => a - b);
+	// Positions share code point arrays (see compileRules), so each is mapped to glyphs once.
+	const glyphSets = new Map<number[], number[]>();
+	const glyphSet = (codes: number[]) => {
+		let glyphs = glyphSets.get(codes);
+		if (!glyphs)
+			glyphSets.set(codes, (glyphs = [...new Set(codes.map(glyphOf))].sort((a, b) => a - b)));
+		return glyphs;
+	};
 	const lookups: Lookup[] = [{ type: 6, subtables: [] }];
 	const nested = new Map<string, number>();
+	const ids = new Map<number[], number>();
+	const setId = (glyphs: number[]) => {
+		let id = ids.get(glyphs);
+		if (id === undefined) ids.set(glyphs, (id = ids.size));
+		return id;
+	};
 
 	for (const c of contexts) {
 		const input = c.input.map(glyphSet);
@@ -162,7 +167,7 @@ export function buildGsub(
 					out = [blank];
 				}
 				if (out.length === 1 && input[i].length === 1 && input[i][0] === out[0]) continue;
-				const key = `${input[i].join(',')}>${out.join(',')}`;
+				const key = `${setId(input[i])}>${out.join(',')}`;
 				let index = nested.get(key);
 				if (index === undefined) {
 					const sub = substitution(input[i], out);

@@ -50,7 +50,8 @@ export function parseSfnt(input: ArrayBuffer | Uint8Array): Sfnt {
 		const offset = view.getUint32(at + 8);
 		const length = view.getUint32(at + 12);
 		if (offset + length > bytes.byteLength) throw new FontError('This font is truncated');
-		tables.set(tag(view, at), bytes.slice(offset, offset + length));
+		// Views, not copies: every change replaces a table rather than writing into one.
+		tables.set(tag(view, at), bytes.subarray(offset, offset + length));
 	}
 	for (const required of ['cmap', 'glyf', 'head', 'hhea', 'hmtx', 'loca', 'maxp']) {
 		if (!tables.has(required)) throw new FontError(`This font has no ${required} table`);

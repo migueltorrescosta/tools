@@ -78,7 +78,7 @@ test('Search - arrows move through the results; Escape clears, then closes', asy
 	await hydrated(page);
 	await search(page).fill('developer');
 	const links = results(page).getByRole('link');
-	await expect(links).toHaveCount(4);
+	await expect(links).toHaveCount(routes.filter((r) => r.group === 'Developer').length);
 	await search(page).press('ArrowDown');
 	await expect(links.nth(0)).toBeFocused();
 	await page.keyboard.press('ArrowDown');

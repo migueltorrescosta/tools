@@ -49,7 +49,7 @@ export interface Compiled {
 }
 
 /** Above this, the font's lookup tables would outgrow their 16-bit offsets. */
-export const MAX_CONTEXTS = 2000;
+const MAX_CONTEXTS = 2000;
 
 const quote = (c: number) => `‘${String.fromCodePoint(c)}’`;
 
@@ -77,11 +77,28 @@ export function distribute(to: number[], n: number): number[][] {
 	return out;
 }
 
-/** Compiles the rules against a font's characters (`chars`: code points it can draw). */
-export function compileRules(rules: Rule[], chars: Iterable<number>): Compiled {
-	const universe = [...chars].sort((a, b) => a - b);
+/** Compiles the rules against a font's characters (`universe`: code points it can draw, sorted). */
+export function compileRules(rules: Rule[], universe: number[]): Compiled {
 	const has = new Set(universe);
-	const resolve = (set: CharSet) => universe.filter((c) => inSet(set, c));
+	// A repeat hands the same set to every position it expands to, so each set is resolved once
+	// and its positions share the array.
+	// Small sets equal in content (each "d" of a literal) share one array too, so the font
+	// shares their coverage and lookups.
+	const resolved = new Map<CharSet, number[]>();
+	const interned = new Map<string, number[]>();
+	const resolve = (set: CharSet) => {
+		let codes = resolved.get(set);
+		if (!codes) {
+			codes = universe.filter((c) => inSet(set, c));
+			if (codes.length <= 64) {
+				const key = codes.join(',');
+				codes = interned.get(key) ?? codes;
+				interned.set(key, codes);
+			}
+			resolved.set(set, codes);
+		}
+		return codes;
+	};
 	const word = universe.filter((c) => inRanges(WORD, c));
 
 	const contexts: Context[] = [];
@@ -101,7 +118,6 @@ export function compileRules(rules: Rule[], chars: Iterable<number>): Compiled {
 		}
 		const mine: Context[] = [];
 		for (const v of variants) {
-			if (errs.match) break;
 			const input: number[][] = [];
 			for (const [i, set] of v.sets.entries()) {
 				const codes = resolve(set);
@@ -173,6 +189,14 @@ export interface Segment {
 
 const BLANK = -1;
 
+/** Each position's characters as a Set, built once per array, as the text is re-read per key. */
+const sets = new WeakMap<number[], Set<number>>();
+function lookupSet(codes: number[]): Set<number> {
+	let set = sets.get(codes);
+	if (!set) sets.set(codes, (set = new Set(codes)));
+	return set;
+}
+
 /**
  * What a shaping engine does with the font's rules: at each character it tries the
  * substitutions in order and applies the first that fits, then moves past what it matched.
@@ -183,20 +207,20 @@ export function simulate(text: string, contexts: Context[]): Segment[] {
 	const codes = [...text].map((c) => c.codePointAt(0)!);
 	const drawn: number[] = [];
 	const segments: Segment[] = [];
-	const plainFrom = { at: 0 };
+	let plainFrom = 0;
 	const fits = (sets: number[][], at: number, from: number[], step: 1 | -1) =>
 		sets.every((set, k) => {
 			const c = from[at + step * k];
-			return c !== undefined && c !== BLANK && set.includes(c);
+			return c !== undefined && c !== BLANK && lookupSet(set).has(c);
 		});
 
 	const flushPlain = (to: number) => {
-		if (to > plainFrom.at)
+		if (to > plainFrom)
 			segments.push({
-				start: plainFrom.at,
+				start: plainFrom,
 				end: to,
 				rule: null,
-				shown: String.fromCodePoint(...codes.slice(plainFrom.at, to))
+				shown: String.fromCodePoint(...codes.slice(plainFrom, to))
 			});
 	};
 
@@ -208,23 +232,18 @@ export function simulate(text: string, contexts: Context[]): Segment[] {
 				fits(c.lookahead, i + c.input.length, codes, 1) &&
 				fits(c.backtrack, drawn.length - 1, drawn, -1)
 		);
-		if (!hit) {
-			drawn.push(codes[i]);
-			i++;
+		// No match, or a blocker: the character is drawn as itself.
+		if (!hit?.outputs) {
+			drawn.push(codes[i++]);
 			continue;
 		}
 		const n = hit.input.length;
-		if (!hit.outputs) {
-			drawn.push(codes[i]);
-			i++;
-			continue;
-		}
 		flushPlain(i);
 		const out = hit.outputs.flat();
 		for (const o of hit.outputs) drawn.push(...(o.length ? o : [BLANK]));
 		segments.push({ start: i, end: i + n, rule: hit.rule, shown: String.fromCodePoint(...out) });
 		i += n;
-		plainFrom.at = i;
+		plainFrom = i;
 	}
 	flushPlain(codes.length);
 	return segments;
