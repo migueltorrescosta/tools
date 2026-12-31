@@ -65,6 +65,27 @@ export const routes: ToolRoute[] = [
 		related: ['/jwt', '/format']
 	},
 	{
+		path: '/two-faced-font',
+		name: 'Two-Faced Font',
+		emoji: '🎭',
+		description: 'Patch a font to show one text and copy another.',
+		group: 'Developer',
+		keywords: [
+			'ttf',
+			'opentype',
+			'gsub',
+			'ligature',
+			'typeface',
+			'paste',
+			'pastejacking',
+			'clipboard',
+			'spoof',
+			'regex',
+			'security'
+		],
+		related: ['/cipher', '/format']
+	},
+	{
 		path: '/split',
 		name: 'Asset Splitting',
 		emoji: '⚖️',
