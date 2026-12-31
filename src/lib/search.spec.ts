@@ -17,7 +17,7 @@ describe('searchTools', () => {
 		expect(paths('jwt')[0]).toBe('/jwt');
 		expect(paths('fewest payments')).toEqual(['/simplify-debts']);
 		expect(paths('condorcet')).toEqual(['/rank-vote']);
-		expect(paths('developer')).toEqual(['/jwt', '/format', '/cipher']);
+		expect(paths('developer')).toEqual(['/jwt', '/format', '/cipher', '/two-faced-font']);
 	});
 
 	it('needs every word to match the same tool', () => {

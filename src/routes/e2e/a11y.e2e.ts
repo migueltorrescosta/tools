@@ -11,6 +11,7 @@ const ROUTES = [
 	'/jwt',
 	'/format',
 	'/cipher',
+	'/two-faced-font',
 	'/wordle',
 	'/split',
 	'/simplify-debts',
